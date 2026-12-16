@@ -188,7 +188,7 @@ const buildEmptyCorePropsRoot = (): XmlElement => {
 
 // ECMA-376 Part 2 §11.2 [M4.5]: `dcterms:created` and `dcterms:modified` must
 // carry `xsi:type="dcterms:W3CDTF"`, and consumers treat one without it as an
-// error (PowerPoint for macOS offers to repair the deck). The value is a QName,
+// error (the reference desktop app on macOS offers to repair the deck). The value is a QName,
 // so its prefix has to be the one the element itself is bound through.
 const setW3cdtfType = (el: XmlElement): void => {
   const value = el.name.prefix === '' ? 'W3CDTF' : `${el.name.prefix}:W3CDTF`;
