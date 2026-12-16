@@ -347,9 +347,36 @@ const stripSlideReferences = (element: XmlElement, relIds: ReadonlySet<string>):
   for (const child of childElements(element)) stripSlideReferences(child, relIds);
 };
 
+const referencesRelationship = (element: XmlElement, relId: string): boolean =>
+  element.attrs.some(
+    (attribute) => attribute.name.namespaceURI === NS.officeDocRels && attribute.value === relId,
+  ) || childElements(element).some((child) => referencesRelationship(child, relId));
+
+/**
+ * Drops `<p:ext>` entries that refer to a removed relationship. Producers store
+ * relationship ids in extensions the library does not model (Google Slides keeps
+ * one from the deck it imported, which can collide with a slide's id), and the
+ * reference desktop app reports the file as needing repair when that id is gone.
+ */
+const removeExtensionsReferencing = (element: XmlElement, relId: string): void => {
+  for (const child of childElements(element)) {
+    if (child.name.localName === 'extLst') {
+      child.children = child.children.filter(
+        (ext) =>
+          ext.kind !== 'element' ||
+          ext.name.localName !== 'ext' ||
+          !referencesRelationship(ext, relId),
+      );
+    } else {
+      removeExtensionsReferencing(child, relId);
+    }
+  }
+};
+
 /**
  * Removes the given slide from the deck. Removes the `<p:sldId>`, the
- * `presentation.xml.rels` entry, and the slide part + its `.rels` part.
+ * `presentation.xml.rels` entry, the presentation extensions that refer to
+ * that entry, and the slide part + its `.rels` part.
  * Links to this slide from other slides are cleared to prevent accidental
  * retargeting when a slide part name is reused.
  *
@@ -398,6 +425,7 @@ export const removeSlide = (pres: PresentationData, slide: SlideData): void => {
   // sequence valid when its slide is removed, while retaining the show name
   // and id for callers that use it as a saved presentation setting.
   removeCustomShowSlideReferences(presDoc.root, removedRel.id);
+  removeExtensionsReferencing(presDoc.root, removedRel.id);
   presPart.data = encode(serializeXml(presDoc));
 
   // Remove inbound slide links before their part name or relationship id can be
