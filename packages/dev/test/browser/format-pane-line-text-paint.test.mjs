@@ -145,7 +145,7 @@ test(
       // The texture PNG is encoded asynchronously, so the save badge from the
       // previous edit can still be showing; poll the saved deck instead.
       let picture;
-      for (const deadline = Date.now() + 10000; Date.now() < deadline; ) {
+      for (const deadline = Date.now() + 10000; Date.now() < deadline;) {
         await saved();
         picture = (await getShapeRunFormat(await shape(), 0, 0)).textFill;
         if (picture?.kind === 'image') break;

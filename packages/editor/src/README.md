@@ -36,12 +36,12 @@ That set is the registry coverage target:
    mutating export.
 2. **`core/registry.ts`** turns _every_ manifest entry into a runnable Command
    that dispatches to the real library function by name (`pptx[id](operand,
-…args)`). No stubs: a command is bound to an actual callable or it fails.
+   …args)`). No stubs: a command is bound to an actual callable or it fails.
 3. **`test/editor-capability-coverage.test.ts`** (in the library's own vitest
    suite) independently re-derives the mutating-export set from the compiled
    library and asserts it equals the manifest exactly, and that every id is a
    real callable. If someone adds a new `setX` authoring function, **`pnpm
-test` fails** until it is manifested — and therefore wired into the editor.
+   test` fails** until it is manifested — and therefore wired into the editor.
 4. **`test/editor-command-smoke.test.ts`** drives the registry end-to-end
    (author a shape → fill → move → save → reload) to prove the wiring executes,
    not just type-checks.

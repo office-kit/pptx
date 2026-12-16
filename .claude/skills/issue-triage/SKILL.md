@@ -128,7 +128,7 @@ Goal: a failing test that pins the bug, then a fix that flips it green, then a P
    Skeleton (translate to the issue's language):
 
    > Thanks for the report! I tried to reproduce against `main` with `<what you
-tried>` and it succeeded / produced `<actual>`. To move this forward, could
+   > tried>` and it succeeded / produced `<actual>`. To move this forward, could
    > you share `<specific thing>`? @<author>
 
 ### 3b. Feature request workflow

@@ -12,9 +12,9 @@ import { renderSlideToSvg } from '../packages/preview/src/index.ts';
 
 const blankSlide = async () => {
   const pres = await loadPresentation(
-    await (await import('node:fs/promises')).readFile(
-      new URL('./fixtures/minimal/blank.pptx', import.meta.url),
-    ),
+    await (
+      await import('node:fs/promises')
+    ).readFile(new URL('./fixtures/minimal/blank.pptx', import.meta.url)),
   );
   const layout = findSlideLayout(pres, 'Blank');
   if (!layout) throw new Error('Blank layout not found');

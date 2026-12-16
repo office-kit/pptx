@@ -22,7 +22,7 @@ const RGBA = 4;
 function rgbRows(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const data = [];
-  for (let offset = PNG_HEADER_LENGTH; offset + 8 <= bytes.length; ) {
+  for (let offset = PNG_HEADER_LENGTH; offset + 8 <= bytes.length;) {
     const length = view.getUint32(offset);
     const type = new TextDecoder('latin1').decode(bytes.subarray(offset + 4, offset + 8));
     if (type === 'IDAT') data.push(bytes.subarray(offset + 8, offset + 8 + length));
