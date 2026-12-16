@@ -52,7 +52,7 @@ export default defineConfig({
   inputOptions: { resolve: { conditionNames: ['browser', 'import', 'default'] } },
   plugins: [svelte],
   deps: { neverBundle: [/^@office-kit\//], onlyBundle: ['svelte', 'esm-env', 'clsx'] },
-  dts: { oxc: true },
+  dts: { generator: 'oxc' },
   sourcemap: true,
   clean: true,
 });

@@ -49,7 +49,7 @@
   "devDependencies": {
     "@office-kit/pptx": "workspace:*",
     "@types/fontkit": "^2.0.9",
-    "tsdown": "^0.22.2",
+    "tsdown": "^0.23.10",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {

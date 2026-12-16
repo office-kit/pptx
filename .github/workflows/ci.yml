@@ -30,13 +30,13 @@ jobs:
     name: Static checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # TEMPLATE: replace the toolchain setup below for non-Node stacks.
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24.16.0
+          node-version: 24.24.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -97,7 +97,7 @@ jobs:
       matrix:
         node-version: ['22', '24', '26']
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Fetch ECMA-376 schemas for enum domain tests
         run: git submodule update --init --depth 1 references/ecma-376-5th
@@ -107,7 +107,7 @@ jobs:
         run: .github/scripts/retry.sh 180 bash -c 'sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils'
 
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -136,11 +136,11 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24.16.0
+          node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build authoring packages
@@ -174,7 +174,7 @@ jobs:
     # with a re-measured baseline.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # ground truth = LibreOffice PDF export rasterized by pdftoppm.
       # --no-install-recommends skips LibreOffice's font packages, so install
@@ -191,9 +191,9 @@ jobs:
           fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation'
 
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24.16.0
+          node-version: 24.24.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -239,17 +239,17 @@ jobs:
     needs: static
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24.16.0
+          node-version: 24.24.0
           cache: pnpm
 
       # SDK feature band is pinned in tools/ooxml-validate/global.json so the
       # validator's rule set is reproducible.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: tools/ooxml-validate/global.json
 

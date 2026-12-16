@@ -38,8 +38,8 @@ export const renderPresentation = async (
   const pixelWidth = opts.width;
   const pixelHeight = Math.round((opts.width * emuH) / emuW);
 
-  const slides = getSlides(pres).map(
-    (slide): RenderedSlide => renderSlideToRgba(pres, slide, { width: pixelWidth }),
+  const slides = getSlides(pres).map((slide): RenderedSlide =>
+    renderSlideToRgba(pres, slide, { width: pixelWidth }),
   );
 
   return { slides, pixelWidth, pixelHeight };

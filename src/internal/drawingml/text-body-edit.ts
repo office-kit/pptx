@@ -162,7 +162,7 @@ export function transformTextBodyCase(
   const boundaries = caseBoundaryMap(selected, transformed, mode);
   const utf16ToPoint = Array.from<number>({ length: selected.length + 1 });
   let point = 0;
-  for (let index = 0; index < selected.length; ) {
+  for (let index = 0; index < selected.length;) {
     utf16ToPoint[index] = point;
     const width = selected.codePointAt(index)! > 0xffff ? 2 : 1;
     if (width === 2) utf16ToPoint[index + 1] = point;

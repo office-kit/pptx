@@ -143,15 +143,13 @@ const CASES: readonly Case[] = [
       ['growWithColor', 2],
       ['colorPulse', 2],
     ] as const
-  ).map(
-    ([effect, count]): Case => ({
-      name: `${effect}: an sRGB colour on each of its ${count} colour behaviours`,
-      opts: { effect, color: '#FF0000' },
-      xml: Array.from({ length: count }, () => '<p:to><a:srgbClr val="FF0000"/></p:to>'),
-      not: ['accent2', 'bg1'],
-      read: options({ color: '#FF0000' }),
-    }),
-  ),
+  ).map(([effect, count]): Case => ({
+    name: `${effect}: an sRGB colour on each of its ${count} colour behaviours`,
+    opts: { effect, color: '#FF0000' },
+    xml: Array.from({ length: count }, () => '<p:to><a:srgbClr val="FF0000"/></p:to>'),
+    not: ['accent2', 'bg1'],
+    read: options({ color: '#FF0000' }),
+  })),
   {
     name: 'Brush Color: a theme colour in both of its <p:clrVal>',
     opts: { effect: 'brushColor', color: 'accent6' },

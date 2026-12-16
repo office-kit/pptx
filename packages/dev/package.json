@@ -39,17 +39,17 @@
     "@office-kit/pptx-preview": "workspace:^",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "esbuild": "^0.28.1",
-    "fflate": "^0.8.3",
-    "markdown-it": "^15.0.2",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "markdown-it": "^15.1.0",
     "node-pty": "^1.1.0",
-    "playwright": "^1.63.0",
+    "playwright": "^1.66.0",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
-    "@types/node": "^24.13.2",
-    "tsdown": "^0.22.2"
+    "@types/node": "^24.19.5",
+    "tsdown": "^0.23.10"
   },
   "engines": {
     "node": ">=22.18.0"

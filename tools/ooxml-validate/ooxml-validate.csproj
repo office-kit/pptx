@@ -14,7 +14,7 @@
     <!-- Pinned: the validator's rule set changes between releases, so an exact
          version keeps CI reproducible. Bump deliberately via Renovate, not by
          floating to latest. -->
-    <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.0" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
   </ItemGroup>
 
 </Project>

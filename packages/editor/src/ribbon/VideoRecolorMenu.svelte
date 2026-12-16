@@ -24,7 +24,7 @@
   // `target` picks videos (Video Format) or pictures (Picture Format); `big`
   // `row` and `icon` are the Picture Format tab's large button, 22 pt row
   // and 36 × 22 pt icon menu.
-  let { variant = 'ribbon', target = 'video' } = $props<{ variant?: 'ribbon' | 'pane' | 'big' | 'row' | 'icon'; target?: 'video' | 'picture' }>();
+  let { variant = 'ribbon', target = 'video' }: { variant?: 'ribbon' | 'pane' | 'big' | 'row' | 'icon'; target?: 'video' | 'picture' } = $props();
 
   type RecolorPreset = {
     id: string;

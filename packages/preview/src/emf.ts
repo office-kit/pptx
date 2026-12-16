@@ -107,7 +107,7 @@ export const renderEmfToSvg = (bytes: Uint8Array): string | null => {
     return `${mappedX} ${mappedY}`;
   };
 
-  for (let offset = 0; offset < bytes.byteLength; ) {
+  for (let offset = 0; offset < bytes.byteLength;) {
     if (bytes.byteLength - offset < RECORD_HEADER_BYTES) return null;
     const type = file.getUint32(offset, true);
     const size = file.getUint32(offset + WORD_BYTES, true);

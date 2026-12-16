@@ -45,7 +45,7 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -68,9 +68,9 @@ jobs:
       # Note: do NOT set `registry-url` here unless you want token auth — it
       # would have setup-node write `_authToken=${NODE_AUTH_TOKEN}` into .npmrc
       # and force token auth, blocking the OIDC code path.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24.16.0
+          node-version: 24.24.0
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
