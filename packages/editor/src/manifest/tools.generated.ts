@@ -8750,7 +8750,7 @@ export const generatedTools: GeneratedTools = {
     {
       name: 'setCoreProperties',
       description:
-        "Writes selected fields on `/docProps/core.xml`. Unspecified fields\nare left as-is; pass `null` to clear a field that's currently set.\nBootstraps the part (and the `/_rels/.rels` entry + content-type\noverride) if the package didn't have one.\n\nNote: setting `created` / `modified` requires an ISO-8601 timestamp\nstring (e.g. `'2026-05-15T12:34:56Z'`). The reference desktop app expects the\n`xsi:type=\"dcterms:W3CDTF\"` attribute on these elements but readers\nwe tested all accept missing-attribute output too; this helper\ntherefore omits the attribute for simplicity.",
+        "Writes selected fields on `/docProps/core.xml`. Unspecified fields\nare left as-is; pass `null` to clear a field that's currently set.\nBootstraps the part (and the `/_rels/.rels` entry + content-type\noverride) if the package didn't have one.\n\nNote: setting `created` / `modified` requires a W3C-DTF timestamp\nstring (e.g. `'2026-05-15T12:34:56Z'`). They are written with\n`xsi:type=\"dcterms:W3CDTF\"`, and clearing one removes the element,\nsince the schema has no empty form for it.",
       args: [null, 'values'],
       input_schema: {
         type: 'object',

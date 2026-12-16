@@ -11,10 +11,12 @@ import {
 import { REL_TYPES } from '../../internal/presentationml/index.ts';
 import {
   type XmlElement,
+  attr,
   elem,
   firstChildElement,
   parseXml,
   qname,
+  qnameEquals,
   serializeXml,
   text as textNode,
 } from '../../internal/xml/index.ts';
@@ -42,6 +44,8 @@ const getRootRelPart = (pkg: OpcPackage, type: string) => {
 const NS_CORE_PROPS = 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties';
 const NS_DC = 'http://purl.org/dc/elements/1.1/';
 const NS_DCTERMS = 'http://purl.org/dc/terms/';
+const NS_XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+const ATTR_XSI_TYPE = qname('xsi', 'type', NS_XSI);
 const CORE_PROPS_PART_NAME = partName('/docProps/core.xml');
 
 /**
@@ -153,6 +157,7 @@ const CORE_PROP_FIELDS: ReadonlyArray<{
   uri: string;
   prefix: string;
   local: string;
+  w3cdtf?: true;
 }> = [
   { key: 'title', uri: NS_DC, prefix: 'dc', local: 'title' },
   { key: 'subject', uri: NS_DC, prefix: 'dc', local: 'subject' },
@@ -161,8 +166,8 @@ const CORE_PROP_FIELDS: ReadonlyArray<{
   { key: 'description', uri: NS_DC, prefix: 'dc', local: 'description' },
   { key: 'lastModifiedBy', uri: NS_CORE_PROPS, prefix: 'cp', local: 'lastModifiedBy' },
   { key: 'revision', uri: NS_CORE_PROPS, prefix: 'cp', local: 'revision' },
-  { key: 'created', uri: NS_DCTERMS, prefix: 'dcterms', local: 'created' },
-  { key: 'modified', uri: NS_DCTERMS, prefix: 'dcterms', local: 'modified' },
+  { key: 'created', uri: NS_DCTERMS, prefix: 'dcterms', local: 'created', w3cdtf: true },
+  { key: 'modified', uri: NS_DCTERMS, prefix: 'dcterms', local: 'modified', w3cdtf: true },
   { key: 'category', uri: NS_CORE_PROPS, prefix: 'cp', local: 'category' },
 ];
 
@@ -181,17 +186,27 @@ const buildEmptyCorePropsRoot = (): XmlElement => {
   };
 };
 
+// ECMA-376 Part 2 §11.2 [M4.5]: `dcterms:created` and `dcterms:modified` must
+// carry `xsi:type="dcterms:W3CDTF"`, and consumers treat one without it as an
+// error (the reference desktop app on macOS offers to repair the deck). The value is a QName,
+// so its prefix has to be the one the element itself is bound through.
+const setW3cdtfType = (el: XmlElement): void => {
+  const value = el.name.prefix === '' ? 'W3CDTF' : `${el.name.prefix}:W3CDTF`;
+  const index = el.attrs.findIndex((a) => qnameEquals(a.name, ATTR_XSI_TYPE));
+  if (index === -1) el.attrs.push(attr(ATTR_XSI_TYPE, value));
+  else el.attrs[index] = attr(el.attrs[index]!.name, value);
+};
+
 /**
  * Writes selected fields on `/docProps/core.xml`. Unspecified fields
  * are left as-is; pass `null` to clear a field that's currently set.
  * Bootstraps the part (and the `/_rels/.rels` entry + content-type
  * override) if the package didn't have one.
  *
- * Note: setting `created` / `modified` requires an ISO-8601 timestamp
- * string (e.g. `'2026-05-15T12:34:56Z'`). The reference desktop app expects the
- * `xsi:type="dcterms:W3CDTF"` attribute on these elements but readers
- * we tested all accept missing-attribute output too; this helper
- * therefore omits the attribute for simplicity.
+ * Note: setting `created` / `modified` requires a W3C-DTF timestamp
+ * string (e.g. `'2026-05-15T12:34:56Z'`). They are written with
+ * `xsi:type="dcterms:W3CDTF"`, and clearing one removes the element,
+ * since the schema has no empty form for it.
  */
 export const setCoreProperties = (
   pres: PresentationData,
@@ -215,16 +230,16 @@ export const setCoreProperties = (
     const name = qname(field.prefix, field.local, field.uri);
     const existing = firstChildElement(root, name);
     if (value === null) {
-      if (existing) {
-        existing.children = [];
-      }
+      if (!existing) continue;
+      // A W3CDTF value cannot be empty, so an emptied date would still be invalid.
+      if (field.w3cdtf) root.children = root.children.filter((c) => c !== existing);
+      else existing.children = [];
       continue;
     }
-    if (existing) {
-      existing.children = [textNode(value)];
-    } else {
-      root.children.push(elem(name, { children: [textNode(value)] }));
-    }
+    const target = existing ?? elem(name);
+    if (!existing) root.children.push(target);
+    target.children = [textNode(value)];
+    if (field.w3cdtf) setW3cdtfType(target);
   }
 
   const bytes = encode(serializeXml(doc));
