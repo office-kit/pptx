@@ -9,7 +9,8 @@
 // What this catches today:
 //
 //   - `/ppt/presentation.xml` or its `.rels` part missing.
-//   - A `<p:sldId>` whose `r:id` has no matching rel.
+//   - A relationship reference in presentation.xml (a `<p:sldId>`, an
+//     extension, ...) whose id has no matching rel.
 //   - A slide rel whose target part is absent from the package.
 //   - A slide that has no `slideLayout` rel.
 //   - A slide layout that has no `slideMaster` rel.
@@ -29,7 +30,9 @@ import type { OpcPackage } from '../parts/index.ts';
 import { REL_TYPES, isMediaTimingNode, mediaTimingNodeTarget } from '../presentationml/index.ts';
 import {
   NS,
+  type XmlElement,
   allChildElements,
+  childElements,
   firstChildElement,
   getAttrValue,
   parseXml,
@@ -98,6 +101,25 @@ export const validatePresentationPackage = (pkg: OpcPackage): ValidationIssue[] 
     });
     return issues;
   }
+
+  // The reference desktop app asks to repair a deck when any relationship
+  // reference in presentation.xml, extensions included, has no rel.
+  const presRelIds = new Set(presRels.items.map((rel) => rel.id));
+  const pushDanglingReferences = (element: XmlElement): void => {
+    // <p:sldId> is checked below with its own message.
+    if (element.name.namespaceURI === NS.pml && element.name.localName === 'sldId') return;
+    for (const attribute of element.attrs) {
+      if (attribute.name.namespaceURI !== NS.officeDocRels || attribute.value === '') continue;
+      if (presRelIds.has(attribute.value)) continue;
+      issues.push({
+        severity: 'error',
+        message: `<${element.name.localName}> in presentation.xml references missing rel ${attribute.value}`,
+        partName: PRES_PART,
+      });
+    }
+    for (const child of childElements(element)) pushDanglingReferences(child);
+  };
+  pushDanglingReferences(presDocRoot);
 
   // Walk <p:sldIdLst> for duplicate id / r:id collisions and resolve
   // every slide reference back into a real part.
