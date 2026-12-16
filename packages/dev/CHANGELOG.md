@@ -1,5 +1,16 @@
 # @office-kit/pptx-dev
 
+## 0.14.8
+
+### Patch Changes
+
+- 3ea1423: Require fflate 0.8.4. It fixes a hang in `unzip` / `unzipSync` and a crash when decompressing into an undersized output buffer.
+- Updated dependencies [dccc0f2]
+- Updated dependencies [3ea1423]
+- Updated dependencies [7a27216]
+  - @office-kit/pptx@0.30.1
+  - @office-kit/pptx-editor@0.3.3
+
 ## 0.14.7
 
 ### Patch Changes
