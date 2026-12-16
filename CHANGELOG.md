@@ -1,5 +1,16 @@
 # @office-kit/pptx
 
+## 0.30.1
+
+### Patch Changes
+
+- dccc0f2: `setCoreProperties` now writes `xsi:type="dcterms:W3CDTF"` on `dcterms:created` and `dcterms:modified` (ECMA-376 Part 2 §11.2 [M4.5]). Without it, the reference desktop app on macOS could offer to repair the deck. This also covers `touchModified`. An existing date element gets the attribute when its value is set, and the other attributes on it are kept.
+
+  Clearing `created` or `modified` with `null` now removes the element instead of leaving it empty, because an empty date is not a valid W3CDTF value. `getCoreProperties` still returns `null` for a cleared date.
+
+- 3ea1423: Require fflate 0.8.4. It fixes a hang in `unzip` / `unzipSync` and a crash when decompressing into an undersized output buffer.
+- 7a27216: Fix `removeSlide` leaving a deck that the desktop app asks to repair. Google Slides keeps a relationship id in a `presentation.xml` extension, and after an export that id can be the one of a slide. Removing that slide left the extension pointing at a relationship that no longer exists. `removeSlide` now drops presentation extensions that refer to the removed slide, and `validatePresentation` reports any relationship reference in `presentation.xml` that has no relationship.
+
 ## 0.30.0
 
 ### Minor Changes
