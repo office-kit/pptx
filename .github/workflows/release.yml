@@ -45,7 +45,7 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -58,7 +58,7 @@ jobs:
         timeout-minutes: 12
         run: .github/scripts/retry.sh 180 bash -c 'sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils'
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       # Use Node 24 here. `changeset publish` shells out to `npm publish`, and
       # OIDC Trusted Publishers require npm CLI >= 11.5.1, which ships with
@@ -68,7 +68,7 @@ jobs:
       # Note: do NOT set `registry-url` here unless you want token auth — it
       # would have setup-node write `_authToken=${NODE_AUTH_TOKEN}` into .npmrc
       # and force token auth, blocking the OIDC code path.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
           cache: pnpm
@@ -93,7 +93,7 @@ jobs:
 
       - name: Create Release PR or publish to npm
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           # `changeset version` consumes pending changesets and writes the
           # version bump + CHANGELOG; the script keeps 0.x packages off an
