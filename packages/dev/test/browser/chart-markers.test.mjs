@@ -90,7 +90,7 @@ test(
       assert.equal(gapPath.match(/M/g)?.length, 2);
       assert.doesNotMatch(gapPath, /C/);
       assert.equal(await editor.locator('.paint circle[r="8.00"]').count(), 3);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).series[0].values[1], 20);
       await setLanguage(editor, 'en');
@@ -120,10 +120,10 @@ test(
       assert.equal((await read()).series[0].markerSizePt, undefined);
       assert.equal((await read()).series[0].smooth, false);
       assert.equal(await editor.locator('.paint circle').count(), 0);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).series[0].markerSizePt, 12);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

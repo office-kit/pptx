@@ -68,10 +68,10 @@ test(
         stops: value.stops.map((stop, index) => (index === 0 ? { ...stop, opacity: 0.65 } : stop)),
       }));
       assert.deepEqual(await read(), changed);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), initial);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), changed);
       await page.reload();
@@ -128,7 +128,7 @@ test(
         await read(),
         differing.map((value) => ({ ...value, rotateWithShape: true })),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), differing);
       await page.reload();

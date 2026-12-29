@@ -74,7 +74,7 @@ test(
       await page.mouse.up();
       await waitForState(preview.url, (state) => state.revision !== currentRevision);
       assert.equal(getDrawingGuides(await deck()).length, 2);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal(getDrawingGuides(await deck()), null);
       await guide.click({ button: 'right', position: { x: 3, y: 25 } });

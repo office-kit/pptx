@@ -198,7 +198,7 @@ test('a thread is resolved, hidden, brought back and reopened', { timeout: 12000
     );
 
     // --- One step of history ----------------------------------------------
-    await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+    await editor.getByTitle('Undo (Ctrl+Z)').click();
     await settles(
       preview,
       [
@@ -209,7 +209,7 @@ test('a thread is resolved, hidden, brought back and reopened', { timeout: 12000
       ],
       'undo the resolve',
     );
-    await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+    await editor.getByTitle('Redo (Ctrl+Y)').click();
     await settles(
       preview,
       [
@@ -296,9 +296,9 @@ test(
       await settles(preview, after, 'apply across both slides');
 
       // Everything the dialog did is one step, however many slides it touched.
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await settles(preview, before, 'undo the whole dialog');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await settles(preview, after, 'redo the whole dialog');
 
       assert.deepEqual(errors, []);

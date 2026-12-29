@@ -60,10 +60,10 @@ test(
       assert.equal(changed.stops[0].color, 'scheme:accent2');
       assert.equal(changed.stops[0].brightness ?? 0, 0);
       assert.deepEqual(changed.stops.slice(1), initial.stops.slice(1));
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await gradient(), initial);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await gradient(), changed);
       await page.reload();

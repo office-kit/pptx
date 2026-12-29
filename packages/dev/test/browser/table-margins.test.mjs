@@ -85,10 +85,10 @@ test(
       assert.equal(current[0][0].left, 18 * 12700);
       assert.equal(current[1][1].left, initial[1][1].left);
       assert.deepEqual(current[2], initial[2]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await margins())[0][0].top, initial[0][0].top);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await margin('Top margin (points)').fill('-1');
       await margin('Top margin (points)').press('Tab');
@@ -116,7 +116,7 @@ test(
         for (const cell of row.slice(0, 2))
           assert.deepEqual(cell, { left: null, right: null, top: null, bottom: null });
       assert.deepEqual(current[2], initial[2]);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await margins(), expected);
       assert.deepEqual(getShapeBounds(await table()), bounds);

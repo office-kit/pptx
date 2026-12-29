@@ -128,7 +128,7 @@ for (const [rotation, otherRotation] of [
           assert.equal(enlarged[i].rotation, original[i].rotation);
         }
         assert.deepEqual(enlarged[2], original[2]);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await geometry(), original);
         await setLanguage(editor, 'ja');
@@ -139,7 +139,7 @@ for (const [rotation, otherRotation] of [
         await page.mouse.up();
         await saved();
         assert.deepEqual(await geometry(), original);
-        await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+        await editor.getByTitle('やり直し (Ctrl+Y)').click();
         await saved();
         assert.deepEqual(await geometry(), enlarged);
         await select();

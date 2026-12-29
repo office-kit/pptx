@@ -112,10 +112,10 @@ test(
         'https://example.com/shared',
         'https://example.com/shared',
       ]);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await read()).map(getShapeHyperlink), ['https://example.com/first', null]);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -205,7 +205,7 @@ test(
       await reloaded.getByRole('button', { name: 'Apply', exact: true }).click();
       await saved();
       assert.deepEqual(await readAction(), { kind: 'customShow', id: 7, returnToShow: false });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await readAction(), { kind: 'customShow', id: 7, returnToShow: true });
     } finally {
@@ -309,11 +309,11 @@ test(
       assert.equal(await viewer.locator('#count').textContent(), 'Slide 2 of 2');
       await viewer.close();
 
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeClickAction(picture(await read())).url, 'https://example.com/image');
       assert.equal(getShapeHyperlinkTooltip(picture(await read())), 'Image reference');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -388,7 +388,7 @@ test(
       await dialog.getByLabel('Link destination', { exact: true }).selectOption('nextSlide');
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
       await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(
         getShapeClickAction(getSlideShapes(getSlides(await read())[0])[0]).kind,
@@ -524,7 +524,7 @@ for (const target of ['shape', 'cell'])
         await dialog.getByRole('button', { name: 'リンクを解除', exact: true }).click();
         await saved();
         assert.equal(getLink(await read(), 0, 1), null);
-        await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('元に戻す (Ctrl+Z)').click();
         await saved();
         await page.reload();
         await saved();
@@ -701,13 +701,13 @@ test(
         (await read()).map((run) => run.clickAction?.url ?? null),
         shared,
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(
         (await read()).map((run) => run.clickAction?.url ?? null),
         ['https://example.com/first', null, null],
       );
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -796,14 +796,14 @@ test(
       let pres = await read();
       assert.equal(getSlides(pres).length, 1);
       assert.equal(getShapeClickAction(getSlideShapes(getSlides(pres)[0])[0]), null);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       pres = await read();
       assert.equal(getSlides(pres).length, 2);
       const restored = getShapeClickAction(getSlideShapes(getSlides(pres)[0])[0]);
       assert.equal(restored?.kind, 'slide');
       assert.equal(getSlideIndex(pres, restored.slide), 1);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

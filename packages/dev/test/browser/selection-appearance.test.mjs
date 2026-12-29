@@ -132,7 +132,7 @@ test(
         await editor.getByLabel('Fill: More Colors...', { exact: true }).inputValue(),
         '#112233',
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(), ['#123456', '#654321']);
       assert.equal(
@@ -161,7 +161,7 @@ test(
         await saved();
         assert.deepEqual(await lineProperties(read), [value, value]);
         assert.equal(await input.inputValue(), value);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await lineProperties(read), [previous, null]);
         assert.equal(await input.inputValue(), 'mixed');
@@ -262,14 +262,14 @@ test(
         .locator('.hit')
         .nth(1)
         .click({ modifiers: ['Shift'] });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(getShapeFillColor), initialFill);
       assert.notEqual(
         await editor.locator('.bespoke input[type=color]').nth(0).inputValue(),
         '#123456',
       );
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await colors(getShapeFillColor), ['#123456', '#123456', initialFill[2]]);
       await setLanguage(editor, 'ja');
@@ -290,7 +290,7 @@ test(
         .click({ modifiers: ['Shift'] });
       await changeColor(1, '#abcdef');
       assert.deepEqual(await colors(getShapeStrokeColor), ['#ABCDEF', '#ABCDEF', initialStroke[2]]);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(getShapeStrokeColor), initialStroke);
       await changeColor(1, '#abcdef');
@@ -330,10 +330,10 @@ test(
       await editor.getByRole('combobox', { name: '枠線の種類', exact: true }).selectOption('dash');
       await saved();
       assert.deepEqual(await colors(getShapeStrokeDash), ['dash', 'dash', originalDashes[2]]);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(getShapeStrokeDash), originalDashes);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await colors(getShapeStrokeDash), ['dash', 'dash', originalDashes[2]]);
       for (const dash of [
@@ -388,7 +388,7 @@ test(
         await editor.getByRole('radio', { name: '塗りつぶしなし', exact: true }).isChecked(),
         true,
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(getShapeFillColor), ['#123456', '#123456', initialFill[2]]);
       await setLanguage(editor, 'en');
@@ -411,10 +411,10 @@ test(
         true,
       );
       assert.equal(await editor.locator('[data-paint-state=stroke]').count(), 0);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await colors(getShapeStrokeColor), ['#ABCDEF', '#ABCDEF', initialStroke[2]]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -515,7 +515,7 @@ test(
           initialHead.map((value) => ({ ...value, type })),
         );
         assert.deepEqual(await arrows('tail'), initialTail);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await arrows('head'), initialHead);
       }
@@ -638,11 +638,11 @@ test(
       assert.deepEqual(await paint(getShapeFillOpacity), [0.75, 0.75]);
       assert.deepEqual(await paint(getShapeFillColor), initialColors);
       assert.deepEqual(await paint(getShapeStrokeOpacity), [0.5, 0.8]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await paint(getShapeFillOpacity), [0.25, 0.75]);
       assert.equal(await fill.inputValue(), '');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await line.fill('55.5');
       await line.press('Tab');

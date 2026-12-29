@@ -61,10 +61,10 @@ test(
       const changed = await paints();
       assert.equal(changed.fill.color, 'scheme:accent2');
       assert.deepEqual(changed.stroke, initial.stroke);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await paints(), initial);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await paints(), changed);
       await page.reload();
@@ -100,7 +100,7 @@ test(
       const outlined = await paints();
       assert.equal(outlined.stroke.color, 'scheme:accent3');
       assert.equal(outlined.fill.color, 'scheme:tx1');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await paints()).stroke, initial.stroke);
       assert.deepEqual(errors, []);

@@ -54,7 +54,7 @@ test(
       await saved();
       const nudged = getShapeBounds(await shape());
       assert.notDeepEqual(nudged, original);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await hit.click({ position: { x: 2, y: 2 } });
       for (const mode of ['move', 'resize', 'rotate', 'interrupt', 'blur']) {
@@ -96,9 +96,7 @@ test(
         assert.deepEqual(getShapeBounds(await shape()), original);
         assert.equal(getShapeRotation(await shape()) ?? 0, 0);
         assert.equal(
-          await editor
-            .getByTitle(ja ? 'やり直し (Ctrl+Y)' : 'Redo (Ctrl+Y)', { exact: true })
-            .isEnabled(),
+          await editor.getByTitle(ja ? 'やり直し (Ctrl+Y)' : 'Redo (Ctrl+Y)').isEnabled(),
           true,
         );
       }
@@ -113,7 +111,7 @@ test(
       assert.equal(await editor.locator('.marquee').count(), 0);
       await setLanguage(editor, 'ja');
       ja = true;
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(getShapeBounds(await shape()), nudged);
       await page.reload();

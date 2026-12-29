@@ -135,7 +135,7 @@ const run = async () => {
     // 7. The second slide, and undo.
     await editor.locator('.thumb-row').nth(1).click();
     await pause(page, 1200);
-    await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+    await editor.getByTitle('元に戻す (Ctrl+Z)').click();
     await pause(page, 1500);
   } finally {
     await context.close();

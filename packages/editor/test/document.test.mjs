@@ -549,7 +549,14 @@ test('image insertion preserves aspect ratio, selects the image and restores it 
   const replacement = new Uint8Array([255, 216, 255, 224, 0, 16]);
   assert.equal(editor.applyImage(replacement, 'New.jpg', 400, 800, true), true);
   image = editor.doc.shapeById(selection.slideIndex, selection.shapeIds[0]);
-  assert.deepEqual(getShapeBoundsResolved(editor.doc.pres, image), bounds);
+  // The crop leaves 320 x 800 of the new image, centred in the old frame.
+  const w = Math.round(bounds.h * 0.4);
+  assert.deepEqual(getShapeBoundsResolved(editor.doc.pres, image), {
+    x: bounds.x + Math.round((bounds.w - w) / 2),
+    y: bounds.y,
+    w,
+    h: bounds.h,
+  });
   assert.equal(getShapeImageCrop(image).left, 0.2);
   assert.equal(getShapeDescription(image), '写真 / Photo');
   assert.deepEqual(getShapeImageBytes(image), replacement);

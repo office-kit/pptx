@@ -99,10 +99,10 @@ test(
         getShapeBounds(shapes.find((s) => getShapeId(s) === getShapeId(second))),
         sibling,
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeBounds((await state()).find((s) => getShapeId(s) === id)), original);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.keyboard.press('ArrowRight');
       await saved();
@@ -124,7 +124,7 @@ test(
         Math.abs(getShapeBounds((await state()).find((s) => getShapeId(s) === id)).y - inches(6)) <
           5,
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await editor.locator('.hit.selected').click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Size and Position...', exact: true }).click();
@@ -135,7 +135,7 @@ test(
       // The parent is rotated 90°: the visible left edge is 6 inches minus local y.
       assert.ok(Math.abs(aligned.y - inches(6)) < 5);
       assert.equal(aligned.x, beforeAlign.x);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(
         getShapeBounds((await state()).find((s) => getShapeId(s) === id)),

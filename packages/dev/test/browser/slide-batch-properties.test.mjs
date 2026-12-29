@@ -49,9 +49,7 @@ test(
           ),
         );
       const undo = async () => {
-        await editor
-          .getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)', { exact: true })
-          .click();
+        await editor.getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)').click();
         await saved();
       };
       await saved();
@@ -124,7 +122,7 @@ test(
         { kind: 'inherit' },
         { kind: 'inherit' },
       ]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual((await slides()).map(getSlideBackground), [
         { kind: 'solid', color: 'scheme:accent3' },
@@ -172,7 +170,7 @@ test(
       );
       await undo();
       assert.deepEqual((await slides()).map(getSlideTransition), [null, null, null]);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.screenshot({ path: '/tmp/pptx-pr287-slide-batch-ja.png', fullPage: true });
       await page.reload();

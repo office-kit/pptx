@@ -97,10 +97,10 @@ test(
         Math.hypot(nw.x - anchored.x, nw.y - anchored.y) < 1,
         'opposite corner stays fixed relative to the slide',
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeBounds((await shapes())[0]), originals[0]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(getShapeBounds((await shapes())[0]), resized);
       await setLanguage(editor, 'ja');
@@ -216,7 +216,7 @@ test(
         'saved aspect lock must preserve the original ratio during corner resize',
       );
       assert.ok(cornerLocked.w > original.w && cornerLocked.h > original.h);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
       assert.equal(await readLock(), true);
@@ -228,7 +228,7 @@ test(
       assert.equal(sideLocked.x, original.x);
       assert.equal(sideLocked.y, original.y);
       assert.equal(sideLocked.h, original.h);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
       assert.equal(await readLock(), true);
@@ -242,7 +242,7 @@ test(
       const cornerFree = await read();
       assert.ok(cornerFree.w > original.w && cornerFree.h > original.h);
       assert.notEqual(cornerFree.w / cornerFree.h, original.w / original.h);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
       assert.equal(await readLock(), false);

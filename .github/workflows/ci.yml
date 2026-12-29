@@ -85,6 +85,10 @@ jobs:
       - name: Type check site
         run: pnpm --filter @office-kit/pptx-site check
 
+      # The deploy workflow builds the site only after a merge.
+      - name: Build site
+        run: pnpm --filter @office-kit/pptx-site build
+
   # Multi-version test matrix. Adapt the matrix to the runtimes the project
   # supports. Drop versions that are past their EOL date.
   test:

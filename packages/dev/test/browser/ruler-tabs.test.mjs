@@ -92,7 +92,7 @@ test(
       assert.deepEqual((await readTabs())[1], moved);
       await change(() => drag(0, 70));
       assert.deepEqual((await readTabs())[1], moved.slice(1));
-      await change(() => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click());
+      await change(() => editor.getByTitle('Undo (Ctrl+Z)').click());
       assert.deepEqual((await readTabs())[1], moved);
       await page.reload();
       await saved();

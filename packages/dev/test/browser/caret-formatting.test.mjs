@@ -125,10 +125,10 @@ for (const kind of ['shape', 'cell'])
         assert.equal(formats[4].color, 'accent2');
         assert.notEqual(formats[5].color, 'accent2');
         assert.notEqual(formats[5].bold, true);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.equal((await runs()).map((r) => r.text).join(''), 'aaa');
-        await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+        await editor.getByTitle('Redo (Ctrl+Y)').click();
         await saved();
         await setLanguage(editor, 'ja');
         ja = true;

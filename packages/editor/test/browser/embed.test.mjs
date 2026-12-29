@@ -466,14 +466,11 @@ const apply = (page, id, label, edit, arg) =>
     { id, label, edit, arg },
   );
 
-/** The name of the edit Undo reverts, which describes the Undo button. */
-const undoneEdit = (editor, undo = 'Undo') =>
-  editor
-    .getByRole('button', { name: undo, exact: true })
-    .evaluate(
-      (button) =>
-        button.getRootNode().getElementById(button.getAttribute('aria-describedby')).textContent,
-    );
+/** The edit Undo reverts, which the Undo button's tooltip names on its second line. */
+const undoneEdit = async (editor, undo = 'Undo') =>
+  (await editor.getByRole('button', { name: undo, exact: true }).getAttribute('title')).split(
+    '\n',
+  )[1];
 
 /** Picks the interface language in the menu button's menus. */
 async function chooseLanguage(editor, locale) {

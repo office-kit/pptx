@@ -162,7 +162,7 @@ test(
       await page.keyboard.press('Delete');
       await saved();
       assert.deepEqual((await shapes()).filter((s) => !isTableShape(s)).map(getShapeText), ['A']);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await setLanguage(editor, 'ja');
       ja = true;
@@ -204,7 +204,7 @@ test(
           ['E', ''],
         ],
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       await editor.getByRole('button', { name: 'セル 1, 1', exact: true }).click();
       await editor

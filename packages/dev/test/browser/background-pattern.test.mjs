@@ -113,13 +113,13 @@ test(
       await editor.getByRole('menuitemradio', { name: 'Red', exact: true }).click();
       await saved();
       assert.deepEqual(await read(), [{ ...changed, background: '#FF0000' }, changed, null]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), [changed, changed, null]);
       await pane.getByRole('button', { name: 'Reset background', exact: true }).click();
       await saved();
       assert.deepEqual(await read(), [null, changed, null]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), [changed, changed, null]);
       await pane.getByRole('button', { name: 'Apply to All', exact: true }).click();
@@ -130,7 +130,7 @@ test(
         .getByRole('button', { name: 'Reset background', exact: true })
         .isDisabled()
         .then((value) => assert.equal(value, true));
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), [changed, changed, null]);
       await pane.getByRole('button', { name: 'Apply to All', exact: true }).click();

@@ -107,7 +107,7 @@ test(
       assert.equal(edited.useTimings, true);
 
       // The whole dialog edit is one history entry.
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await settings(), initial);
       assert.deepEqual((await state()).showProperties, initial);

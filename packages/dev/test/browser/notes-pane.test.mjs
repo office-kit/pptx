@@ -182,7 +182,7 @@ test(
       await waitForState(preview.url, (s) => s.revision !== before);
       assert.equal(getSlideNotes(await notes()), 'AbX');
       before = (await state()).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (s) => s.revision !== before);
       assert.equal(getSlideNotes(await notes()), 'Ab');
       before = (await state()).revision;

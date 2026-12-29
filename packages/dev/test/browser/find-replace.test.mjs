@@ -65,7 +65,7 @@ test(
       await saved();
       assert.equal(getShapeText(getSlideShapes((await slides())[0])[0]), 'Hello! 日本語 HELLO');
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await editor.getByRole('button', { name: 'Find and replace', exact: true }).click();
       await dialog.getByLabel('Find text', { exact: true }).fill('Hello');
@@ -85,10 +85,10 @@ test(
       assert.equal(elements[1].text, ' 日本語');
       assert.equal(elements[1].format.italic, true);
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await tableText(), 'hello 日本語');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal(await tableText(), '$&置換 日本語');
       await editor.locator('.thumb-row').nth(1).click();
@@ -117,13 +117,13 @@ test(
       await dialog.getByText('一致する文字列はありません', { exact: true }).waitFor();
       await saved();
       await dialog.getByLabel('検索する文字列', { exact: true }).press('Escape');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       const undone = await slides();
       assert.equal(getShapeText(getSlideShapes(undone[0])[0]), 'Hello 日本語 HELLO');
       assert.equal(getShapeText(getSlideShapes(undone[2])[0]), 'hello 日本語');
       assert.equal(await tableText(), '$&置換 Table');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

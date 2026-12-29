@@ -71,7 +71,7 @@ test(
       assert.equal((await readTitleRuns()).map((run) => run.text).join(''), 'HXing');
 
       const beforeTypingUndo = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== beforeTypingUndo);
       await saved.waitFor();
       assert.equal((await readTitleRuns()).map((run) => run.text).join(''), 'Heading');
@@ -105,13 +105,13 @@ test(
       assert.equal((await readTitleRuns()).map((run) => run.text).join(''), 'HXing');
 
       const beforeAppliedUndo = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== beforeAppliedUndo);
       await saved.waitFor();
       assert.equal((await readTitleRuns()).map((run) => run.text).join(''), 'Heading');
 
       const undoRevision = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== undoRevision);
       await saved.waitFor();
       assert.deepEqual(await readTitleRuns(), before);

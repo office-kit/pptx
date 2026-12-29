@@ -60,10 +60,10 @@ test(
       const translucent = await paint();
       assert.notEqual(translucent, original, 'stop transparency must affect the editing track');
       assert.match(translucent, /rgba\([^)]*, 0\.4\) 0%/);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await paint(), original);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal(await paint(), translucent);
       await page.reload();

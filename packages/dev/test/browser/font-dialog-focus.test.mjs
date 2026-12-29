@@ -59,7 +59,7 @@ test(
       await saved();
       assert.equal(await read(), 'Before X After');
       const beforeUndo = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== beforeUndo);
       await saved();
       assert.equal(await read(), 'Before Target After');
@@ -79,7 +79,7 @@ test(
       await saved();
       assert.equal(await read(), 'Before X After');
       const beforeAppliedUndo = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== beforeAppliedUndo);
       await saved();
       assert.equal(await read(), 'Before Target After');

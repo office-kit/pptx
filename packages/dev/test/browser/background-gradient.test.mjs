@@ -76,7 +76,7 @@ test(
       await transparency.press('Tab');
       await saved();
       assert.equal((await backgroundValues())[0].opacity, 0);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await backgroundValues(), backgrounds);
       await pane.getByRole('radio', { name: 'Gradient fill', exact: true }).check();
@@ -113,7 +113,7 @@ test(
       await opacity.press('Tab');
       await saved();
       assert.equal((await gradients())[0].stops[0].opacity, 0.6);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await gradients(), values);
       await pane.getByRole('button', { name: 'Add gradient stop', exact: true }).click();
@@ -131,10 +131,10 @@ test(
       await pane.getByRole('radio', { name: 'Gradient fill', exact: true }).check();
       await saved();
       assert.deepEqual(await gradients(), values);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await backgroundValues(), backgrounds);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await gradients(), values);
       await pane.getByRole('radio', { name: 'Pattern fill', exact: true }).check();
@@ -161,7 +161,7 @@ test(
       const reset = await gradients();
       assert.equal(reset[0], null);
       assert.deepEqual(reset[1], values[1]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await gradients(), values);
       await setLanguage(editor, 'ja');
@@ -241,9 +241,9 @@ test(
         rotateWithShape: true,
         scaled: false,
       });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getSlideBackgroundGradientFill((await read())[0]), null);
 
@@ -258,7 +258,7 @@ test(
       assert.equal(moved.stops[0].offset, 0.1);
       assert.deepEqual(moved.stops[0].colorTransforms, initial.stops[0].colorTransforms);
       assert.equal(moved.stops[0].resolvedColor, initial.stops[0].resolvedColor);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getSlideBackgroundGradientFill((await read())[0]), null);
 
@@ -282,7 +282,7 @@ test(
       await saved();
       assert.equal(getSlideBackgroundGradientFill((await read())[0]), null);
       assert.equal(await brightness.inputValue(), '0');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await page.reload();
       await saved();

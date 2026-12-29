@@ -89,10 +89,10 @@ test(
       await saved();
       assert.notEqual(await label.getAttribute('x'), outsideX);
       assert.equal((await read()).dataLabels.numberFormat, '0.00');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).dataLabels.position, 'outEnd');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

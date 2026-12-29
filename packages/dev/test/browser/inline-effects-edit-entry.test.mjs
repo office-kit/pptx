@@ -183,7 +183,7 @@ test(
       assert.equal(savedFormat.glow?.color, '#445566');
 
       const beforeUndoRevision = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision > beforeUndoRevision);
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const undone = await loadPresentation(

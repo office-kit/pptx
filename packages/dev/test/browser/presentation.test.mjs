@@ -272,9 +272,9 @@ test(
       assert.equal(await editor.locator('.thumb-row.skipped').count(), 3);
       await skip.uncheck();
       await page.waitForFunction(() => state.hiddenSlides?.[0] === false);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await page.waitForFunction(() => state.hiddenSlides?.[0] === true);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await page.waitForFunction(() => state.hiddenSlides?.[0] === false);
       await skip.check();
       await page.waitForFunction(() => state.hiddenSlides?.[0] === true);

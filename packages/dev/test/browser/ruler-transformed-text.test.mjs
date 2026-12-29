@@ -215,7 +215,7 @@ test(
       assert.ok(Math.hypot(restored.x - resting.x, restored.y - resting.y) < 1);
 
       const beforeUndo = await revision();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(context.preview.url, (state) => state.revision > beforeUndo);
       await saved();
       assert.deepEqual((await read())[1], initial[1]);

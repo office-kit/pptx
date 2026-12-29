@@ -160,7 +160,7 @@ test(
       await hit.dblclick();
       await editor.locator('.canvas-shell [contenteditable="true"]').waitFor();
       await page.keyboard.press('Escape');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(
         isShapeLocked((await state()).find((shape) => getShapeName(shape) === 'Third')),
@@ -195,7 +195,7 @@ test(
       const boxes = [distributed.get('Group'), distributed.get('Third')].sort((a, b) => a.x - b.x);
       assert.ok(Math.abs(boxes[0].x - gap) <= 1);
       assert.ok(Math.abs(boxes[1].x - boxes[0].x - boxes[0].w - gap) <= 1);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await selectThird();
       await arrange.getByRole('button', { name: 'Align right', exact: true }).click();
@@ -204,7 +204,7 @@ test(
         getShapeBounds((await state()).find((shape) => getShapeName(shape) === 'Third')).x >
           inches(5),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const rotationInput = editor.getByRole('spinbutton', { name: 'Rotation', exact: true });
       await editor
@@ -234,7 +234,7 @@ test(
       assert.deepEqual(await flipped(), [false, true]);
       assert.equal(getShapeRotation(await thirdNow()), 37);
       for (let step = 0; step < 4; step += 1) {
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
       }
       assert.deepEqual(await flipped(), [false, false]);
@@ -462,7 +462,7 @@ test(
         'Object 44',
         'Object 42',
       ]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await pane.locator('.name').allTextContents()).slice(0, 3), [
         'Object 44',
@@ -497,7 +497,7 @@ test(
       await chooseObjectMenu(editor, editor.locator('.hit.selected'), 'Group', 'Regroup');
       await saved();
       assert.equal(await pane.locator('.name').count(), count - 1);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await pane.getByRole('button', { name: 'Object 44', exact: true }).focus();
       await page.keyboard.press('Meta+Alt+KeyJ');
@@ -570,7 +570,7 @@ test(
         await saved();
       };
       const undo = async () => {
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
       };
       const original = ['Group', 'D', 'C', 'B', 'A'];
@@ -588,7 +588,7 @@ test(
       );
       await undo();
       assert.deepEqual(await order(), original);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await order(), ['Group', 'C', 'A', 'D', 'B']);
       await drag('C', 'B', true);

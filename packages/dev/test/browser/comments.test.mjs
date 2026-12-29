@@ -84,10 +84,10 @@ test(
       assert.equal(comments[0].length, 2);
       assert.equal(getCommentDate(comments[0][0]), date);
       assert.equal(getCommentAuthor(comments[0][0]).name, 'Reviewer');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await read())[0].map(getCommentText), ['First comment']);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -182,10 +182,10 @@ test(
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
       await saved();
       assert.deepEqual(await read(), [['Slide one draft'], ['スライド2の下書き']]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), [[], []]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await setLanguage(editor, 'ja');
       ja = true;
@@ -269,10 +269,10 @@ test(
       assert.equal(comments.length, 4);
       assert.equal(getCommentParent(comments[1]), comments[0]);
       assert.equal(getCommentParent(comments[2]), comments[1]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).length, 0);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -300,7 +300,7 @@ test(
       await dialog.getByRole('button', { name: '適用', exact: true }).click();
       await saved();
       assert.deepEqual((await read()).map(getCommentText), ['Keep']);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       comments = await read();
       assert.equal(getCommentParent(comments[2]), comments[1]);

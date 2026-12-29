@@ -12,6 +12,7 @@ import {
   getShapeName,
   getSlideShapes,
   getSlideSize,
+  getSlides,
   inches,
   setParagraphAlignment,
   setShapeTextFormat,
@@ -121,4 +122,30 @@ export function applyHeaderFooter(
     const ftr = existingFooter ?? slot(pres, slide, 'ftr');
     if (ftr) setShapeText(ftr, settings.footer);
   }
+}
+
+/**
+ * Gives a new slide the date, number and footer the deck already shows. A title
+ * slide often hides them, so another slide answers for it. A slot nobody filled
+ * in shows nothing, and does not count.
+ */
+export function inheritHeaderFooter(
+  pres: PresentationData,
+  slide: SlideData,
+  current: SlideData | null,
+): void {
+  const source =
+    current && isTitleSlide(current)
+      ? (getSlides(pres).find((other) => other !== slide && !isTitleSlide(other)) ?? current)
+      : current;
+  const { date, footer } = source ? readHeaderFooter(source) : { date: null, footer: null };
+  const number = source ? slideNumberShape(source) : null;
+  applyHeaderFooter(pres, slide, {
+    date: date?.kind === 'fixed' && !date.text.trim() ? null : date,
+    footer: footer?.trim() ? footer : null,
+    slideNumber:
+      number !== null &&
+      getShapeParagraphElements(number, 0).some((element) => element.kind === 'fld'),
+    hideOnTitle: false,
+  });
 }

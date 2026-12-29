@@ -172,7 +172,7 @@ test(
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await saved();
       assert.deepEqual(await readRuns(), beforeCancel);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await readRuns())[1].spc, 15);
     } finally {

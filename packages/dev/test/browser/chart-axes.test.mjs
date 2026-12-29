@@ -144,13 +144,13 @@ test(
       assert.equal(spec.valueAxisMajorGridlines, false);
       assert.equal(spec.valueAxisMinorGridlines, false);
       assert.equal(await editor.locator('.paint line[data-chart-gridline]').count(), 0);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).valueAxis.min, -10);
       assert.equal((await read()).valueAxisHidden ?? false, false);
       assert.equal((await read()).valueAxisMajorGridlines, true);
       assert.equal((await read()).valueAxisMinorGridlines, true);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

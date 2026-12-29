@@ -56,9 +56,9 @@ test(
       await selectTwo();
       await page.keyboard.press('Meta+Shift+Period');
       assert.deepEqual(await sizes(), [24, 48, 13]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       assert.deepEqual(await sizes(), [20, 44, 13]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       assert.deepEqual(await sizes(), [24, 48, 13]);
       await selectTwo();
       await page.keyboard.press('Meta+Shift+Comma');

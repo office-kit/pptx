@@ -50,7 +50,7 @@ test(
           assert.ok(
             statusBox && statusBox.y >= headerBox.y && statusBox.y < headerBox.y + headerBox.height,
           );
-          await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).waitFor();
+          await editor.getByTitle('Undo (Ctrl+Z)').waitFor();
           assert.equal(
             await page
               .locator('.slide-edit-tools')

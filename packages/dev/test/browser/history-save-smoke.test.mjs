@@ -55,7 +55,7 @@ test(
       assert.ok((await x()) > before);
 
       const moved = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision !== moved);
       assert.equal(await x(), before);
 

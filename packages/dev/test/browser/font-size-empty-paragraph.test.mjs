@@ -48,10 +48,10 @@ test(
       await page.keyboard.press('Control+Shift+Period');
       await saved();
       assert.deepEqual(await sizes(), [24, 48]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await sizes(), [20, 44]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await sizes(), [24, 48]);
       await page.reload();

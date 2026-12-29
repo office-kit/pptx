@@ -79,7 +79,7 @@ test(
       await page.keyboard.press('Delete');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal(await sorter.locator('[data-slide-index]').count(), 6);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal(await sorter.locator('[data-slide-index]').count(), 8);
       await sorter.locator('[data-slide-index="3"]').dblclick();

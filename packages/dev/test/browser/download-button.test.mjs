@@ -65,8 +65,8 @@ test(
         await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2, { steps: 5 });
         await page.mouse.up();
       };
-      const undo = () => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-      const redo = () => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      const undo = () => editor.getByTitle('Undo (Ctrl+Z)').click();
+      const redo = () => editor.getByTitle('Redo (Ctrl+Y)').click();
 
       const original = await servedX();
       const first = await settle(() => drag(60));
@@ -89,7 +89,7 @@ test(
 
       await editor.locator('.topbar input[type="file"]').setInputFiles(saved);
       await editor.getByText(`Opened ${download.suggestedFilename()}`).waitFor();
-      assert.equal(await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).isDisabled(), true);
+      assert.equal(await editor.getByTitle('Undo (Ctrl+Z)').isDisabled(), true);
       assert.match(await editor.locator('.paint').textContent(), /Download sample/);
       assert.deepEqual(errors, []);
       // Reported, not asserted: unrelated resource errors would make this flaky.
