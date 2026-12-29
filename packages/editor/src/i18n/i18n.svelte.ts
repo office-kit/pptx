@@ -11,7 +11,8 @@
 // language switches. That is the whole reactivity story — no context, no props.
 //
 // The overrides are a large share of the editor's size, so they load only for
-// the language in use; until they arrive the UI shows the English keys.
+// the language in use. The language switches once they have arrived, so the UI
+// never shows a mix of the two.
 
 export type Locale = 'ja' | 'en';
 
@@ -28,13 +29,13 @@ function detectInitial(): Locale {
   return 'en';
 }
 
-let locale = $state<Locale>(detectInitial());
-let ja = $state.raw<Readonly<Record<string, string>>>();
+/** The language asked for; `locale` follows once its texts have loaded. */
+let requested = detectInitial();
+let locale = $state<Locale>(requested);
+let ja: Readonly<Record<string, string>> | undefined;
 let loadingJa: Promise<void> | undefined;
 
-/** Settles once the texts of the language in use have loaded or failed to. */
-export async function localeReady(): Promise<void> {
-  if (locale === 'en' || ja) return;
+function loadJa(): Promise<void> {
   loadingJa ??= import('./ja.ts').then(
     (module) => {
       ja = module.ja;
@@ -45,13 +46,17 @@ export async function localeReady(): Promise<void> {
       reportError(error);
     },
   );
-  await loadingJa;
+  return loadingJa;
+}
+
+/** Settles once the language asked for is in use, or its texts failed to load. */
+export async function localeReady(): Promise<void> {
+  if (requested === 'ja' && !ja) await loadJa();
+  if (requested === 'ja' && !ja) requested = 'en';
+  locale = requested;
 }
 
 export function getLocale(): Locale {
-  // What measures or lays out the UI by its language has to run again when the
-  // texts arrive.
-  void ja;
   return locale;
 }
 
@@ -59,10 +64,10 @@ export function getLocale(): Locale {
  * Switches every editor on the page to `next`. The header's language picker
  * remembers the choice; a host passing `locale` to `mountEditor` does not.
  */
-export function setLocale(next: Locale, remember = true): void {
-  locale = next;
-  void localeReady();
+export function setLocale(next: Locale, remember = true): Promise<void> {
+  requested = next;
   if (remember && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, next);
+  return localeReady();
 }
 
 export const LOCALES: ReadonlyArray<{ id: Locale; label: string }> = [

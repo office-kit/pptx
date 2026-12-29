@@ -180,9 +180,10 @@ test(
 
       // Japanese uses the reference desktop app's (Mac) own wording.
       await page.locator('.lang select').selectOption('ja');
+      const lineTypesJa = page.getByRole('group', { name: '線の種類', exact: true });
+      await lineTypesJa.waitFor();
       assert.deepEqual(
-        await page
-          .getByRole('group', { name: '線の種類', exact: true })
+        await lineTypesJa
           .getByRole('radio')
           .evaluateAll((radios) => radios.map((radio) => radio.labels[0].textContent.trim())),
         ['線なし', '線 (単色)', '線 (グラデーション)'],

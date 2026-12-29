@@ -182,7 +182,7 @@ export interface EditorHandle {
  */
 export function mountEditor(target: HTMLElement, options: EditorOptions = {}): EditorHandle {
   const { source, fileName, locale, onSave, autoSave = false, compact = false, status } = options;
-  if (locale) setLocale(locale, false);
+  if (locale) void setLocale(locale, false);
   const dev = devHostOptions.get(options);
   const editor = new EditorController({
     hostFrame: dev?.previewFrame,
