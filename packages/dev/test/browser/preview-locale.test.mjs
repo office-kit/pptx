@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'preview controls and accessible labels follow the editor language across reloads',
@@ -29,7 +30,7 @@ test(
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await page
         .frameLocator('#editor-frame')
         .locator('.statusbar')
@@ -74,7 +75,7 @@ test(
       await page.evaluate(() => refresh());
       assert.equal(await page.locator('#status').textContent(), '2 スライド・ライブ');
       await page.getByRole('button', { name: '標準', exact: true }).click();
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       await page
         .frameLocator('#editor-frame')
         .locator('.statusbar')

@@ -40,11 +40,8 @@ test('default tab spacing reaches preview and direct editing', { timeout: 90000 
       });
     assert.ok(Math.abs((await offset(painted)) - 96) < 1);
     await editor.locator('.hit').first().click();
-    await editor
-      .locator('.ribbon')
-      .getByRole('button', { name: 'Line spacing', exact: true })
-      .click();
-    await editor.getByRole('menuitem', { name: 'Line Spacing Options...', exact: true }).click();
+    await editor.getByRole('textbox', { name: 'Edit text', exact: true }).waitFor();
+    await page.keyboard.press('Control+Alt+KeyM');
     const paragraph = editor.getByRole('dialog', { name: 'Paragraph', exact: true });
     await paragraph.getByRole('button', { name: 'Tabs...', exact: true }).click();
     const tabs = editor.getByRole('dialog', { name: 'Tabs', exact: true });

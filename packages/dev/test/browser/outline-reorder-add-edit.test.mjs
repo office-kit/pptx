@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlideText, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 test(
   'outline keeps editing identity after reorder and adding a slide',
@@ -27,11 +28,7 @@ test(
       const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('button', { name: 'Outline View', exact: true })
-        .click();
+      await openOutline(editor);
       const outline = editor.getByRole('navigation', { name: 'Outline View', exact: true });
       const icon = (index) => outline.locator(`[data-outline-slide="${index}"] > button`);
       const menu = editor.getByRole('menu');

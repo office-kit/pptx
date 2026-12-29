@@ -35,7 +35,6 @@ test(
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.evaluate((node) => window.selectEditorText(node, 0, 7));
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
       await editor.getByRole('button', { name: 'Font options', exact: true }).click();
       const menu = editor.getByRole('menu', { name: 'Font', exact: true });
       assert.equal(

@@ -7,6 +7,7 @@ import { transform } from 'esbuild';
 import { chromium } from 'playwright';
 import { getSlideText, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'recovers failed saves after reload, protects source changes, and discards drafts in Japanese',
@@ -135,7 +136,7 @@ test(
       await editor.getByRole('button', { name: 'Keep my edits', exact: true }).click();
       await saved();
       assert.equal(await persistedText(), 'Local conflict');
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await page.route('**/editor/document', blockSave);
       await edit('破棄する変更');
       await editor.getByText('Simulated save failure', { exact: false }).waitFor();

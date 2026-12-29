@@ -15,6 +15,7 @@ import {
   getShapeRunFormatEffective,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja']) {
   test(
@@ -77,15 +78,7 @@ for (const locale of ['en', 'ja']) {
         );
         await page.goto(preview.url);
         const editor = page.frameLocator('#editor-frame');
-        const view = locale === 'en' ? 'View' : '表示';
-        await editor.getByRole('tab', { name: view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: view, exact: true })
-          .getByRole('button', {
-            name: locale === 'en' ? 'Outline View' : 'アウトライン表示',
-            exact: true,
-          })
-          .click();
+        await openOutline(editor);
         const body = editor.getByRole('textbox', {
           name: locale === 'en' ? 'Outline text 1' : 'アウトラインのテキスト 1',
           exact: true,
@@ -170,7 +163,7 @@ for (const locale of ['en', 'ja']) {
                 'pending outline edits retain inherited font size',
               );
             } else await body.press('!');
-            await editor.getByRole('tab', { name: view, exact: true }).click();
+            await body.press('Escape');
           });
           const edited = await read();
           const editedBody = getSlideShapes(getSlides(edited)[0]).find(

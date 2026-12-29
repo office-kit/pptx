@@ -16,7 +16,7 @@ import {
   setSlideNotesFormat,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
-import { openNotes } from '../helpers/notes.mjs';
+import { chooseRed, openNotes, setNotesFont } from '../helpers/notes.mjs';
 
 test(
   'notes font color replaces inherited pattern fill for subsequent typing',
@@ -58,12 +58,8 @@ test(
       await input.press('End');
       // An unrelated command first captures the inherited pattern in the pending
       // typing format. The next color command must replace that fill choice.
-      await editor.getByRole('button', { name: 'Bold', exact: true }).click();
-      await editor.getByRole('button', { name: 'Text color', exact: true }).click();
-      await editor
-        .getByRole('menu', { name: 'Text color', exact: true })
-        .getByRole('menuitemradio', { name: 'Red', exact: true })
-        .click();
+      await input.press('Control+b');
+      await setNotesFont(editor, input, chooseRed);
       const before = (await waitForState(preview.url, () => true)).revision;
       await input.pressSequentially('X');
       await input.press('Tab');

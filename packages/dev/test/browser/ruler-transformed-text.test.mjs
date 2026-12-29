@@ -23,6 +23,7 @@ import {
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
+import { chooseSlideMenu, setLanguage } from '../helpers/editor.mjs';
 
 async function open(build) {
   const dir = await mkdtemp(join(tmpdir(), 'office-ruler-transformed-'));
@@ -74,11 +75,7 @@ async function open(build) {
     revision,
     preview,
     async edit(start, end) {
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('checkbox', { name: 'Ruler', exact: true })
-        .check();
+      await chooseSlideMenu(editor, 'Ruler');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.evaluate(
@@ -146,10 +143,8 @@ test(
       const input = await context.edit(17, 22);
       assert.equal(await editor.locator('.text-axis').getAttribute('data-axis'), 'x');
       const ruler = await editor.locator('.rulers svg.horizontal').boundingBox();
-      const formatToggle = await editor
-        .locator('.floating-text-format-bar > summary')
-        .boundingBox();
-      assert.ok(formatToggle.y >= ruler.y + ruler.height - 1, 'format toggle sits below the ruler');
+      const toolbar = await editor.locator('.selection-toolbar').boundingBox();
+      assert.ok(toolbar.y >= ruler.y + ruler.height - 1, 'the toolbar sits below the ruler');
       // The origin is the unrotated text-box start: the rotated box's centre
       // minus half its layout width plus its left inset.
       const geometry = await input.evaluate((node) => {
@@ -346,12 +341,8 @@ test(
     });
     try {
       const { editor, read, revision, saved } = context;
-      await editor.locator('.lang select').selectOption('ja');
-      await editor.getByRole('tab', { name: '表示', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: '表示', exact: true })
-        .getByRole('checkbox', { name: 'ルーラー', exact: true })
-        .check();
+      await setLanguage(editor, 'ja');
+      await chooseSlideMenu(editor, 'ルーラー');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       const select = (start, end) =>

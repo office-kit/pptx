@@ -1,11 +1,10 @@
 <script lang="ts">
   import { mergeTextFormat } from '../core/merge-text-format.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { asColor, getSlideNotes, getSlideNotesLineBreaks, getSlideNotesParagraphEndFormat, getSlideNotesTextFormats, getSlides, resolveSlideNotesTextColor, setSlideNotes, setSlideNotesFormat, toWritableTextFormat, transformSlideNotesCase, type TextCase, type TextFormat } from '@office-kit/pptx';
+  import { asColor, getSlideNotes, getSlideNotesLineBreaks, getSlideNotesParagraphEndFormat, getSlideNotesTextFormats, getSlides, resolveSlideNotesTextColor, setSlideNotes, setSlideNotesFormat, toWritableTextFormat, type TextFormat } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import { activeElementOf } from '../core/dom-root.ts';
   import { textEditDiff } from '../core/text-edit-diff.ts';
-  import { stepFontSize } from '../core/font-size.ts';
   import { toggleTextFormat, type TextFormatToggle } from '../core/text-format-toggle.ts';
   import type { TextEdit } from '../core/text-edit-preview.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -317,7 +316,23 @@
     const { start, end } = paragraphBoundsAt(position);
     return value.slice(start, end).replace(/\n/g, '').length === 0;
   }
+  function selected(next: { start: number; end: number }) {
+    if (next.start !== range.start || next.end !== range.end) {
+      const pendingEmptyParagraph =
+        next.start === next.end && typingFormat &&
+        pendingParagraphs.has(paragraphIndexAt(next.start)) && paragraphIsEmptyAt(next.start);
+      if (!pendingEmptyParagraph) typingFormat = undefined;
+    }
+    range = next;
+    formatForRange(next);
+  }
+  // `selectionchange` arrives a task after the key that moved the caret. Read
+  // the caret before formatting, or that event would drop the new format.
+  function readCaret() {
+    if (focused && !dialogRange) selected(input.getSelection());
+  }
   function applyNoteFormat(format: TextFormat, reset = false) {
+    readCaret();
     commit();
     if (range.start === range.end) {
       // The reference desktop app persists paragraph-end formatting for an empty paragraph,
@@ -357,23 +372,17 @@
     input.setSelectionRange(range.start, range.end);
   }
   function toggleNoteFormat(property: TextFormatToggle) {
+    readCaret();
     applyNoteFormat(toggleTextFormat([noteFormat], property));
   }
-  function changeCase(caseValue: TextCase) {
-    commit();
-    if (range.start === range.end) return;
-    doc.transact(t('Change Case'), () => {
-      transformSlideNotesCase(slide, caseValue, { range });
-    });
-    value = getSlideNotes(slide) ?? value;
-    formattedRanges = readFormattedRanges();
-    resolvedFormattedRanges = readResolvedFormattedRanges();
-    formatForRange(range);
-    input.focus();
-    input.setSelectionRange(range.start, range.end);
-  }
-  function fontSize(direction: 1 | -1) {
-    applyNoteFormat({ size: stepFontSize(noteFormat.size ?? 12, direction) });
+  // The browser puts the caret at the start when a dialog returns the focus.
+  let dialogRange: { start: number; end: number } | undefined;
+  function focusNotes() {
+    editor.inlineTextFormat = null;
+    focused = true;
+    if (!dialogRange) return;
+    input.setSelectionRange(dialogRange.start, dialogRange.end);
+    dialogRange = undefined;
   }
   function pasteNotes(event: ClipboardEvent) {
     const data = event.clipboardData;
@@ -405,8 +414,9 @@
     const api = {
       formats: [noteFormat],
       displayFormats: [displayNoteFormat],
-      apply: applyNoteFormat, changeCase, fontSize,
+      apply: applyNoteFormat,
       toggle: toggleNoteFormat,
+      element: () => input?.getElement(),
     };
     if (focused) editor.notesInlineTextFormat = api;
     return () => { if (editor.notesInlineTextFormat === api) editor.notesInlineTextFormat = null; };
@@ -476,8 +486,8 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="resize" role="separator" tabindex="0" aria-label={t('Notes pane height')} aria-orientation="horizontal" aria-valuemin={NOTES_MIN_HEIGHT} aria-valuemax={maxHeight} aria-valuenow={editor.notesHeight} onpointerdown={resizeStart} onpointermove={resizeMove} onpointerup={() => drag = null} onpointercancel={() => drag = null} onlostpointercapture={() => drag = null} onkeydown={resizeKeys}></div>
   <RichTextInput bind:this={input} {value} html={noteHtml} label={t('Notes content')} autofocus={false} style="position:static; width:100%; height:100%; min-height:20px; box-sizing:border-box;" textZoom={1}
-    onfocus={() => { editor.inlineTextFormat = null; focused = true; }} onblur={() => { commit(); setTimeout(() => { const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
-    onselect={(next) => { const paragraph = paragraphIndexAt(next.start); const pendingEmptyParagraph = next.start === next.end && typingFormat && pendingParagraphs.has(paragraph) && paragraphIsEmptyAt(next.start); if ((next.start !== range.start || next.end !== range.end) && !pendingEmptyParagraph) { typingFormat = undefined; } range = next; formatForRange(next); }} onbeforeinput={(next) => { range = next; formatForRange(next); }} oninput={changed} onkeydown={keys}
+    onfocus={focusNotes} onblur={() => { commit(); if (editor.activeDialog === 'font') dialogRange = { ...range }; setTimeout(() => { if (editor.activeDialog === 'font') return; const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
+    onselect={selected} onbeforeinput={(next) => { range = next; formatForRange(next); }} oninput={changed} onkeydown={keys}
     onnewline={(kind) => {
       // A newly-created paragraph is empty until its first character is
       // typed. Capture the current paragraph-end format before applying the

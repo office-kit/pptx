@@ -45,9 +45,6 @@ test(
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.addInitScript(() =>
-        localStorage.setItem('office-guide-settings', JSON.stringify({ ribbon: false })),
-      );
       await page.goto(preview.url + '/editor');
       await page.locator('.hit').first().waitFor();
       const deck = async () =>
@@ -112,6 +109,11 @@ test(
       );
       assert.equal(getSlideMasterPartNames(pres).length, masters);
 
+      // The format panel belongs to the template too, so opening it stays there.
+      const format = page.getByRole('button', { name: 'Format', exact: true });
+      await format.click();
+      await format.click();
+      await page.getByRole('button', { name: 'New master', exact: true }).waitFor();
       await page.getByRole('button', { name: 'Back to slides', exact: true }).click();
       assert.equal(await toolbar.count(), 0);
       assert.deepEqual(errors, []);

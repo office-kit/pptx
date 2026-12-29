@@ -18,8 +18,7 @@
 // The coverage test (`test/editor-capability-coverage.test.ts`) independently
 // re-derives the mutating-export set from the compiled library and fails if it
 // drifts from the manifest — so a new authoring function cannot be silently
-// left out of the editor. Human refinements (labels, ribbon groups, richer
-// dialog schemas) live in `overrides.ts`; they never remove entries.
+// left out of the editor.
 //
 // Run: `node packages/editor/src/manifest/generate.mjs` (`--check` only compares)
 import { spawnSync } from 'node:child_process';
@@ -67,22 +66,6 @@ const MUTATING_VERBS = [
   'apply',
   'transform',
 ];
-
-// A handful of mutating-verb exports are not slide-authoring operations the
-// canvas UI drives; they still get a command (reachable via palette) but we
-// tag them so the ribbon layer can skip them.
-const NON_CANVAS = new Set([
-  'compactPackage',
-  'incrementRevision',
-  'touchModified',
-  'mergePresentations',
-  'importSlide',
-  'setCoreProperties',
-  'setExtendedProperties',
-  'setMediaPartBytes',
-  'removeThumbnail',
-  'setThumbnail',
-]);
 
 // Capabilities a model cannot call with JSON, and why. Every other capability
 // becomes a tool; one whose parameters cannot be expressed fails generation
@@ -752,7 +735,6 @@ for (const exported of checker.getExportsOfModule(apiModule)) {
     category: categoryOf(name, file),
     file,
     returns: checker.typeToString(signature.getReturnType()),
-    canvas: !NON_CANVAS.has(name),
     // The user-facing argument list: the registry and forms never ask for the
     // object the user already has selected.
     params: takesOperand ? allParams.slice(1) : allParams,

@@ -1,4 +1,3 @@
-import { encodeVideoFrame } from './video-frame.ts';
 import type { MediaPlayback } from '@office-kit/pptx';
 import type { EditorController } from './controller.svelte.ts';
 
@@ -15,8 +14,6 @@ export type MediaPreviewController = {
   state: MediaPreviewSnapshot;
   attach(shapeId: number, element: HTMLMediaElement): () => void;
   reset(): void;
-  captureFrame(): Promise<Uint8Array>;
-  showPoster(): void;
   command(command: 'play' | 'pause' | 'seek', shapeId: number, time?: number): void;
   selectBookmark(index: number | null, timeMs?: number): void;
   bookmarkAtCurrent(playback: MediaPlayback | null): number | null;
@@ -91,22 +88,6 @@ export function getMediaPreview(editor: EditorController): MediaPreviewControlle
     },
     reset() {
       detach?.();
-    },
-    async captureFrame() {
-      if (!element) throw new Error('No media is attached for frame capture.');
-      if (!(element instanceof HTMLVideoElement)) {
-        throw new Error('The attached media is not a video.');
-      }
-      const video = element;
-      video.pause();
-      update();
-      return encodeVideoFrame(video);
-    },
-    showPoster() {
-      if (!element) return;
-      element.pause();
-      state.showVideoFrame = false;
-      update();
     },
     command(command, shapeId, time) {
       if (!element || state.shapeId !== shapeId) return;

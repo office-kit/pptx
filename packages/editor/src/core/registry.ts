@@ -204,7 +204,7 @@ class ManifestCommand implements Command {
       throw new CommandError(`Library function "${cap.id}" is not callable.`);
     }
     const positional = orderArgs(cap, args);
-    return ctx.doc.transact(cap.labelEn, () => {
+    return ctx.doc.transact(cap.label, () => {
       let result: unknown;
       const selection = ctx.doc.selection;
       if (selection.kind === 'shape' && selectionAppearanceCommands.has(cap.id)) {
@@ -241,7 +241,7 @@ class ManifestCommand implements Command {
 }
 
 // Slide operations need both the presentation and the active slide. Keep these
-// bindings here so ribbon, palette and navigator expose the same commands.
+// bindings here so the panels, menus and navigator expose the same commands.
 const activeSlideCommands = new Set([
   'applySlideBackgroundToAll',
   'duplicateSlide',
@@ -279,7 +279,7 @@ class SlideCommand extends ManifestCommand {
       .filter((item): item is SlideData => item !== null);
     if (id !== 'addBlankSlide' && id !== 'addSlide' && !slide)
       throw new CommandError('No slide selected.');
-    return doc.transact(this.capability.labelEn, () => {
+    return doc.transact(this.capability.label, () => {
       switch (id) {
         case 'applySlideBackgroundToAll':
           pptx.applySlideBackgroundToAll(doc.pres, slide!);
@@ -411,7 +411,7 @@ class StackingCommand extends ManifestCommand {
   override run({ doc }: CommandContext): void {
     const shapes = this.shapes(doc);
     if (shapes.length === 0) throw new CommandError('Select shapes in the same parent container.');
-    doc.transact(this.capability.labelEn, () => stackingCommands.get(this.capability.id)!(shapes));
+    doc.transact(this.capability.label, () => stackingCommands.get(this.capability.id)!(shapes));
   }
 }
 
@@ -442,7 +442,7 @@ class GroupCommand extends ManifestCommand {
         name = args.opts.name;
       }
     }
-    return doc.transact(this.capability.labelEn, () => {
+    return doc.transact(this.capability.label, () => {
       if (this.capability.id === 'groupShapes') {
         const group = pptx.groupShapes(shapes, name === undefined ? {} : { name });
         doc.regroupHistory.forget(doc.slideAt(doc.selection.slideIndex)!, shapes);
@@ -486,7 +486,7 @@ class ChartCommand extends ManifestCommand {
   override run({ doc }: CommandContext, args: Record<string, unknown>): unknown {
     const chart = selectedChart(doc);
     if (!chart?.spec) throw new CommandError('Select one chart to edit.');
-    return doc.transact(this.capability.labelEn, () => lib.setChartSpec!(chart, args.spec));
+    return doc.transact(this.capability.label, () => lib.setChartSpec!(chart, args.spec));
   }
 }
 
@@ -528,7 +528,7 @@ class LayoutCommand extends ManifestCommand {
     if (!layout) throw new CommandError('The slide is not bound to a layout.');
     const fn = lib[this.capability.id]!;
     const positional = this.params.map((param) => args[param.name]);
-    return doc.transact(this.capability.labelEn, () => fn(layout, ...positional));
+    return doc.transact(this.capability.label, () => fn(layout, ...positional));
   }
 }
 
@@ -562,7 +562,7 @@ class MasterCommand extends ManifestCommand {
     if (!master) throw new CommandError('The slide has no slide master.');
     const fn = lib[this.capability.id]!;
     const positional = this.params.map((param) => args[param.name]);
-    return doc.transact(this.capability.labelEn, () => fn(doc.pres, master, ...positional));
+    return doc.transact(this.capability.label, () => fn(doc.pres, master, ...positional));
   }
 }
 
@@ -586,7 +586,7 @@ class LockCommand extends ManifestCommand {
     if (this.capability.id === 'setShapeAspectRatioLocked') {
       doc.setDocumentSetting(() => pptx.setShapeAspectRatioLocked(shapes, locked));
     } else {
-      doc.transact(this.capability.labelEn, () => pptx.setShapeLocked(shapes, locked));
+      doc.transact(this.capability.label, () => pptx.setShapeLocked(shapes, locked));
     }
   }
 }
@@ -614,19 +614,6 @@ const registry = new Map<string, Command>(
 
 export function getCommand(id: string): Command | undefined {
   return registry.get(id);
-}
-
-export function allCommands(): readonly Command[] {
-  return [...registry.values()];
-}
-
-/** Commands the current selection can run right now. */
-export function runnableCommands(ctx: CommandContext): readonly Command[] {
-  return allCommands().filter((c) => c.canRun(ctx));
-}
-
-export function hasCommand(id: string): boolean {
-  return registry.has(id);
 }
 
 // Re-export so UI can introspect the manifest via the registry entry point.

@@ -13,6 +13,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'rotated groups keep child geometry when ungrouped in English and Japanese',
@@ -99,7 +100,7 @@ test(
       await saved();
       assert.equal(getShapeKind((await shapes())[0]), 'group');
       assert.equal(await editor.locator('.hit').count(), 1);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor
         .getByRole('region', { name: '配置', exact: true })

@@ -22,8 +22,8 @@ test('the preview shell copies the editor design tokens for both color schemes',
   const editorDark = declarations(dark.slice(0, dark.indexOf('}\n}')));
   const copiedLight = declarations(shellLight);
   const copiedDark = declarations(shellDark);
-  // Layout-only tokens (ribbon height, pane widths) do not apply to the shell.
-  for (const name of ['--ok-ribbon-h', '--ok-nav-w', '--ok-panel-w']) delete editorLight[name];
+  // Layout-only tokens (pane widths) do not apply to the shell.
+  for (const name of ['--ok-nav-w', '--ok-panel-w']) delete editorLight[name];
   assert.deepEqual(copiedLight, editorLight);
   assert.deepEqual(copiedDark, editorDark);
 });

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'embedded editor keeps its compact command chrome usable at desktop widths',
@@ -43,7 +44,7 @@ test(
             saveStatus.boundingBox(),
           ]);
           assert.ok(
-            headerBox && headerBox.height <= 45,
+            headerBox && headerBox.height <= 60,
             `compact header should stay short at ${width}px`,
           );
           assert.ok(
@@ -57,18 +58,7 @@ test(
             'none',
           );
 
-          const ribbon = editor.locator('.ribbon:has(> .tab-row)');
-          const expandedHeight = (await ribbon.boundingBox()).height;
-          await editor.getByRole('button', { name: 'Collapse ribbon', exact: true }).click();
-          await editor.locator('#ribbon-panel').waitFor({ state: 'hidden' });
-          assert.ok(expandedHeight - (await ribbon.boundingBox()).height >= 60);
-          await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-          await editor.locator('#ribbon-panel').waitFor({ state: 'visible' });
-          await editor.getByRole('button', { name: 'Collapse ribbon', exact: true }).click();
-          await editor.getByRole('button', { name: 'Expand ribbon', exact: true }).press('Enter');
-          await editor.locator('#ribbon-panel').waitFor({ state: 'visible' });
-
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           const [jaHeader, jaStatus] = await Promise.all([
             header.boundingBox(),

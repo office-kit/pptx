@@ -1,8 +1,7 @@
 // The editor selection model.
 //
 // A capability's `operand` (presentation / slide / shape / cell) determines
-// which selection makes it applicable — this mirrors the reference desktop app's contextual
-// behaviour, where the ribbon lights up different controls depending on whether
+// which selection makes it applicable — the controls on offer depend on whether
 // you have a slide, a shape, or a table cell selected.
 //
 // Selections are stored by *stable identity* (slide index + shape id + cell
@@ -50,10 +49,6 @@ export interface NoneSelection {
 
 export type Selection = SlideSelection | ShapeSelection | CellSelection | NoneSelection;
 
-export function selectionSlideIndex(sel: Selection): number {
-  return sel.slideIndex;
-}
-
 /** Ordered slide selection; older single-slide snapshots remain compatible. */
 export function selectedSlideIndices(sel: Selection): number[] {
   return sel.kind === 'slide'
@@ -87,10 +82,6 @@ export function availableOperands(sel: Selection): ReadonlySet<Operand> {
     set.add('cell');
   }
   return set;
-}
-
-export function isOperandAvailable(sel: Selection, operand: Operand): boolean {
-  return availableOperands(sel).has(operand);
 }
 
 /** The library flattens groups; the canvas selects and transforms their outer frame. */

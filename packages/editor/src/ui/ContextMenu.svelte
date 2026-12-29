@@ -3,16 +3,15 @@
   import { getShapeChartSpec, getShapeKind, getShapeMedia, getSnapToGrid, isShapeLocked, isSlideHidden, type SlideShapeData, setParagraphBullet, setSlideHidden, setSnapToGrid, setSlideOutlineCollapsed } from '@office-kit/pptx';
   // Right-click menu. Items adapt to the current selection and dispatch through
   // the controller's actions (which go through the same undoable command path).
-  // The menus follow the reference desktop app's (Mac, 16), in its order, with its separators and
-  // shortcut hints (native captures 2026-10-07); commands the editor cannot
-  // perform are shown disabled with the reason as their tooltip.
+  // Commands the editor cannot perform are left out; those that need another
+  // selection are disabled with the reason as their tooltip.
   import { getEditor } from '../core/context.ts';
   import { activeElementOf } from '../core/dom-root.ts';
   import type { TextContextMenu } from '../core/controller.svelte.ts';
   import { BULLET_GALLERY, NUMBERING_GALLERY, listStyleApplied, type ListGalleryEntry } from '../core/list-galleries.ts';
   import { editTargetParagraphs, targetParagraphProperties } from '../core/paragraph-targets.ts';
   import { selectedSlideIndices } from '../core/selection.ts';
-  import { addSection, UNTITLED_SECTION } from '../core/sections.ts';
+  import { addSection, removeSection, sectionOf, sectionRanges, UNTITLED_SECTION } from '../core/sections.ts';
   import { canEditTableLines, canMergeTableBlock, deleteTable, deleteTableLines, insertTableLines, mergeSelectedCells, mergedSelectedCell, selectedCellTarget, selectTableLines, splitSelectedCell, type TableAxis } from '../core/table-commands.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
@@ -33,7 +32,6 @@
     /** Gallery tile preview: the markers of a list style (empty for None). */
     tile?: readonly string[];
   } & ({ run: () => void; children?: never } | { children: Item[]; run?: never });
-  const noop = () => {};
   let submenu = $state<string | null>(null);
   function collapse(collapsed: boolean, all: boolean) {
     const slides = all ? doc.slides : selected.map(index => doc.slideAt(index)!);
@@ -59,15 +57,8 @@
       { label: 'Delete Slide', run: () => editor.invoke('removeSlide'), sep: true },
     ];
   }
-  // The reference desktop app's (Mac) outline menu ends Thesaurus, Translate | Show Formatting
-  // (on by default) | Hyperlink.
-  function outlineTail(hyperlink: Item): Item[] {
-    return [
-      { label: 'Thesaurus...', accel: '⌃⌥⌘R', disabled: true, reason: 'The thesaurus needs an online reference service.', run: noop },
-      { label: 'Translate...', sep: true, disabled: true, reason: 'Translation needs an online translation service.', run: noop },
-      { label: 'Show Formatting', checked: editor.outlineShowFormatting, sep: true, run: () => editor.outlineShowFormatting = !editor.outlineShowFormatting },
-      hyperlink,
-    ];
+  function outlineTail(): Item[] {
+    return [{ label: 'Show Formatting', checked: editor.outlineShowFormatting, run: () => editor.outlineShowFormatting = !editor.outlineShowFormatting }];
   }
 
   // The reference desktop app names the Format pane after what is selected.
@@ -120,10 +111,14 @@
     ];
   }
 
-  function reorderItems(): Item[] {
+  function reorderItem(): Item {
+    return { label: 'Reorder Overlapping Objects', sep: true, disabled: editor.reorderMembers().length < 2, run: () => editor.activeDialog = 'reorderObjects' };
+  }
+
+  function formatClipboardItems(): Item[] {
     return [
-      { label: 'Reorder Objects', disabled: true, reason: 'The layered stacking view is not available in this editor.', run: noop },
-      { label: 'Reorder Overlapping Objects', sep: true, disabled: editor.reorderMembers().length < 2, run: () => editor.activeDialog = 'reorderObjects' },
+      { label: 'Copy Formatting', accel: '⇧⌘C', run: () => editor.copyObjectFormat() },
+      { label: 'Paste Formatting', accel: '⇧⌘V', disabled: !editor.formatClipboard || editor.selectionLocked(), sep: true, run: () => editor.pasteObjectFormat() },
     ];
   }
 
@@ -132,7 +127,7 @@
     return { label: locked ? 'Unlock' : 'Lock', sep: true, disabled: !shapes.length, run: () => editor.lockObjects(shapes, !locked) };
   }
 
-  const newComment = (): Item => ({ label: 'New Comment', accel: '⇧⌘M', run: () => editor.runOrPrompt('addSlideComment') });
+  const newComment = (): Item => ({ label: 'New Comment', accel: '⇧⌘M', run: () => editor.openDialog('addSlideComment') });
 
   // Font... / Paragraph... / Bullets ▸ / Numbering ▸ act on the selected text
   // range while editing, or on every paragraph of the selected cells.
@@ -150,7 +145,6 @@
           checked: listStyleApplied(entry, bullets),
           run: () => editTargetParagraphs(editor, (shape, index) => setParagraphBullet(shape, index, entry.style)),
         })),
-        { label: 'Bullets and Numbering...', disabled: true, reason: 'The editor has no Bullets and Numbering dialog yet.', run: noop },
       ],
     });
     return [
@@ -161,19 +155,10 @@
     ];
   }
 
-  function proofingItems(): Item[] {
-    return [
-      { label: 'Thesaurus...', accel: '⌃⌥⌘R', disabled: true, reason: 'The thesaurus needs an online reference service.', run: noop },
-      { label: 'Translate...', sep: true, disabled: true, reason: 'Translation needs an online translation service.', run: noop },
-    ];
-  }
-
-  // The Format pane's Text Options cover shape text; table cells have none yet.
   function textFormatItems(cell: boolean): Item[] {
     return [
-      cell
-        ? { label: 'Format Text Effects...', disabled: true, reason: 'The Format pane has no Text Options for table cells yet.', run: noop }
-        : { label: 'Format Text Effects...', run: () => editor.showTextFormat('textEffects') },
+      // The Format pane's Text Options cover shape text only.
+      ...(cell ? [] : [{ label: 'Format Text Effects...', run: () => editor.showTextFormat('textEffects') }]),
       { label: 'Format Shape...', accel: '⇧⌘1', sep: true, run: () => editor.showShapeFormat() },
     ];
   }
@@ -184,7 +169,6 @@
       ...clipboardItems(text),
       { label: 'Exit Edit Text', run: text.exit },
       ...paragraphItems(text),
-      ...proofingItems(),
       ...textFormatItems(false),
       lockItem(editor.selectedShapes()),
       { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !text.hasSelection, reason: 'Select the text to link first.', run: text.hyperlink },
@@ -236,45 +220,28 @@
       },
       { label: 'Merge Cells', disabled: !target || !canMergeTableBlock(target.cells, target.block), run: table(() => mergeSelectedCells(editor)) },
       { label: 'Split Cells...', sep: true, disabled: !mergedSelectedCell(editor), reason: 'The editor can split merged cells only.', run: table(() => splitSelectedCell(editor)) },
-      ...proofingItems(),
       ...textFormatItems(true),
       lockItem(editor.selectedShapes()),
       text
         ? { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !text.hasSelection, reason: 'Select the text to link first.', run: text.hyperlink }
-        : { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !editor.canRun('setTableCellClickAction'), run: () => editor.runOrPrompt('setTableCellClickAction') },
+        : { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !editor.canRun('setTableCellClickAction'), run: () => editor.openDialog('setTableCellClickAction') },
       newComment(),
     ];
   }
 
-  // The reference desktop app's (Mac) picture menu.
   function pictureItems(shapes: readonly SlideShapeData[]): Item[] {
-    const online = 'Online pictures need an online image service.';
     return [
       ...clipboardItems(undefined),
-      {
-        label: 'Change Picture',
-        sep: true,
-        children: [
-          { label: 'From a File...', run: () => editor.runOrPrompt('setShapeImage') },
-          { label: 'From Stock Images...', disabled: true, reason: online, run: noop },
-          { label: 'From Online Sources...', disabled: true, reason: online, run: noop },
-          { label: 'From Brand Images...', disabled: true, reason: online, run: noop },
-          { label: 'From Icons...', disabled: true, reason: online, run: noop },
-          { label: 'From Clipboard...', disabled: true, reason: 'The browser does not expose copied pictures to the editor.', run: noop },
-        ],
-      },
-      ...reorderItems(),
+      { label: 'Replace image', sep: true, run: () => editor.openDialog('setShapeImage') },
+      ...formatClipboardItems(),
+      reorderItem(),
       ...arrangeItems(),
       lockItem(shapes),
-      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.runOrPrompt('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
-      { label: 'Edit Picture', disabled: true, reason: 'The editor has no picture editor yet.', run: noop },
-      { label: 'Save as Picture...', sep: true, disabled: true, reason: 'The editor cannot export objects as pictures yet.', run: noop },
-      { label: 'View Alt Text...', run: () => editor.runOrPrompt('setShapeDescription'), disabled: !editor.canRun('setShapeDescription') },
-      { label: 'Crop', accel: '⇧C', run: () => editor.runOrPrompt('setShapeImageCrop'), disabled: !editor.canRun('setShapeImageCrop') },
-      { label: 'Auto Crop', disabled: true, reason: 'Auto Crop needs an online image service.', run: noop },
+      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.openDialog('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
+      { label: 'View Alt Text...', run: () => editor.activeDialog = 'altText', disabled: !editor.canRun('setShapeDescription') },
+      { label: 'Crop', accel: '⇧C', run: () => editor.openDialog('setShapeImageCrop'), disabled: !editor.canRun('setShapeImageCrop') },
       { label: 'Size and Position...', run: () => editor.showShapeFormat('size') },
       { label: 'Format Picture...', accel: '⇧⌘1', sep: true, run: () => editor.showShapeFormat() },
-      { label: 'Action Settings...', sep: true, run: () => editor.runOrPrompt('setShapeClickAction'), disabled: !editor.canRun('setShapeClickAction') },
       newComment(),
     ];
   }
@@ -285,19 +252,16 @@
     const list: Item[] = [...clipboardItems(undefined)];
     if (single && getShapeKind(single) === 'shape') {
       list.push(
-        { label: 'Edit Text', run: () => editor.editSelectedText() },
-        { label: 'Edit Points', sep: true, disabled: true, reason: 'The editor has no point editor yet.', run: noop },
+        { label: 'Edit Text', sep: true, run: () => editor.editSelectedText() },
       );
     }
     list.push(
-      ...reorderItems(),
+      ...formatClipboardItems(),
+      reorderItem(),
       ...arrangeItems(),
       lockItem(shapes),
-      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.runOrPrompt('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
-      { label: 'Save as Picture...', sep: true, disabled: true, reason: 'The editor cannot export objects as pictures yet.', run: noop },
-      { label: 'Translate...', sep: true, disabled: true, reason: 'Translation needs an online translation service.', run: noop },
-      { label: 'View Alt Text...', run: () => editor.runOrPrompt('setShapeDescription'), disabled: !editor.canRun('setShapeDescription') },
-      { label: 'Set as Default Shape Style', disabled: true, reason: 'The editor does not keep a default shape style yet.', run: noop },
+      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.openDialog('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
+      { label: 'View Alt Text...', run: () => editor.activeDialog = 'altText', disabled: !editor.canRun('setShapeDescription') },
     );
     if (shapes.length) {
       list.push(
@@ -307,14 +271,11 @@
     }
     list[list.length - 1]!.sep = true;
     list.push(
-      { label: 'Action Settings...', sep: true, run: () => editor.runOrPrompt('setShapeClickAction'), disabled: !editor.canRun('setShapeClickAction') },
       newComment(),
     );
     return list;
   }
 
-  // The reference desktop app's (Mac) menu for the slide itself (right-clicking its background).
-  // It has no Layout or Reset Slide; those are on the Home tab.
   function backgroundItems(): Item[] {
     const slide = doc.currentSlide;
     const hidden = slide !== null && isSlideHidden(slide);
@@ -323,10 +284,7 @@
     const saveView = (update: Partial<{ grid: boolean; smart: boolean; drawing: boolean }>) =>
       editor.view.save({ grid: editor.view.grid, smart: editor.view.smart, drawing: guides, ...update });
     return [
-      { label: 'Cut', accel: '⌘X', disabled: true, run: noop },
-      { label: 'Copy', accel: '⌘C', disabled: true, run: noop },
-      { label: 'Paste', accel: '⌘V', run: () => editor.paste(), disabled: !editor.hasClipboard() },
-      { label: 'Paste Special...', accel: '⌃⌘V', sep: true, disabled: true, reason: 'Paste Special needs the system clipboard formats, which the browser does not expose.', run: noop },
+      { label: 'Paste', accel: '⌘V', sep: true, run: () => editor.paste(), disabled: !editor.hasClipboard() },
       ...(doc.layoutTarget ? [] : [
         { label: 'New Slide', accel: '⇧⌘N', run: () => editor.addNewSlide() },
         { label: 'Duplicate Slide', accel: '⇧⌘D', disabled: !slide, run: () => editor.invoke('duplicateSlide') },
@@ -338,8 +296,7 @@
         label: 'Grid and Guides',
         children: [
           { label: 'Add Vertical Guide', run: () => editor.addDrawingGuide('x') },
-          { label: 'Add Horizontal Guide', run: () => editor.addDrawingGuide('y') },
-          { label: 'Delete', sep: true, disabled: true, reason: 'Right-click a guide to delete it.', run: noop },
+          { label: 'Add Horizontal Guide', sep: true, run: () => editor.addDrawingGuide('y') },
           { label: 'Smart Guides', checked: editor.view.smart, run: () => saveView({ smart: !editor.view.smart }) },
           { label: 'Guides', accel: '⌃⌥⌘G', checked: guides, run: () => saveView({ drawing: !guides }) },
           { label: 'Gridlines', accel: "⌘'", checked: editor.view.grid, sep: true, run: () => saveView({ grid: !editor.view.grid }) },
@@ -347,8 +304,8 @@
           { label: 'Grid Options...', run: () => editor.activeDialog = 'gridOptions' },
         ],
       },
-      { label: 'Zoom...', sep: true, run: () => editor.activeDialog = 'zoom' },
-      { label: 'Format Background...', sep: true, run: () => editor.showBackgroundFormat() },
+      { label: 'Format Background...', disabled: !slide, run: () => editor.showBackgroundFormat() },
+      { label: 'Selection Pane...', accel: '⌥⌘U', sep: true, run: () => { editor.selectionPaneVisible = true; } },
       { label: 'Slide Show', accel: '⇧⌘↩', sep: true, disabled: !editor.canPresent, run: () => editor.present('current') },
       { ...newComment(), disabled: !slide },
     ];
@@ -368,7 +325,8 @@
         { label: 'Demote', run: actions.demote, disabled: !actions.canDemote },
         { label: 'Move Up', run: actions.moveUp, disabled: !actions.canMoveUp },
         { label: 'Move Down', run: actions.moveDown, disabled: !actions.canMoveDown, sep: true },
-        ...outlineTail({ label: 'Hyperlink...', accel: '⌘K', disabled: !actions.hasTextSelection, reason: 'Select the text to link first.', run: actions.hyperlink }),
+        ...outlineTail(),
+        { label: 'Hyperlink...', accel: '⌘K', disabled: !actions.hasTextSelection, reason: 'Select the text to link first.', run: actions.hyperlink },
       ];
     }
     if (menu.text && !menu.text.cell) return textItems(menu.text);
@@ -389,14 +347,13 @@
           ...outlineCollapseItems(),
           { label: 'Move Up', run: () => editor.invoke('moveSlide', { toIndex: firstSelected - 1 }), disabled: firstSelected === 0 },
           { label: 'Move Down', run: () => editor.invoke('moveSlide', { toIndex: firstSelected + 1 }), disabled: firstSelected >= doc.slides.length - selected.length, sep: true },
-          ...outlineTail({ label: 'Hyperlink...', accel: '⌘K', disabled: true, reason: 'Select the text to link first.', run: noop }),
+          ...outlineTail(),
         ];
       }
-      // The reference desktop app's (Mac) thumbnail menu. It has no Layout or Reset Slide;
-      // those are on the Home tab.
       const slides = selected.map((index) => doc.slideAt(index)).filter((slide) => slide !== null);
       const hidden = slides.length > 0 && slides.every((slide) => isSlideHidden(slide));
       const anchor = doc.selection.slideIndex;
+      const section = sectionOf(sectionRanges(doc.pres), firstSelected);
       return [
         { label: 'Cut', accel: '⌘X', run: () => editor.cutSelection() },
         { label: 'Copy', accel: '⌘C', run: () => editor.copySelection() },
@@ -408,13 +365,13 @@
         { label: 'New Slide', accel: '⇧⌘N', run: () => editor.addNewSlide() },
         { label: 'Duplicate Slide', accel: '⌘D', run: () => editor.invoke('duplicateSlide') },
         { label: 'Delete Slide', run: () => editor.invoke('removeSlide') },
-        { label: 'Add Section', sep: true, run: () => {
+        { label: 'Add Section', sep: !section, run: () => {
           const start = firstSelected;
           doc.transact(t('Add Section'), () => addSection(doc.pres, start, t(UNTITLED_SECTION)));
         } },
-        { label: 'Format Background...', sep: true, run: () => editor.showBackgroundFormat() },
+        ...(section ? [{ label: 'Remove Section', sep: true, run: () => doc.transact(t('Remove Section'), () => removeSection(doc.pres, section.start)) }] : []),
+        { label: 'Format Background...', run: () => editor.showBackgroundFormat() },
         { label: 'Hide Slide', checked: hidden, sep: true, run: () => doc.transact(t('Hide Slide'), () => { for (const slide of slides) setSlideHidden(slide, !hidden); }) },
-        { label: 'Zoom...', run: () => editor.activeDialog = 'zoom' },
         { label: 'Slide Show', sep: true, disabled: !editor.canPresent, run: () => editor.present('current') },
         newComment(),
       ];
@@ -553,7 +510,6 @@
                   </button>
                 {/each}
               </div>
-              <div class="ctx-sep" role="separator"></div>
             {/if}
             {#each rows as child (child.label)}
               <button class="ctx-item" role={child.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={child.checked} aria-label={t(child.label)} title={child.disabled && child.reason ? t(child.reason) : undefined} tabindex="-1" disabled={child.disabled} onclick={() => activate(child)}>

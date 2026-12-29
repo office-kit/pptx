@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 const outDir = process.argv[2] ?? join(tmpdir(), 'office-kit-demo');
 
@@ -77,11 +78,10 @@ const run = async () => {
     await saved();
     await pause(page, 900);
 
-    // 2. Character effects from the ribbon's Font group.
+    // 2. Character effects from the toolbar by the selection.
     await editor.locator('.hit').first().click();
-    await editor.getByRole('tab', { name: 'Home', exact: true }).click();
     await pause(page, 400);
-    const font = editor.locator('.ribbon .font-ribbon');
+    const font = editor.getByRole('toolbar', { name: 'Selection', exact: true });
     await font.getByRole('button', { name: 'Italic', exact: true }).click();
     await font.getByLabel('Text color: More Colors...', { exact: true }).fill('#c00000');
     await pause(page, 500);
@@ -105,23 +105,30 @@ const run = async () => {
 
     // 4. Deck-wide slide numbers.
     await editor.locator('.paint').click({ position: { x: 5, y: 5 } });
-    await editor.getByLabel('Slide numbers', { exact: true }).check();
+    await openSlideFormat(editor);
+    await editor
+      .getByRole('button', { name: 'Slide numbers, date and footer', exact: true })
+      .click();
+    await editor.getByLabel('Slide number', { exact: true }).check();
+    await pause(page, 500);
+    await editor.getByRole('dialog').getByRole('button', { name: 'Apply to All' }).click();
     await saved();
     await pause(page, 1000);
 
-    // 5. Layout editing — the shared design behind the slide.
-    const pane = editor.getByRole('region', { name: 'Layout', exact: true });
-    await pane.getByLabel('Layout name', { exact: true }).fill('Brand base');
-    await pane.getByLabel('Layout name', { exact: true }).press('Tab');
-    await saved();
-    await pane
-      .getByLabel('Layout background color: More Colors...', { exact: true })
-      .fill('#eef2f8');
+    // 5. Template editing: the shared design behind the slides.
+    await editor.getByRole('button', { name: 'Edit template', exact: true }).click();
+    const name = editor
+      .getByRole('region', { name: /^(Layout|Slide Master)$/ })
+      .getByLabel('Name', { exact: true });
+    await name.fill('Brand base');
+    await name.press('Tab');
     await saved();
     await pause(page, 1200);
+    await editor.getByRole('button', { name: 'Back to slides', exact: true }).click();
+    await pause(page, 800);
 
     // 6. Japanese, live.
-    await editor.locator('.lang select').selectOption('ja');
+    await setLanguage(editor, 'ja');
     await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
     await pause(page, 1500);
 

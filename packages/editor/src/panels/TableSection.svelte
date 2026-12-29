@@ -3,6 +3,7 @@
   import { neighboringTableCell, tableSelectionBlock, tableCellsInRange } from '../core/table-selection.ts';
   import { canMergeTableBlock } from '../core/table-commands.ts';
   import TextFormatBar from '../ui/TextFormatBar.svelte';
+  import TableStyleSection from './TableStyleSection.svelte';
   import { getEditor } from '../core/context.ts';
   import { selectedShapeId } from '../core/selection.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -37,7 +38,7 @@
   function editCellLinks() {
     if (!tableState) return;
     if (doc.selection.kind !== 'cell') select(tableState.row, tableState.col, false);
-    editor.runOrPrompt('setTableCellClickAction');
+    editor.openDialog('setTableCellClickAction');
   }
   const EMU_PER_POINT = 12700;
   // OOXML cell margins use signed 32-bit EMU coordinates.
@@ -161,6 +162,7 @@
 {#if tableState}
   <section class="table-controls" aria-label={t('Table options')}>
     <strong>{t('Table options')}</strong>
+    <TableStyleSection table={tableState.table} />
     <div class="cell-grid ok-scroll">
       <table aria-label={t('Table cells')}><tbody>
         {#each tableState.cells as row, r}<tr>

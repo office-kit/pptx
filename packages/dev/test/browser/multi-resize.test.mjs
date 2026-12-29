@@ -12,6 +12,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const [rotation, otherRotation] of [
   [0, 0],
@@ -130,7 +131,7 @@ for (const [rotation, otherRotation] of [
         await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
         await saved();
         assert.deepEqual(await geometry(), original);
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         ja = true;
         await select();
         await beginResize('nw', 50, 25);

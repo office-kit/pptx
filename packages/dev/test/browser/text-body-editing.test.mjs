@@ -18,6 +18,7 @@ import {
   inches,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const table of [false, true])
   for (const anchor of ['top', 'center', 'bottom']) {
@@ -64,13 +65,11 @@ for (const table of [false, true])
           await editor.locator('.hit').dblclick();
           const input = editor.locator('.canvas-shell .inline-edit');
           await input.waitFor();
-          const floatingBar = editor.locator('.floating-text-format-bar');
-          await floatingBar.locator('summary').click();
-          const selectedBar = floatingBar.locator('.text-format-bar');
-          assert.equal(
-            await selectedBar.getByLabel('Paragraph alignment', { exact: true }).inputValue(),
-            'left',
-          );
+          // The button names what it does next, so left-aligned text offers Center.
+          await editor
+            .locator('.selection-toolbar')
+            .getByRole('button', { name: 'Paragraph alignment: Center', exact: true })
+            .waitFor();
           assert.equal(
             await editor
               .locator('.paragraphs')
@@ -114,7 +113,7 @@ for (const table of [false, true])
           await input.fill('編集済み Edited');
           await page.keyboard.press('ControlOrMeta+Enter');
           await editor.getByText('Saved to this project', { exact: true }).waitFor();
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await page.reload();
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           await editor.locator('.hit').dblclick();

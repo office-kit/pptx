@@ -12,6 +12,7 @@ import {
   findSlidePlaceholder,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja'])
   for (const titleOnly of [false, true])
@@ -42,15 +43,7 @@ for (const locale of ['en', 'ja'])
           );
           await page.goto(preview.url);
           const editor = page.frameLocator('#editor-frame');
-          const view = locale === 'en' ? 'View' : '表示';
-          await editor.getByRole('tab', { name: view, exact: true }).click();
-          await editor
-            .getByRole('tabpanel', { name: view, exact: true })
-            .getByRole('button', {
-              name: locale === 'en' ? 'Outline View' : 'アウトライン表示',
-              exact: true,
-            })
-            .click();
+          await openOutline(editor);
           const title = editor.getByRole('textbox', {
             name: locale === 'en' ? 'Outline title 2' : 'アウトラインのタイトル 2',
             exact: true,

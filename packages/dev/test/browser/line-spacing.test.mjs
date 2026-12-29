@@ -17,7 +17,7 @@ import { startPreview } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 
 test(
-  'Home line spacing preserves paragraph selection, pending text and atomic dialog undo',
+  'the Paragraph dialog preserves paragraph selection, pending text and atomic dialog undo',
   { timeout: 90000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-line-spacing-'));
@@ -48,26 +48,9 @@ test(
           ),
         }));
       };
-      const trigger = editor
-        .locator('.ribbon')
-        .getByRole('button', { name: 'Line spacing', exact: true });
-      const menu = editor.getByRole('menu', { name: 'Line spacing', exact: true });
       const dialog = editor.getByRole('dialog', { name: 'Paragraph', exact: true });
-      const openLineSpacing = async () => {
-        if (await trigger.count()) {
-          await trigger.click();
-          return;
-        }
-        await editor.getByRole('button', { name: 'Paragraph', exact: true }).click();
-        // A narrow Home ribbon collapses Paragraph into one button.
-        await editor
-          .locator('.group-popup')
-          .getByRole('button', { name: 'Line spacing', exact: true })
-          .click();
-      };
       const options = async () => {
-        await openLineSpacing();
-        await menu.getByRole('menuitem', { name: 'Line Spacing Options...', exact: true }).click();
+        await page.keyboard.press('Control+Alt+KeyM');
         await dialog.waitFor();
       };
       await saved();
@@ -75,15 +58,11 @@ test(
       const textHit = await editor.locator('.hit').first().boundingBox();
       assert.ok(textHit, 'the text hit target is visible');
       await page.mouse.click(textHit.x + 2, textHit.y + 2);
-      await trigger.click();
-      assert.deepEqual(await menu.getByRole('menuitemradio').allTextContents(), [
-        '✓1.0',
-        '1.5',
-        '2.0',
-        '2.5',
-        '3.0',
-      ]);
-      await menu.getByRole('menuitemradio', { name: '2.0', exact: true }).click();
+      await options();
+      const lineSpacing = dialog.getByLabel('Line spacing:', { exact: true });
+      assert.equal(await lineSpacing.inputValue(), 'single');
+      await lineSpacing.selectOption('double');
+      await dialog.getByRole('button', { name: 'OK', exact: true }).click();
       await saved();
       let data = await read();
       assert.deepEqual(
@@ -94,14 +73,9 @@ test(
         ],
       );
       assert.deepEqual(data[1], original[1]);
-      await trigger.click();
-      assert.equal(
-        await menu
-          .getByRole('menuitemradio', { name: '2.0', exact: true })
-          .getAttribute('aria-checked'),
-        'true',
-      );
-      await menu.press('Escape');
+      await options();
+      assert.equal(await lineSpacing.inputValue(), 'double');
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(await read(), original);
@@ -118,8 +92,9 @@ test(
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       assert.deepEqual(await read(), original);
       assert.equal(await input.textContent(), 'First\nSecond added');
-      await trigger.click();
-      await menu.getByRole('menuitemradio', { name: '1.5', exact: true }).click();
+      await options();
+      await lineSpacing.selectOption('oneHalf');
+      await dialog.getByRole('button', { name: 'OK', exact: true }).click();
       await saved();
       data = await read();
       assert.equal(data[0].text, 'First\nSecond added');

@@ -3,7 +3,6 @@
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
-  let { replace = false }: { replace?: boolean } = $props();
   const editor = getEditor();
   let dialog: HTMLDialogElement;
   let file = $state<File | null>(null);
@@ -12,7 +11,7 @@
   let error = $state('');
   let busy = $state(false);
   let mounted = true;
-  const title = $derived(t(replace ? 'Replace image' : 'Insert image'));
+  const title = $derived(t('Replace image'));
 
   onMount(() => {
     dialog.showModal();
@@ -46,7 +45,7 @@
         error = 'The document changed. Select the image again.';
         return;
       }
-      if (editor.applyImage(bytes, file.name, dimensions.width, dimensions.height, replace)) editor.closeDialog();
+      if (editor.applyImage(bytes, file.name, dimensions.width, dimensions.height, true)) editor.closeDialog();
       else error = 'The image could not be inserted';
     } catch {
       error = 'The image could not be read';
@@ -60,14 +59,14 @@
   <form onsubmit={submit}>
     <header><strong>{title}</strong><button type="button" class="ok-btn" aria-label={t('Close')} onclick={() => editor.closeDialog()}>✕</button></header>
     <label class="file-picker"><span>{t('Choose image')}</span><span>{file?.name ?? t('No image selected')}</span><input aria-label={t('Image file')} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onchange={choose} disabled={busy} /></label>
-    <p>{t(replace ? 'The image keeps its position, crop and appearance.' : 'The image is centered on the slide. Drag its handles to resize it.')}</p>
+    <p>{t('The image keeps its position, crop and appearance.')}</p>
     {#if url}
       {#key url}
         <img src={url} alt={t('Selected image preview')} onload={(e) => { if (e.currentTarget instanceof HTMLImageElement) dimensions = { width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight }; }} onerror={() => { dimensions = null; error = 'The image could not be read'; }} />
       {/key}
     {/if}
     {#if error}<p role="alert">{t(error)}</p>{/if}
-    <footer><button type="button" class="ok-btn" onclick={() => editor.closeDialog()}>{t('Cancel')}</button><button type="submit" class="ok-btn primary" disabled={!dimensions || busy}>{t(busy ? 'Reading image…' : replace ? 'Replace image' : 'Insert image')}</button></footer>
+    <footer><button type="button" class="ok-btn" onclick={() => editor.closeDialog()}>{t('Cancel')}</button><button type="submit" class="ok-btn primary" disabled={!dimensions || busy}>{t(busy ? 'Reading image…' : 'Replace image')}</button></footer>
   </form>
 </dialog>
 

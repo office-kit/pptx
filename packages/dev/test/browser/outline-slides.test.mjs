@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlides, getSlideText, loadPresentation } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja']) {
   test(
@@ -39,11 +40,7 @@ for (const locale of ['en', 'ja']) {
           locale === 'en'
             ? { view: 'View', outline: 'Outline View', up: 'Move Up', down: 'Move Down' }
             : { view: '表示', outline: 'アウトライン表示', up: '上へ移動', down: '下へ移動' };
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: labels.view, exact: true })
-          .getByRole('button', { name: labels.outline, exact: true })
-          .click();
+        await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
         const icon = (index) => outline.locator(`[data-outline-slide="${index}"] > button`);
         const menu = editor.getByRole('menu');

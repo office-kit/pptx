@@ -73,7 +73,3 @@ export function removeSection(pres: PresentationData, start: number): void {
   if (ranges[0] && ranges[0].start !== 0) ranges[0] = { ...ranges[0], start: 0 };
   write(pres, ranges);
 }
-
-export function removeAllSections(pres: PresentationData): void {
-  setSlideSections(pres, []);
-}

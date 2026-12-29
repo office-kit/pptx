@@ -23,6 +23,7 @@ import {
   inches,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const grouped of [false, true]) {
   for (const flip of [
@@ -148,7 +149,7 @@ for (const grouped of [false, true]) {
               ['C', 'D'],
             ],
           );
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await page.reload();
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           if (grouped) await editor.locator('.hit').dblclick();

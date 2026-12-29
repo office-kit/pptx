@@ -18,6 +18,27 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
+
+/** Selects the slide's clip and returns the Playback group of its format pane. */
+async function openPlayback(editor, kind, language = 'en') {
+  await editor.locator('.hit').first().click();
+  await openSlideFormat(editor);
+  // A video's pane is split into tabs; audio shows everything at once.
+  if (kind === 'video')
+    await editor
+      .getByRole('tab', {
+        name: language === 'ja' ? 'サイズとプロパティ' : 'Size & Properties',
+        exact: true,
+      })
+      .click();
+  const group = editor.getByRole('region', {
+    name: language === 'ja' ? '再生' : 'Playback',
+    exact: true,
+  });
+  await group.waitFor();
+  return group;
+}
 
 for (const [kind, nested] of [
   ['audio', false],
@@ -26,7 +47,7 @@ for (const [kind, nested] of [
   ['video', true],
 ]) {
   test(
-    `Playback ribbon edits and persists ${nested ? 'nested ' : ''}${kind} options with undo`,
+    `the format pane edits and persists ${nested ? 'nested ' : ''}${kind} playback with undo`,
     { timeout: 60000 },
     async () => {
       const dir = await mkdtemp(join(tmpdir(), 'office-media-editor-'));
@@ -88,10 +109,12 @@ for (const [kind, nested] of [
         await page.goto(preview.url);
         const editor = page.frameLocator('#editor-frame');
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.equal(await editor.getByRole('tab', { name: 'Playback', exact: true }).count(), 0);
-        await editor.locator('.hit').first().click();
-        await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-        const panel = editor.locator('#ribbon-panel');
+        await openSlideFormat(editor);
+        assert.equal(
+          await editor.getByRole('region', { name: 'Playback', exact: true }).count(),
+          0,
+        );
+        let panel = await openPlayback(editor, kind);
         await panel.getByLabel('Start', { exact: true }).selectOption('automatic');
         await panel.getByLabel('Loop until stopped', { exact: true }).check();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
@@ -116,63 +139,21 @@ for (const [kind, nested] of [
           await editor.getByText('Saved to this project', { exact: true }).waitFor();
           assert.equal((await readPlayback()).fullScreen, true);
         }
-        const rewind = panel.getByLabel('Rewind After Playing', { exact: true });
-        assert.equal(await rewind.isChecked(), false);
-        await rewind.check();
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.equal((await readPlayback()).rewindAfterPlaying, true);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.equal((await readPlayback()).rewindAfterPlaying, undefined);
-        await rewind.check();
-        const fadeIn = panel.getByLabel('Fade In', { exact: true });
-        const fadeOut = panel.getByLabel('Fade Out', { exact: true });
-        await fadeIn.fill('0.15');
-        await fadeIn.press('Tab');
-        await fadeOut.fill('0.25');
-        await fadeOut.press('Tab');
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.deepEqual((await readPlayback()).fade, { inMs: 150, outMs: 250 });
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.deepEqual((await readPlayback()).fade, { inMs: 150, outMs: 0 });
         const delay = panel.getByLabel('Start delay (seconds)', { exact: true });
         await delay.fill('1.001');
         await delay.press('Enter');
         const volume = panel.getByLabel('Volume', { exact: true });
-        const chooseVolume = async (name) => {
-          await volume.click();
-          await panel.getByRole('menuitemradio', { name, exact: true }).click();
+        const mute = panel.getByLabel('Mute', { exact: true });
+        const changeVolume = async (value) => {
+          await volume.fill(value);
           await editor.getByText('Saved to this project', { exact: true }).waitFor();
         };
-        await chooseVolume('Low');
+        await changeVolume('0.2');
         assert.equal((await readPlayback()).volume, 0.2);
-        await chooseVolume('Medium');
-        assert.equal((await readPlayback()).volume, 0.5);
-        await chooseVolume('High');
+        await changeVolume('0.8');
         assert.equal((await readPlayback()).volume, 0.8);
-        await volume.click();
-        assert.equal(
-          await panel
-            .getByRole('menuitemradio', { name: 'High', exact: true })
-            .getAttribute('aria-checked'),
-          'true',
-        );
-        await panel.getByRole('menuitemradio', { name: 'High', exact: true }).press('Escape');
-        assert.equal(await panel.getByRole('menu').count(), 0);
-        assert.equal(
-          await volume.evaluate((node) => node === node.ownerDocument.activeElement),
-          true,
-        );
-        await volume.click();
-        await panel.getByRole('menuitemradio', { name: 'Low', exact: true }).focus();
-        await panel.getByRole('menuitemradio', { name: 'Low', exact: true }).press('ArrowDown');
-        await panel.getByRole('menuitemradio', { name: 'Medium', exact: true }).press('Enter');
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        assert.equal((await readPlayback()).volume, 0.5);
-        await chooseVolume('High');
-        await volume.click();
-        await panel.getByRole('menuitemradio', { name: 'Mute', exact: true }).click();
+        await mute.check();
+        assert.equal(await volume.isDisabled(), true);
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         await panel.getByLabel('Hide when not playing', { exact: true }).check();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
@@ -187,33 +168,28 @@ for (const [kind, nested] of [
         await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         assert.equal((await readPlayback()).muted, false);
-        await volume.click();
-        await panel.getByRole('menuitemradio', { name: 'Mute', exact: true }).click();
-        await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        await volume.click();
-        await panel.getByRole('menuitemradio', { name: 'Mute', exact: true }).click();
+        await mute.check();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         assert.equal((await readPlayback()).muted, true);
-        await chooseVolume('High');
+        await mute.uncheck();
+        await editor.getByText('Saved to this project', { exact: true }).waitFor();
+        assert.equal((await readPlayback()).muted, false);
         await page.reload();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
-        await editor.locator('.hit').first().click();
-        await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
+        panel = await openPlayback(editor, kind);
         assert.equal(await panel.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
         assert.equal(await delay.inputValue(), '1.001');
-        assert.equal(await rewind.isChecked(), true);
+        assert.equal(Number(await volume.inputValue()), 0.8);
         assert.equal((await readPlayback()).volume, 0.8);
-        await editor.locator('.lang select').selectOption('ja');
-        await panel.getByRole('button', { name: '音量', exact: true }).click();
-        await panel.getByRole('menuitemradio', { name: '小', exact: true }).click();
+        await setLanguage(editor, 'ja');
+        const japanese = editor.getByRole('region', { name: '再生', exact: true });
+        await japanese.getByLabel('音量', { exact: true }).fill('0.2');
         await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
         assert.equal((await readPlayback()).volume, 0.2);
-        await panel.getByLabel('再生が終了したら巻き戻す', { exact: true }).uncheck();
-        await panel.getByLabel('開始', { exact: true }).selectOption('click');
+        await japanese.getByLabel('開始', { exact: true }).selectOption('click');
         await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
         assert.equal((await readPlayback()).autoplay, false);
-        assert.equal((await readPlayback()).rewindAfterPlaying, undefined);
-        assert.equal(await panel.getByLabel('開始の遅延（秒）', { exact: true }).count(), 0);
+        assert.equal(await japanese.getByLabel('開始の遅延（秒）', { exact: true }).count(), 0);
         await page.screenshot({
           path: `/tmp/pptx-media-editor-${nested ? 'nested-' : ''}${kind}.png`,
         });
@@ -274,8 +250,7 @@ test(
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
+      let panel = await openPlayback(editor, 'audio');
       const saveChange = async (action, autoplay) => {
         const saved = page.waitForResponse(
           (response) =>
@@ -292,30 +267,28 @@ test(
           autoplay,
         );
       };
-      const start = editor.getByLabel('Start', { exact: true });
+      const start = panel.getByLabel('Start', { exact: true });
       assert.equal(await start.locator('option[value="click"]').textContent(), 'When Clicked On');
       assert.equal(await start.inputValue(), 'automatic');
       await saveChange(() => start.selectOption('click'), false);
       await page.reload();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-      assert.equal(await editor.getByLabel('Start', { exact: true }).inputValue(), 'click');
+      panel = await openPlayback(editor, 'audio');
+      assert.equal(await panel.getByLabel('Start', { exact: true }).inputValue(), 'click');
       await saveChange(
-        () => editor.getByLabel('Start', { exact: true }).selectOption('automatic'),
+        () => panel.getByLabel('Start', { exact: true }).selectOption('automatic'),
         true,
       );
       await page.reload();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-      assert.equal(await editor.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
+      panel = await openPlayback(editor, 'audio');
+      assert.equal(await panel.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
       await saveChange(
-        () => editor.getByLabel('Start', { exact: true }).selectOption('click'),
+        () => panel.getByLabel('Start', { exact: true }).selectOption('click'),
         false,
       );
       await saveChange(() => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click(), true);
-      assert.equal(await editor.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
+      assert.equal(await panel.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
     } finally {
       await browser?.close();
       await preview?.close();
@@ -384,61 +357,24 @@ test(
         return getShapeMediaPlayback(getSlideShapes(getSlides(saved)[slideIndex])[0]);
       };
 
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-      const background = editor.getByRole('button', { name: 'Play in Background', exact: true });
-      await background.waitFor();
-      assert.equal(await background.count(), 1);
-      const volume = editor.getByLabel('Volume', { exact: true });
-      await volume.click();
-      await editor.getByRole('menuitemradio', { name: 'Low', exact: true }).click();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.getByLabel('Rewind After Playing', { exact: true }).check();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await background.click();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      const backgroundPlayback = await readPlayback(0);
-      assert.equal(backgroundPlayback.autoplay, true);
-      assert.equal(backgroundPlayback.slideCount, 999);
-      assert.equal(backgroundPlayback.loop, true);
-      assert.equal(backgroundPlayback.hideWhenStopped, true);
-      assert.equal(backgroundPlayback.rewindAfterPlaying, true);
-      assert.equal(backgroundPlayback.volume, 0.2);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      const undoneBackground = await readPlayback(0);
-      assert.equal(undoneBackground.autoplay, false);
-      assert.equal(undoneBackground.slideCount, undefined);
-      assert.equal(undoneBackground.loop, false);
-      assert.equal(undoneBackground.hideWhenStopped, false);
-      assert.equal(undoneBackground.rewindAfterPlaying, true);
-      assert.equal(undoneBackground.volume, 0.2);
-      await background.click();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await page.reload();
-      await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-      assert.equal(
-        await editor.getByRole('button', { name: 'Play in Background', exact: true }).count(),
-        1,
-      );
-      const across = editor.getByLabel('Play Across Slides', { exact: true });
+      let panel = await openPlayback(editor, 'audio');
+      const across = panel.getByLabel('Play Across Slides', { exact: true });
       assert.equal(await across.count(), 1);
-      assert.equal(await across.isChecked(), true);
-      assert.equal(await editor.getByLabel('Play Full Screen', { exact: true }).count(), 0);
+      assert.equal(await across.isChecked(), false);
+      assert.equal(await panel.getByLabel('Play Full Screen', { exact: true }).count(), 0);
 
+      await across.check();
+      await editor.getByText('Saved to this project', { exact: true }).waitFor();
+      assert.equal((await readPlayback(0)).slideCount, 999);
       await across.uncheck();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal((await readPlayback(0)).slideCount, undefined);
-
       await across.check();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await page.reload();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
-      const reloadedAcross = editor.getByLabel('Play Across Slides', { exact: true });
+      panel = await openPlayback(editor, 'audio');
+      const reloadedAcross = panel.getByLabel('Play Across Slides', { exact: true });
       assert.equal(await reloadedAcross.isChecked(), true);
       await reloadedAcross.uncheck();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
@@ -446,24 +382,16 @@ test(
       await reloadedAcross.check();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
 
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       const acrossJapanese = editor.getByLabel('スライド切り替え後も再生', { exact: true });
       await acrossJapanese.waitFor();
       assert.equal(await acrossJapanese.count(), 1);
       assert.equal(await acrossJapanese.isChecked(), true);
-      assert.equal(
-        await editor.getByRole('button', { name: 'バックグラウンドで再生', exact: true }).count(),
-        1,
-      );
 
       await editor.getByRole('button', { name: 'スライド 2', exact: true }).click();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: '再生', exact: true }).click();
-      assert.equal(await editor.getByLabel('スライド切り替え後も再生', { exact: true }).count(), 0);
-      assert.equal(
-        await editor.getByRole('button', { name: 'バックグラウンドで再生', exact: true }).count(),
-        0,
-      );
+      const video = await openPlayback(editor, 'video', 'ja');
+      assert.equal(await video.getByLabel('スライド切り替え後も再生', { exact: true }).count(), 0);
+      assert.equal(await video.getByLabel('全画面再生', { exact: true }).count(), 1);
     } finally {
       await browser?.close();
       await preview?.close();

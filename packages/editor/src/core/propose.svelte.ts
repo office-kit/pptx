@@ -1,6 +1,6 @@
 import { loadPresentation } from '@office-kit/pptx';
 import { mergeDecks, sameDeck, type DeckConflict } from '../merge/deck-merge.ts';
-import type { PendingProposal, ProposalOrigin, ProposeOptions, ProposeResult } from './proposal.ts';
+import type { ProposalOrigin, ProposeOptions, ProposeResult } from './proposal.ts';
 import { t } from '../i18n/i18n.svelte.ts';
 import type { EditorController } from './controller.svelte.ts';
 import type { EditorDocument } from './document.svelte.ts';

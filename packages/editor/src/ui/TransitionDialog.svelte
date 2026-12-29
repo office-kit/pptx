@@ -4,7 +4,7 @@
   import { selectedSlideIndices } from '../core/selection.ts';
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import { transitionSpeed } from '../ribbon/transition-gallery.ts';
+  import { transitionSpeed } from '../core/transition-effects.ts';
   const editor = getEditor();
   const doc = editor.doc;
   const slide = untrack(() => doc.currentSlide);

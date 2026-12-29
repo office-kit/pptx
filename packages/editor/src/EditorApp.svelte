@@ -7,15 +7,15 @@
   import { EditorController } from './core/controller.svelte.ts';
   import { setEditor } from './core/context.ts';
   import { watchFontLoads } from './core/font-loads.svelte.ts';
+  import type { TextFormatToggle } from './core/text-format-toggle.ts';
+  import { textTarget } from './core/text-target.svelte.ts';
   import { eventTarget } from './core/dom-root.ts';
   import { lazyModule, whenIdle } from './core/lazy.svelte.ts';
   import TopBar from './ui/TopBar.svelte';
-  import Ribbon from './ribbon/Ribbon.svelte';
   import ThumbnailPane from './ui/ThumbnailPane.svelte';
   import SlideCanvas from './canvas/SlideCanvas.svelte';
   import StatusBar from './ui/StatusBar.svelte';
   import NotesPane from './ui/NotesPane.svelte';
-  import SymbolPicker from './ui/SymbolPicker.svelte';
   import ShapeGallery from './ui/ShapeGallery.svelte';
   import { insertTextArt } from './core/insert-objects.ts';
   import { isSlideEditingView } from './core/view-modes.ts';
@@ -42,7 +42,6 @@
   }
   const dialogs = lazyModule(() => import('./ui/dialogs.ts'), (error) => {
     editor.closeDialog();
-    editor.togglePalette(false);
     editor.textArtGallery = null;
     loadFailed(error);
   });
@@ -90,16 +89,22 @@
     };
   });
   const doc = editor.doc;
-  const commentsOpen = $derived(['addSlideComment', 'setCommentText', 'removeSlideComment'].includes(editor.activeDialog ?? ''));
-  $effect(() => {
-    doc.selection;
-    untrack(() => editor.completeFormatPainter());
-  });
+  // Like the reference desktop app's Format pane, it follows the selection: an object shows
+  // its format, the slide shows Format Background. The pane itself is not there
+  // while the comments or the Selection Pane take its place.
+  const objectSelected = $derived(doc.selection.kind === 'shape' || doc.selection.kind === 'cell');
+  $effect(() => { editor.propertiesPaneMode = objectSelected ? 'selection' : 'background'; });
+  const commentsOpen = $derived(editor.activeDialog === 'addSlideComment');
   const slideEditing = $derived(isSlideEditingView(editor.viewMode));
   const navigationWidth = $derived(editor.viewMode === 'outline' ? editor.outlineWidth ?? 360 : editor.thumbnailWidth);
 
   const NUDGE = 18288; // 0.02in in EMU
   const NUDGE_BIG = 182880; // 0.2in
+
+  // The text being edited on the slide answers these keys itself; notes, the
+  // outline and selected objects or cells reach them here.
+  const STYLE_KEYS: ReadonlyMap<string, TextFormatToggle> = new Map([['b', 'bold'], ['i', 'italic'], ['u', 'underline']]);
+  const text = textTarget(editor);
 
   function onKeydown(e: KeyboardEvent) {
     if (e.isComposing || !editor.ownsEvent(e)) return;
@@ -111,6 +116,13 @@
     const target = eventTarget(e) as HTMLElement;
     const typing =
       target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
+
+    const style = mod && !e.altKey && !e.shiftKey ? STYLE_KEYS.get(e.key.toLowerCase()) : undefined;
+    if (style && !e.defaultPrevented && text.enabled && (!typing || target.isContentEditable)) {
+      e.preventDefault();
+      text.toggle(style);
+      return;
+    }
 
     // Menu-bar shortcuts (⌘T, ⇧⌘N, ⌥⌘G, ⌘1 …) run in MenuBar; this keymap
     // keeps undo, the clipboard, Select All, deletion, nudging and Escape.
@@ -173,11 +185,10 @@
       else if (e.key === 'ArrowUp') editor.nudge(0, -d);
       else if (e.key === 'ArrowDown') editor.nudge(0, d);
     } else if (e.key === 'Escape') {
-      // A ribbon menu or collapsed group that closed on this Escape claims it;
+      // A menu that closed on this Escape claims it;
       // window listeners run in mount order, so this one may run first.
-      if (e.defaultPrevented || (target instanceof Element && target.closest('[role="menu"], .group-popup'))) return;
+      if (e.defaultPrevented || (target instanceof Element && target.closest('[role="menu"]'))) return;
       if (editor.contextMenu) editor.closeContextMenu();
-      else if (editor.paletteOpen) editor.togglePalette(false);
       else if (editor.activeDialog) editor.closeDialog();
       else if (doc.selection.kind === 'cell') doc.selectShape(doc.selection.slideIndex, doc.selection.shapeId);
       else if (!editor.exitGroup()) doc.clearShapeSelection();
@@ -216,8 +227,7 @@
     }
   }
 
-  // The preview page reports its Agents pane and a finished rehearsal
-  // (Slide Show ▸ Rehearse Timings).
+  // The preview page reports its Agents pane.
   function onParentMessage(event: MessageEvent) {
     if (!editor.hostFrame || event.origin !== window.location.origin || event.source !== window.parent || event.source === window) return;
     if (event.data?.type === 'host-panes' && typeof event.data.agents === 'boolean') {
@@ -225,32 +235,23 @@
       if (event.data.focus === true) editor.agentsFocusRequest++;
       return;
     }
-    if (event.data?.type !== 'rehearsal-timings' || !Array.isArray(event.data.timings)) return;
-    editor.rehearsalTimings = event.data.timings.filter(
-      (item: unknown): item is { slide: number; ms: number } =>
-        typeof item === 'object' && item !== null && Number.isInteger((item as { slide: unknown }).slide) && Number.isFinite((item as { ms: unknown }).ms),
-    );
-    editor.activeDialog = 'rehearsal';
   }
 </script>
 
 <svelte:window on:message={onParentMessage} on:storage={(event) => { if (event.key === null || event.key === 'office-guide-settings') editor.view.reload(); }} on:keydown={onKeydown} on:copy={onClipboard} on:cut={onClipboard} on:paste={onClipboard} />
 
-<div bind:this={shell} class="ok-editor ok-shell" class:embedded class:compact-host={compactHost} class:focused={!editor.ribbonVisible} style:--ok-nav-w={navigationWidth === null ? undefined : `${navigationWidth}px`}>
+<div bind:this={shell} class="ok-editor ok-shell" class:embedded class:compact-host={compactHost} style:--ok-nav-w={navigationWidth === null ? undefined : `${navigationWidth}px`}>
   <TopBar {onsave} {status} {autoSave} compact={compactHost} />
-  <div>{#if editor.ribbonVisible}<Ribbon />{/if}</div>
   <div class="ok-body" class:sorter={!slideEditing && editor.viewMode !== 'slideMaster'} class:master={editor.viewMode === 'slideMaster'} class:thumbnails-hidden={slideEditing && !editor.thumbnailsVisible} class:panel-hidden={!commentsOpen && !editor.selectionPaneVisible && !editor.propertiesPaneVisible}>
     {#if !slideEditing}
       {@const v = views.current}
       {#if !v}<!-- Loading. -->
-      {:else if editor.viewMode === 'notesPage'}<v.NotesPageView />
       {:else if editor.viewMode === 'sorter'}<v.SlideNavigator mode="sorter" />
       {:else if editor.viewMode === 'slideMaster'}
         {@const p = panes.current}
         <v.SlideMasterPane />
         <div class="slide-workspace"><SlideCanvas /></div>
         {#if p}{#if editor.selectionPaneVisible}{#key doc.currentSlide}<p.SelectionPane />{/key}{:else}<p.PropertiesPanel />{/if}{/if}
-      {:else if editor.viewMode === 'handoutMaster' || editor.viewMode === 'notesMaster'}{#key editor.viewMode}<v.PageMasterView kind={editor.viewMode} />{/key}
       {/if}
     {:else}
       {@const p = panes.current}
@@ -260,10 +261,6 @@
   </div>
   <StatusBar />
 
-  {#if editor.paletteOpen}
-    {@const d = dialogs.current}
-    {#if d}<d.CommandPalette />{/if}
-  {/if}
   {#if commentsOpen}
     <!-- Docked in the right pane; views without one float it instead. -->
     {#if !slideEditing}{@const p = panes.current}{#if p}<p.CommentsDialog floating />{/if}{/if}
@@ -278,8 +275,8 @@
       <d.GridOptionsDialog />
     {:else if editor.activeDialog === 'compressPictures'}
       <d.CompressPicturesDialog />
-    {:else if editor.activeDialog === 'addSlideImage' || editor.activeDialog === 'setShapeImage'}
-      {#key editor.activeDialog}<d.ImageDialog replace={editor.activeDialog === 'setShapeImage'} />{/key}
+    {:else if editor.activeDialog === 'setShapeImage'}
+      <d.ImageDialog />
     {:else if editor.activeDialog === 'setShapeImageCrop'}
       <d.CropDialog />
     {:else if editor.activeDialog === 'addSlideChart' || editor.activeDialog === 'setChartSpec'}
@@ -288,35 +285,28 @@
       <d.FindReplaceDialog />
     {:else if editor.activeDialog === 'setShapeHyperlink' || editor.activeDialog === 'setTableCellClickAction'}
       <d.LinkDialog />
-    {:else if editor.activeDialog === 'addSlide'}
-      <d.NewSlideDialog />
     {:else if editor.activeDialog === 'setSlideTransition'}
       <d.TransitionDialog />
     {:else if editor.activeDialog === 'showProperties'}
       <d.ShowPropertiesDialog />
     {:else if editor.activeDialog === 'setSlideSize'}
       <d.SlideSizeDialog />
-    {:else if editor.activeDialog === 'rehearsal'}
-      <d.RehearsalDialog />
     {:else if editor.activeDialog === 'headerFooter'}
       <d.HeaderFooterDialog />
-    {:else if editor.activeDialog === 'addSlideTable'}
-      <d.TableDialog />
-    {:else if editor.activeDialog === 'customShows'}
-      <d.CustomShowsDialog />
     {:else if editor.activeDialog === 'font'}
       <d.FontDialog />
     {:else if editor.activeDialog === 'paragraph'}
       <d.ParagraphDialog properties={targetParagraphProperties(editor)} apply={(edit) => editTargetParagraphs(editor, edit)} onclose={() => editor.closeDialog()} />
-    {:else}
-      <d.CommandDialog id={editor.activeDialog} />
+    {:else if editor.activeDialog === 'altText'}
+      <d.AltTextDialog />
+    {:else if editor.activeDialog === 'properties'}
+      <d.PropertiesDialog />
     {/if}
   {/if}
   {#if editor.contextMenu}
     {@const p = panes.current}
     {#if p}<p.ContextMenu />{/if}
   {/if}
-  <SymbolPicker />
   <ShapeGallery />
   {#if editor.textArtGallery}
     {@const d = dialogs.current}
@@ -340,7 +330,7 @@
     inset: 0;
     z-index: 50;
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     background: var(--ok-bg);
     overflow: hidden;
   }

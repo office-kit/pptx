@@ -6,3 +6,17 @@ export async function openNotes(editor) {
   if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   else await editor.getByRole('textbox', { name: 'Notes content', exact: true }).focus();
 }
+
+/** Formats the notes selection with the Font dialog, opened from the keyboard. */
+export async function setNotesFont(editor, input, change) {
+  await input.press('Control+t');
+  const dialog = editor.getByRole('dialog', { name: 'Font', exact: true });
+  await change(dialog);
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+
+export async function chooseRed(dialog) {
+  await dialog.getByRole('button', { name: 'Font color', exact: true }).click();
+  await dialog.getByRole('menuitemradio', { name: 'Red', exact: true }).click();
+}

@@ -6,12 +6,13 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { findSlideLayout, getSlideLayoutPlaceholders, loadPresentation } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openNormal, openOutline } from '../helpers/editor.mjs';
 
 // The reference desktop app's (Mac, 16) views, measured through the accessibility API and from
 // window screenshots in a 1512 × 900 pt window (2026-10-07). CSS px equal Mac
 // points. Sizes the CSS fixes are exact everywhere; positions that follow
 // font-dependent captions get a tolerance off macOS, where CI's Linux fonts
-// are wider (as in native-ribbon-geometry.test.mjs).
+// are wider.
 const MAC = process.platform === 'darwin';
 const near = (actual, expected, label, tolerance = MAC ? 2 : 6) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} (native ${expected})`);
@@ -36,69 +37,27 @@ export default <Presentation source={source} mode="compose">
 
 const LABELS = {
   en: {
-    view: 'View',
     outline: 'Outline View',
-    notesPage: 'Notes Page',
     slideMaster: 'Slide Master',
-    handoutMaster: 'Handout Master',
-    notesMaster: 'Notes Master',
-    close: 'Close Master',
+    backToSlides: 'Back to slides',
     switcher: ['Normal', 'Slide Sorter', 'Reading View', 'Slide Show'],
     notes: 'Notes',
-    comments: 'Comments',
     slide: (n) => `Slide ${n} of 6`,
-    notesPosition: (n) => `Notes ${n} of 6`,
     masterHelp: (name) => `Currently in ${name} View.`,
-    slideMasterTabs: [
-      'Slide Master',
-      'Home',
-      'Insert',
-      'Draw',
-      'Transitions',
-      'Animations',
-      'Review',
-      'View',
-    ],
-    pageMasterTabs: (first) => [first, 'Home', 'Insert', 'Draw', 'Review', 'View'],
-    rename: 'Rename',
-    delete: 'Delete',
-    preserve: 'Preserve',
-    insertSlideMaster: 'Insert Slide Master',
-    sixSlides: '6 Slides',
+    deleteLayout: 'Delete layout',
     readingTitle: 'Slide Show - [deck]',
     readingView: 'Reading View',
     slideLabel: 'Slide',
   },
   ja: {
-    view: '表示',
     outline: 'アウトライン表示',
-    notesPage: 'ノート',
     slideMaster: 'スライド マスター',
-    handoutMaster: '配布資料マスター',
-    notesMaster: 'ノート マスター',
-    close: 'マスターを閉じる',
+    backToSlides: 'スライドに戻る',
     switcher: ['標準', 'スライド一覧', '閲覧表示', 'スライド ショー'],
     notes: 'ノート',
-    comments: 'コメント',
     slide: (n) => `スライド ${n} / 6`,
-    notesPosition: (n) => `ノート ${n} / 6`,
     masterHelp: (name) => `現在のモード: ${name}表示`,
-    slideMasterTabs: [
-      'スライド マスター',
-      'ホーム',
-      '挿入',
-      '描画',
-      '画面切り替え',
-      'アニメーション',
-      '校閲',
-      '表示',
-    ],
-    pageMasterTabs: (first) => [first, 'ホーム', '挿入', '描画', '校閲', '表示'],
-    rename: '名前の変更',
-    delete: '削除',
-    preserve: '保持',
-    insertSlideMaster: 'スライド マスターの挿入',
-    sixSlides: '6 枚',
+    deleteLayout: 'レイアウトを削除',
     readingTitle: 'スライド ショー - [deck]',
     readingView: '閲覧表示',
     slideLabel: 'スライド',
@@ -143,13 +102,6 @@ for (const locale of ['en', 'ja'])
         const switcher = bar.getByRole('group', {
           name: locale === 'en' ? 'Presentation views' : 'プレゼンテーションの表示',
         });
-        const viewTab = () => page.getByRole('tab', { name: L.view, exact: true }).click();
-        const ribbonButton = (name) =>
-          page.locator('#ribbon-panel').getByRole('button', { name, exact: true }).first();
-        const enter = async (name) => {
-          await viewTab();
-          await ribbonButton(name).click();
-        };
         // The switcher: exactly four segments, 37 + 36 + 36 + 36 = 147 pt.
         const segments = async () =>
           switcher.getByRole('button').evaluateAll((nodes) =>
@@ -161,20 +113,13 @@ for (const locale of ['en', 'ja'])
           );
         const pressed = async () => (await segments()).map((segment) => segment.pressed);
         const position = () => bar.locator('.position').textContent();
-        const hasPaneButtons = async () =>
-          (await bar.getByRole('button', { name: L.notes, exact: true }).count()) +
-          (await bar.getByRole('button', { name: L.comments, exact: true }).count());
+        const notesButtons = () => bar.getByRole('button', { name: L.notes, exact: true }).count();
         const zoomText = async () =>
           (
             await bar
               .getByTitle(locale === 'en' ? 'Zoom...' : 'ズーム...', { exact: true })
               .innerText()
           ).trim();
-        const tabs = () =>
-          page
-            .getByRole('tab')
-            .evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()));
-
         // Normal.
         const normalSegments = await segments();
         assert.deepEqual(
@@ -188,17 +133,17 @@ for (const locale of ['en', 'ja'])
         assert.equal((await box(switcher)).width, 147);
         assert.deepEqual(await pressed(), [true, false, false, false]);
         assert.equal(await position(), L.slide(1));
-        assert.equal(await hasPaneButtons(), 2);
+        assert.equal(await notesButtons(), 1);
 
         // Outline View counts as Normal. Titles start 36 pt in, bullets step
         // 11.5 pt per level with the text 6 pt after them, formatted text is
         // drawn at a third of its size (the 44 pt title at 14.7 pt), and slides
         // without body text are 27 pt apart.
-        await enter(L.outline);
+        await openOutline(page);
         const outline = page.getByRole('navigation', { name: L.outline, exact: true });
         await outline.waitFor();
         assert.deepEqual(await pressed(), [true, false, false, false]);
-        assert.equal(await hasPaneButtons(), 2);
+        assert.equal(await notesButtons(), 1);
         const paneLeft = (await box(outline)).x;
         const titles = await outline
           .locator('[data-outline-title]')
@@ -267,11 +212,7 @@ for (const locale of ['en', 'ja'])
             'Move Up',
             'Move Down',
             '|',
-            'Thesaurus...',
-            'Translate...',
-            '|',
             'Show Formatting',
-            '|',
             'Hyperlink...',
           ]);
           assert.equal(
@@ -289,7 +230,7 @@ for (const locale of ['en', 'ja'])
         const sorter = page.locator('.nav.sorter');
         await sorter.waitFor();
         assert.deepEqual(await pressed(), [false, true, false, false]);
-        assert.equal(await hasPaneButtons(), 0);
+        assert.equal(await notesButtons(), 0);
         assert.equal(await zoomText(), '80%');
         const list = await box(sorter);
         const cells = await sorter.locator('.thumb-row').evaluateAll((nodes) =>
@@ -327,53 +268,24 @@ for (const locale of ['en', 'ja'])
         near(cells[0].x - list.x, 32, 'first sorter cell', MAC ? 3 : 8);
         near(cells[0].y - list.y, 5, 'first sorter row', 1);
 
-        // Notes Page: a portrait page fitted with 22 pt around it, the slide
-        // image where the default notes master puts it, and no segment selected.
-        await enter(L.notesPage);
-        const notesPage = page
-          .getByRole('region', { name: L.notesPage, exact: true })
-          .and(page.locator('.page-area'));
-        const sheet = await box(notesPage.locator('.page'));
-        assert.deepEqual(await pressed(), [false, false, false, false]);
-        assert.equal(await position(), L.notesPosition(locale === 'en' ? 2 : 1));
-        assert.equal(await hasPaneButtons(), 0);
-        const zoom = sheet.width / 540;
-        assert.equal(await zoomText(), `${Math.round(zoom * 100)}%`);
-        near(zoom * 100, 96, 'notes page fit zoom', MAC ? 2 : 4);
-        near(sheet.height, 720 * zoom, 'page height', 1);
-        const image = await box(notesPage.locator('.slide'));
-        near(image.x - sheet.x, 54 * zoom, 'slide image x', 1);
-        near(image.y - sheet.y, 90 * zoom, 'slide image y', 1);
-        near(image.width, 432 * zoom, 'slide image width', 1);
-
-        // Slide Master: the Slide Master tab replaces Design, Slide Show and
-        // Record; the pane shows the master (193 pt image at 20, 7 in a 119 pt
-        // cell) and its eleven layouts (124 pt images at x = 90 in 75 pt cells,
-        // 87 pt apart) with the current slide's layout selected.
-        await page.locator('#ribbon-tab-view').click();
-        await viewTab();
-        await page.keyboard.press('Meta+1');
+        // Slide Master: the pane shows the master (193 pt image at 20, 7 in a
+        // 119 pt cell) and its eleven layouts (124 pt images at x = 90 in 75 pt
+        // cells, 87 pt apart) with the current slide's layout selected.
+        await openNormal(page);
         await page.locator('.nav [data-slide-index="1"]').click();
-        await enter(L.slideMaster);
+        await page.keyboard.press('Alt+Meta+1');
         const pane = page.getByRole('navigation', {
           name: locale === 'en' ? 'Slide Master Pane' : 'スライド マスター ウィンドウ',
           exact: true,
         });
         await pane.waitFor();
-        assert.deepEqual(await tabs(), L.slideMasterTabs);
-        assert.equal(
-          await page
-            .getByRole('tab', { name: L.slideMaster, exact: true })
-            .getAttribute('aria-selected'),
-          'true',
-        );
         assert.deepEqual(await pressed(), [false, false, false, false]);
         assert.equal(await position(), L.slideMaster);
         assert.equal(
           await bar.locator('.position').getAttribute('title'),
           L.masterHelp(L.slideMaster),
         );
-        assert.equal(await hasPaneButtons(), 0);
+        assert.equal(await notesButtons(), 0);
         const paneBox = await box(pane);
         assert.equal(paneBox.x, 0);
         const master = await pane.locator('.cell.master').evaluate((node) => {
@@ -419,14 +331,10 @@ for (const locale of ['en', 'ja'])
           layouts.filter((layout) => layout.current).map((layout) => layout.name),
           ['Title and Content'],
         );
-        // As natively, a layout that slides use cannot be deleted, and
-        // Preserve belongs to the master.
-        assert.equal(await ribbonButton(L.insertSlideMaster).isEnabled(), true);
-        const deleteButton = ribbonButton(L.delete);
+        // As natively, a layout that slides use cannot be deleted.
+        const deleteButton = page.getByRole('button', { name: L.deleteLayout, exact: true });
         assert.equal(await deleteButton.isDisabled(), true);
-        assert.ok((await deleteButton.getAttribute('title')).length > 0);
-        assert.equal(await ribbonButton(L.preserve).isDisabled(), true);
-        assert.equal(await ribbonButton(L.rename).isEnabled(), true);
+        assert.notEqual(await deleteButton.getAttribute('title'), L.deleteLayout);
         // Placeholders move with the arrow keys and the layout keeps the change.
         const before = getSlideLayoutPlaceholders(
           findSlideLayout(
@@ -450,87 +358,11 @@ for (const locale of ['en', 'ja'])
           ),
         );
         assert.equal(after[0].bounds.x - (before[0].bounds?.x ?? after[0].bounds.x - 18288), 18288);
-        // The master is renamed and preserved from the same column.
-        await pane.locator('.cell.master').click();
-        assert.equal(await ribbonButton(L.rename).isEnabled(), true);
-        assert.equal(await ribbonButton(L.preserve).isEnabled(), true);
-        await ribbonButton(L.close).click();
+        await page.getByRole('button', { name: L.backToSlides, exact: true }).click();
         await pane.waitFor({ state: 'detached' });
-        assert.equal(await page.getByRole('tab', { name: L.slideMaster, exact: true }).count(), 0);
         assert.deepEqual(await pressed(), [true, false, false, false]);
 
-        // Handout Master: six slide frames between the four corner placeholders.
-        await enter(L.handoutMaster);
-        const handout = page.getByRole('region', { name: L.handoutMaster, exact: true });
-        await handout.waitFor();
-        assert.deepEqual(await tabs(), L.pageMasterTabs(L.handoutMaster));
-        assert.deepEqual(await pressed(), [false, false, false, false]);
-        assert.equal(await position(), L.handoutMaster);
-        assert.equal(
-          await bar.locator('.position').getAttribute('title'),
-          L.masterHelp(L.handoutMaster),
-        );
-        // Measure once the fitted page has stopped moving: the page refits as
-        // the ribbon switches to the Handout Master tab.
-        const { handoutPage, frames } = await handout.evaluate(async (area) => {
-          const measure = () => {
-            const sheet = area.querySelector('.page').getBoundingClientRect();
-            return {
-              handoutPage: { x: sheet.x, y: sheet.y, width: sheet.width },
-              frames: [...area.querySelectorAll('[data-role="slide"]')].map((node) => {
-                const rect = node.getBoundingClientRect();
-                return [rect.x, rect.y, rect.width, rect.height];
-              }),
-            };
-          };
-          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-          let last = '';
-          for (;;) {
-            await frame();
-            const current = JSON.stringify(measure());
-            if (current === last) return JSON.parse(current);
-            last = current;
-          }
-        });
-        const handoutZoom = handoutPage.width / 540;
-        assert.equal(frames.length, 6);
-        const expected = [88.5, 297.5, 506].flatMap((y) => [38.5, 281].map((x) => [x, y]));
-        frames.forEach(([x, y, width, height], index) => {
-          near((x - handoutPage.x) / handoutZoom, expected[index][0], `frame ${index} x`, 1);
-          near((y - handoutPage.y) / handoutZoom, expected[index][1], `frame ${index} y`, 1);
-          near(width / handoutZoom, 221, `frame ${index} width`, 1);
-          near(height / handoutZoom, 125, `frame ${index} height`, 1);
-        });
-        assert.deepEqual(
-          await handout
-            .locator('[data-role]')
-            .evaluateAll((nodes) =>
-              nodes.map((node) => node.dataset.role).filter((role) => role !== 'slide'),
-            ),
-          ['hdr', 'dt', 'ftr', 'sldNum'],
-        );
-        const six = ribbonButton(L.sixSlides);
-        assert.equal(await six.getAttribute('aria-pressed'), 'true');
-        assert.equal(await six.isEnabled(), true);
-
-        // Notes Master: the slide image above five body levels.
-        await enter(L.notesMaster);
-        const notesMaster = page.getByRole('region', { name: L.notesMaster, exact: true });
-        await notesMaster.waitFor();
-        assert.deepEqual(await tabs(), L.pageMasterTabs(L.notesMaster));
-        assert.equal(await position(), L.notesMaster);
-        assert.deepEqual(await pressed(), [false, false, false, false]);
-        assert.equal(await notesMaster.locator('[data-role="body"] p').count(), 5);
-        assert.equal(await page.locator('#ribbon-panel input[type="checkbox"]').count(), 6);
-        await ribbonButton(L.close).click();
-        await notesMaster.waitFor({ state: 'detached' });
-
-        // ⌘3 Notes Page, ⌥⌘1 Slide Master, ⌘1 Normal.
-        await page.keyboard.press('Meta+3');
-        await page
-          .getByRole('region', { name: L.notesPage, exact: true })
-          .and(page.locator('.page-area'))
-          .waitFor();
+        // ⌥⌘1 Slide Master, ⌘1 Normal.
         await page.keyboard.press('Alt+Meta+1');
         await pane.waitFor();
         await page.keyboard.press('Meta+1');

@@ -1,6 +1,6 @@
 // The text the character controls act on: the edited text or notes, the
-// selected cells, else all text of the selected shapes. The ribbon's Font group
-// and the selection toolbar share it, so both format the same way.
+// selected cells, else all text of the selected shapes. The selection
+// toolbar and the panels share it, so both format the same way.
 
 import {
   getPresentationFonts,
@@ -9,15 +9,11 @@ import {
   getTableCells,
   getTableCellText,
   isTableShape,
-  setShapeText,
-  setTableCellText,
   setTableCellTextFormat,
-  type TextCase,
   type TextFormat,
 } from '@office-kit/pptx';
 import { textFormatsInRange } from './text-format-selection.ts';
 import { toggleTextFormat, type TextFormatToggle } from './text-format-toggle.ts';
-import { stepShapeFontSize, stepTableCellFontSize } from './font-size.ts';
 import { tableCellsInRange, tableSelectionBlock } from './table-selection.ts';
 import { t } from '../i18n/i18n.svelte.ts';
 import type { EditorController } from './controller.svelte.ts';
@@ -96,49 +92,6 @@ export function textTarget(editor: EditorController) {
     if (activeTextFormat) activeTextFormat.toggle(property);
     else apply(toggleTextFormat(formats, property));
   }
-  function changeCase(value: TextCase) {
-    if (activeTextFormat) {
-      activeTextFormat.changeCase?.(value);
-      return;
-    }
-    if (editor.doc.selection.kind === 'cell') {
-      const selection = editor.doc.selection;
-      const table = editor.doc.shapeById(selection.slideIndex, selection.shapeId);
-      if (!table) return;
-      const cells = tableCellsInRange(getTableCells(table), tableSelectionBlock(selection));
-      editor.doc.transact(t('Change Case'), () => {
-        for (const cell of cells) setTableCellText(cell, { case: value });
-      });
-      return;
-    }
-    editor.doc.transact(t('Change Case'), () => {
-      for (const shape of editor.selectedShapes())
-        if (getShapeKind(shape) === 'shape') setShapeText(shape, { case: value });
-    });
-  }
-  function stepFontSize(direction: 1 | -1) {
-    if (activeTextFormat?.fontSize) {
-      activeTextFormat.fontSize(direction);
-      return;
-    }
-    if (editor.doc.selection.kind === 'cell') {
-      const selection = editor.doc.selection;
-      const table = editor.doc.shapeById(selection.slideIndex, selection.shapeId);
-      if (!table) return;
-      const cells = tableCellsInRange(getTableCells(table), tableSelectionBlock(selection));
-      editor.doc.transact(t(direction > 0 ? 'Increase Font Size' : 'Decrease Font Size'), () => {
-        for (const cell of cells)
-          stepTableCellFontSize(cell, direction, { start: 0, end: getTableCellText(cell).length });
-      });
-      return;
-    }
-    const shapes = editor.selectedShapes();
-    if (!shapes.length) return;
-    editor.doc.transact(t(direction > 0 ? 'Increase Font Size' : 'Decrease Font Size'), () => {
-      for (const shape of shapes)
-        if (getShapeKind(shape) === 'shape') stepShapeFontSize(editor.doc.pres, shape, direction);
-    });
-  }
 
   return {
     get formats() {
@@ -160,7 +113,5 @@ export function textTarget(editor: EditorController) {
     },
     apply,
     toggle,
-    changeCase,
-    stepFontSize,
   };
 }

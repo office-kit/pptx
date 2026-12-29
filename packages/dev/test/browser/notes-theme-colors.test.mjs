@@ -18,7 +18,7 @@ import {
   getSlides,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
-import { openNotes } from '../helpers/notes.mjs';
+import { chooseRed, openNotes, setNotesFont } from '../helpers/notes.mjs';
 
 test(
   'notes use their own theme and retain scheme colors after typing and Undo',
@@ -119,26 +119,6 @@ test(
       assert.equal(await color(), 'rgb(18, 171, 52)');
       await input.click();
       await input.press('Home');
-      const toolbarColor = editor.getByRole('button', { name: 'Text color', exact: true });
-      await toolbarColor.waitFor();
-      // `selectionchange` arrives as a separate task after a key press, so the
-      // swatch follows the caret one task later; poll instead of reading once.
-      const expectSwatch = async (expected, message) => {
-        const deadline = Date.now() + 5000;
-        let actual;
-        do {
-          actual = await toolbarColor
-            .locator('.swatch')
-            .evaluate((el) => getComputedStyle(el).backgroundColor);
-          if (actual === expected) return;
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        } while (Date.now() < deadline);
-        assert.equal(actual, expected, message);
-      };
-      await expectSwatch(
-        'rgb(18, 171, 52)',
-        'the toolbar should show the resolved theme color while retaining the stored token',
-      );
       await input.screenshot({ path: join(tmpdir(), 'notes-theme-colors.png') });
       const before = (await waitForState(preview.url, () => true)).revision;
       await input.click();
@@ -171,25 +151,17 @@ test(
       assert.equal(await input.textContent(), 'Theme note');
       assert.equal(await color(), 'rgb(18, 171, 52)');
       assert.equal(await lastColor(), 'rgb(79, 129, 189)');
-      await expectSwatch(
-        'rgb(79, 129, 189)',
-        'Undo must refresh the resolved notes toolbar color without moving the caret',
-      );
       await input.press('ControlOrMeta+a');
       // Deliver the Select All `selectionchange` now so the color command
       // targets the whole note rather than the caret left by Undo.
       await input.evaluate(() => document.dispatchEvent(new Event('selectionchange')));
-      await toolbarColor.click();
-      await editor.getByRole('menuitemradio', { name: 'Red', exact: true }).click();
+      await setNotesFont(editor, input, chooseRed);
       // Wait for the Red edit itself; the Undo above already moved past
       // `edited`, so Undo must not be pressed before Red is saved.
       const red = await waitForState(preview.url, (state) => state.revision !== undone.revision);
       await input.press('Meta+z');
       await waitForState(preview.url, (state) => state.revision !== red.revision);
-      await expectSwatch(
-        'rgb(79, 129, 189)',
-        'Undo after a different color must restore the resolved theme color',
-      );
+      assert.equal(await color(), 'rgb(18, 171, 52)', 'Undo restores the resolved theme color');
 
       // Replace text across the two differently formatted runs.  The pending
       // replacement must inherit the literal format of its carrier run, and

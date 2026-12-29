@@ -130,7 +130,6 @@ test(
       await editor.locator('.hit').first().click();
       await editor.locator('.hit').first().click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Format Video...', exact: true }).click();
-      await editor.getByRole('tab', { name: 'Video Format', exact: true }).click();
       await editor.getByRole('tab', { name: 'Video', exact: true }).click();
       const detail = editor.getByRole('tabpanel', { name: 'Video', exact: true });
       const crop = detail.locator('section[aria-label="Crop"]');
@@ -253,7 +252,6 @@ test(
       await editor.locator('.hit').first().click();
       await editor.locator('.hit').first().click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Format Video...', exact: true }).click();
-      await editor.getByRole('tab', { name: 'Video Format', exact: true }).click();
       await editor.getByRole('tab', { name: 'Video', exact: true }).click();
       const reloadedCrop = editor
         .getByRole('tabpanel', { name: 'Video', exact: true })

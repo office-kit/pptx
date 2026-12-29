@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getShapeText, getSlideShapes, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'text content editing requires one text shape while bulk formatting stays available',
@@ -62,7 +63,7 @@ test(
         .waitFor();
       assert.equal(await panel.locator('textarea').count(), 0);
       assert.equal(await panel.locator('.text-format-bar').count(), 1);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await panel
         .getByText('文章を編集するには、文字を入力できる図形を1つ選択してください。', {

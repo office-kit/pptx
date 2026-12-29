@@ -19,6 +19,7 @@ import {
   removeSlide,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'inherited text layout is displayed and a single-column override survives save and undo',
@@ -289,7 +290,7 @@ test(
       await columns.getByRole('spinbutton', { name: 'Number of columns:' }).press('Escape');
       await columns.waitFor({ state: 'hidden' });
       assert.deepEqual(await read(), beforeColumns);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await box
         .getByRole('combobox', { name: '垂直方向の配置', exact: true })

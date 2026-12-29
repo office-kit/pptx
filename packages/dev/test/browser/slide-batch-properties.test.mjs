@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'selected slide properties apply in one transaction with mixed values and bilingual persistence',
@@ -90,12 +91,7 @@ test(
       assert.equal(getSlideLayoutName(getSlideLayout((await slides())[0])), 'Title Slide');
       assert.notEqual(getSlideLayoutName(getSlideLayout((await slides())[1])), 'Title Slide');
       await thumbs.nth(0).click();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
       const background = editor.getByRole('region', { name: 'Format Background', exact: true });
       await background
         .getByLabel('Background color: More Colors...', { exact: true })
@@ -136,7 +132,7 @@ test(
         { kind: 'inherit' },
       ]);
       await undo();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       const jp = editor.getByRole('region', { name: '背景の書式設定', exact: true });
       const bytes = Buffer.from(
@@ -164,12 +160,11 @@ test(
       await undo();
       for (const slide of (await slides()).slice(0, 2))
         assert.deepEqual(Buffer.from(getSlideBackgroundImageBytes(slide)), bytes);
-      await editor.getByRole('tab', { name: '画面切り替え', exact: true }).click();
-      // The gallery applies the transition to every selected slide at once.
-      await editor
-        .getByRole('tabpanel', { name: '画面切り替え', exact: true })
-        .getByRole('radio', { name: 'フェード', exact: true })
-        .click();
+      // The dialog applies the transition to every selected slide at once.
+      await editor.getByRole('button', { name: 'スライドの画面切り替え', exact: true }).click();
+      const transition = editor.getByRole('dialog', { name: 'スライドの画面切り替え' });
+      await transition.getByLabel('切り替え効果', { exact: true }).selectOption('fade');
+      await transition.getByRole('button', { name: '適用', exact: true }).click();
       await saved();
       assert.deepEqual(
         (await slides()).map((slide) => getSlideTransition(slide)?.effect ?? null),

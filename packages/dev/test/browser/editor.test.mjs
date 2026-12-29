@@ -43,6 +43,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { insertImage, insertTable, openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'the development preview edits, autosaves, reloads and resolves conflicts in both languages',
@@ -151,7 +152,7 @@ test(
       presentation = await download();
       assert.equal(getSlideText(getSlides(presentation)[0]), '日本語の編集 / Edited title');
 
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       await writeFile(file, source('Changed source'));
       await editor.getByRole('button', { name: '現在の編集を維持', exact: true }).waitFor();
@@ -161,7 +162,10 @@ test(
       await page.screenshot({ path: '/tmp/pptx-pr287-editor-ja.png', fullPage: true });
       await page.reload();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
-      assert.equal(await editor.locator('.lang select').inputValue(), 'ja');
+      assert.equal(
+        await editor.locator('[data-menu="app"]').getAttribute('aria-label'),
+        'メニュー',
+      );
       assert.deepEqual(errors, []);
     } catch (error) {
       await page?.screenshot({ path: '/tmp/pptx-pr287-editor-failure.png', fullPage: true });
@@ -227,17 +231,14 @@ test(
         await editor.locator('.thumb-row[aria-current="true"]').getAttribute('data-slide-index'),
         '2',
       );
-      await editor.locator('.lang select').selectOption('ja');
-      // As in the reference desktop app, the slide pane has no buttons of its own: reorder and
-      // delete from the keyboard, and add from Home ▸ New Slide.
+      await setLanguage(editor, 'ja');
+      // Slides reorder and delete from the keyboard; the slide pane adds them.
       await rows.nth(2).click();
       await page.keyboard.press('Alt+ArrowUp');
       await page.keyboard.press('Delete');
       await editor
         .getByRole('button', { name: 'スライド 3', exact: true })
         .waitFor({ state: 'detached' });
-      const slidesGroup = editor.getByRole('button', { name: 'スライド', exact: true });
-      if (await slidesGroup.isVisible()) await slidesGroup.click();
       await editor.getByRole('button', { name: '新しいスライド', exact: true }).click();
       await editor.getByRole('button', { name: 'スライド 3', exact: true }).waitFor();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
@@ -315,7 +316,7 @@ test(
       }
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       const japaneseArrange = editor.getByRole('region', { name: '配置', exact: true });
       assert.equal(
         await japaneseArrange.getByRole('combobox', { name: '整列の基準' }).inputValue(),
@@ -331,7 +332,7 @@ test(
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       await japaneseArrange.getByRole('combobox', { name: '整列の基準' }).selectOption('selection');
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       await arrange.getByRole('button', { name: 'Group', exact: true }).click();
       await editor.locator('.hit').nth(1).waitFor({ state: 'detached' });
       assert.equal(await editor.locator('.hit.selected').count(), 1);
@@ -339,7 +340,7 @@ test(
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const groupedDeck = await readDeck();
       assert.match(getSlideXmlString(getSlides(groupedDeck)[0]), /<p:grpSp>/);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor
         .getByRole('region', { name: '配置', exact: true })
         .getByRole('button', { name: 'グループ解除', exact: true })
@@ -409,15 +410,11 @@ test(
         );
       const original = await png('#eb5757'),
         replacement = await png('#2d9cdb');
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="pictures"]').click();
-      await editor.getByTitle(/— addSlideImage$/).click();
-      let dialog = editor.getByRole('dialog', { name: 'Insert image', exact: true });
-      await dialog
-        .getByLabel('Image file', { exact: true })
-        .setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: original });
-      await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await insertImage(page, editor, {
+        name: 'red.png',
+        mimeType: 'image/png',
+        buffer: original,
+      });
       await editor.locator('.hit').click({ button: 'right', position: { x: 2, y: 2 } });
       await editor.getByRole('menuitem', { name: 'Format Picture...', exact: true }).click();
       await editor.locator('.image-controls').waitFor();
@@ -437,7 +434,13 @@ test(
       };
       await change('Opacity (%)', '70');
       await change('Brightness (%)', '10');
-      await change('Alternative text', '赤い画像 / Red image');
+      await editor
+        .getByRole('toolbar', { name: 'Selection', exact: true })
+        .getByRole('button', { name: 'Alt Text', exact: true })
+        .click();
+      const altDialog = editor.getByRole('dialog', { name: 'Alt Text', exact: true });
+      await altDialog.getByRole('textbox').fill('赤い画像 / Red image');
+      await altDialog.getByRole('button', { name: 'Apply', exact: true }).click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const download = async () =>
         loadPresentation(
@@ -453,9 +456,9 @@ test(
       assert.equal(getShapeImageBrightness(picture), 0.1);
       assert.equal(getShapeDescription(picture), '赤い画像 / Red image');
       assert.deepEqual(Buffer.from(getShapeImageBytes(picture)), original);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByRole('button', { name: '画像を差し替え', exact: true }).click();
-      dialog = editor.getByRole('dialog', { name: '画像を差し替え', exact: true });
+      const dialog = editor.getByRole('dialog', { name: '画像を差し替え', exact: true });
       await dialog
         .getByLabel('画像ファイル', { exact: true })
         .setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: replacement });
@@ -488,10 +491,7 @@ test(
         Number(await cropSection.getByLabel('トリミング左位置', { exact: true }).inputValue()),
         expectedCropLeft,
       );
-      assert.equal(
-        await editor.getByLabel('代替テキスト', { exact: true }).inputValue(),
-        '赤い画像 / Red image',
-      );
+      assert.equal(getShapeDescription(picture), '赤い画像 / Red image');
       await page.screenshot({ path: '/tmp/pptx-pr287-image-ja.png', fullPage: true });
       await cropSection.getByRole('button', { name: 'リセット', exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
@@ -546,7 +546,7 @@ test(
         window.selectEditorText(node, 6, 9);
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
-      const bar = editor.getByRole('group', { name: 'Selected text formatting' });
+      const bar = editor.getByRole('toolbar', { name: 'Selection', exact: true });
       await bar.getByRole('button', { name: 'Bold', exact: true }).click();
       assert.equal(
         await bar.getByRole('button', { name: 'Bold', exact: true }).getAttribute('aria-pressed'),
@@ -586,8 +586,7 @@ test(
         .getByRole('menuitemradio', { name: 'Red', exact: true })
         .click();
       await page.screenshot({ path: '/tmp/pptx-pr287-text-format-toolbar.png', fullPage: true });
-      await editor.locator('.floating-text-format-bar summary').click();
-      await bar.getByRole('button', { name: 'Done', exact: true }).click();
+      await input.press('Control+Enter');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor
         .locator('.hit')
@@ -622,7 +621,7 @@ test(
       });
       assert.equal(result[2].format.italic, true);
       assert.equal(result[2].format.bold, undefined);
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal((await runs())[1].format.color, undefined);
@@ -637,7 +636,7 @@ test(
           window.selectEditorText(node, 6, 9);
           node.dispatchEvent(new Event('select', { bubbles: true }));
         });
-      const japanese = editor.getByRole('group', { name: '選択した文字の書式' });
+      const japanese = editor.getByRole('toolbar', { name: '選択範囲', exact: true });
       assert.equal(
         await japanese
           .getByRole('button', { name: '太字', exact: true })
@@ -645,8 +644,9 @@ test(
         'true',
       );
       await japanese.getByRole('button', { name: '太字', exact: true }).click();
-      await editor.locator('.floating-text-format-bar summary').click();
-      await japanese.getByRole('button', { name: '完了', exact: true }).click();
+      await editor
+        .getByRole('textbox', { name: 'テキストを編集', exact: true })
+        .press('Control+Enter');
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       result = await runs();
       assert.equal(result[1].format.bold, false);
@@ -701,8 +701,8 @@ test(
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      // A cell's context menu has no Format item, so open the pane from the
-      // slide background beside the table; it then follows the table selection.
+      // Opened from the slide background beside the table, the pane then
+      // follows the table selection.
       // The pane is closed after every reload, which also shifts the canvas.
       const openFormatPane = async (label) => {
         const area = await editor.locator('.hit').first().boundingBox();
@@ -746,11 +746,7 @@ test(
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
       await editor.locator('.canvas-shell .inline-edit').press('Control+u');
-      await editor.locator('.floating-text-format-bar summary').click();
-      await editor
-        .locator('.canvas-shell .text-format-bar')
-        .getByRole('button', { name: 'Done', exact: true })
-        .click();
+      await editor.locator('.canvas-shell .inline-edit').press('Control+Enter');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const rangeDeck = await loadPresentation(
         new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
@@ -794,7 +790,7 @@ test(
       const runs = getTableCellParagraphs(cells[0][0])[0].elements;
       assert.equal(runs[0].format.bold, true);
       assert.equal(runs[1].format.italic, true);
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByRole('button', { name: '列を削除', exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCells(await readTable())[0].length, 1);
@@ -853,7 +849,7 @@ test(
       await openFormatPane('背景の書式設定...');
       await editor.locator('.hit').first().click();
       assert.equal(await editor.getByRole('button', { name: 'セル 1, 2', exact: true }).count(), 0);
-      await editor.locator('select').first().selectOption('en');
+      await setLanguage(editor, 'en');
       await editor
         .getByRole('region', { name: 'Table options', exact: true })
         .getByRole('button', { name: 'Italic', exact: true })
@@ -909,7 +905,7 @@ test(
         .click({ modifiers: ['Shift'] });
       assert.equal(await fontPanel.getByLabel('Font size', { exact: true }).inputValue(), '');
       assert.equal(await fontPanel.getByLabel('Font', { exact: true }).inputValue(), '');
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       const japaneseFontPanel = editor.getByRole('region', { name: '表の設定', exact: true });
       await japaneseFontPanel.getByLabel('文字サイズ', { exact: true }).fill('20');
       await japaneseFontPanel.getByLabel('文字サイズ', { exact: true }).press('Tab');
@@ -944,7 +940,7 @@ test(
       for (const cell of borders.flat())
         for (const side of ['left', 'right', 'top', 'bottom'])
           assert.deepEqual(cell[side], { color: '#EE9900', widthEmu: 25400, dash: 'dash' });
-      await editor.locator('select').first().selectOption('en');
+      await setLanguage(editor, 'en');
       await fontPanel.getByLabel('Border color', { exact: true }).fill('#0066cc');
       await fontPanel.getByLabel('Border placement', { exact: true }).selectOption('outer');
       await fontPanel.getByRole('button', { name: 'Apply borders', exact: true }).click();
@@ -967,7 +963,7 @@ test(
       assert.deepEqual(await readBorders(), borders);
       await openFormatPane('Format Background...');
       await editor.locator('.hit').first().click();
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByText('セルの罫線', { exact: true }).click();
       const mergedBox = await editor.locator('.hit').first().boundingBox();
       await editor
@@ -1020,7 +1016,7 @@ test(
 );
 
 test(
-  'table insertion chooses dimensions and styles with bilingual dialogs, undo and saved cell editing',
+  'table insertion chooses dimensions and styles in both languages, with undo and saved cell editing',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-table-insert-browser-'));
@@ -1048,29 +1044,21 @@ test(
             ),
           )[0],
         );
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       // Open the pane from the slide first; it then follows the inserted table.
       await editor.locator('.thumb-row').first().click({ button: 'right' });
       await editor.getByRole('menuitem', { name: '背景の書式設定...', exact: true }).click();
-      await editor.getByRole('tab', { name: '挿入', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="table"]').click();
-      await editor.locator('[title$="— addSlideTable"]').click();
-      const jpDialog = editor.getByRole('dialog', { name: '表を挿入', exact: true });
-      await jpDialog.getByLabel('行数', { exact: true }).fill('0');
-      assert.equal(
-        await jpDialog.getByRole('button', { name: '表を挿入', exact: true }).isDisabled(),
-        true,
-      );
-      await jpDialog.getByLabel('行数', { exact: true }).press('Escape');
+      await editor.locator('[data-tool="table"]').click();
+      const grid = editor.getByRole('dialog', { name: '表を挿入', exact: true });
+      await grid.waitFor();
+      await page.keyboard.press('Escape');
+      await grid.waitFor({ state: 'detached' });
       assert.equal(await editor.locator('.hit').count(), 0);
-      await editor.locator('#ribbon-panel [data-menu="table"]').click();
-      await editor.locator('[title$="— addSlideTable"]').click();
-      await jpDialog.getByLabel('行数', { exact: true }).fill('3');
-      await jpDialog.getByLabel('列数', { exact: true }).fill('2');
-      await jpDialog.getByLabel('見出し行', { exact: true }).uncheck();
-      await jpDialog.getByLabel('交互の行色', { exact: true }).uncheck();
+      await insertTable(editor, 2, 3);
+      const jpPanel = editor.getByRole('region', { name: '表の設定', exact: true });
+      await jpPanel.getByRole('checkbox', { name: 'タイトル行', exact: true }).uncheck();
+      await jpPanel.getByRole('checkbox', { name: '縞模様 (行)', exact: true }).uncheck();
       await page.screenshot({ path: '/tmp/pptx-pr287-table-insert-ja.png', fullPage: true });
-      await jpDialog.getByRole('button', { name: '表を挿入', exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       let shapes = await readShapes();
       assert.equal(shapes.length, 1);
@@ -1084,13 +1072,8 @@ test(
           .getAttribute('aria-pressed'),
         'true',
       );
-      await editor.locator('select').first().selectOption('en');
-      await editor.locator('#ribbon-panel [data-menu="table"]').click();
-      await editor.locator('[title$="— addSlideTable"]').click();
-      const dialog = editor.getByRole('dialog', { name: 'Insert table', exact: true });
-      await dialog.getByLabel('Number of rows', { exact: true }).fill('4');
-      await dialog.getByLabel('Number of columns', { exact: true }).fill('3');
-      await dialog.getByRole('button', { name: 'Insert table', exact: true }).click();
+      await setLanguage(editor, 'en');
+      await insertTable(editor, 3, 4);
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       shapes = await readShapes();
       assert.equal(shapes.length, 2);
@@ -1151,10 +1134,8 @@ test(
         );
       const chart = (pres) => getShapeChartSpec(getSlideShapes(getSlides(pres)[0])[0]);
       await saved();
-      await editor.locator('select').first().selectOption('ja');
-      await editor.getByRole('tab', { name: '挿入', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="chart"]').click();
-      await editor.getByRole('menu').getByRole('menuitem').first().click();
+      await setLanguage(editor, 'ja');
+      await editor.locator('[data-tool="chart"]').click();
       const jp = editor.getByRole('dialog', { name: 'グラフを挿入', exact: true });
       await jp.getByLabel('グラフのタイトル', { exact: true }).fill('売上 / Revenue');
       await jp.getByLabel('凡例', { exact: true }).selectOption('b');
@@ -1182,7 +1163,7 @@ test(
       assert.deepEqual(chart(pres).series[0].values, [0, -2.5, null, 0]);
       assert.deepEqual(chart(pres).series[1].values, [0, 0, 0, 42.5]);
       const bounds = getShapeBoundsResolved(pres, getSlideShapes(getSlides(pres)[0])[0]);
-      await editor.locator('select').first().selectOption('en');
+      await setLanguage(editor, 'en');
       await editor
         .locator('.hit')
         .first()
@@ -1313,12 +1294,7 @@ test(
       assert.equal(getSlideLayoutName(getSlideLayout((await slides())[0])), 'Title and Content');
       await pane.getByLabel('Slide layout', { exact: true }).selectOption({ label: 'Title Slide' });
       await saved();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
       const background = editor.getByRole('region', { name: 'Format Background', exact: true });
       await background
         .getByLabel('Background color: More Colors...', { exact: true })
@@ -1335,7 +1311,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.equal(getSlideBackground((await slides())[0]).kind, 'solid');
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       const jp = editor.getByRole('region', { name: '背景の書式設定', exact: true });
       const bytes = Buffer.from(
         await page.evaluate(() => {
@@ -1441,7 +1417,7 @@ test(
         const stage = await editor.locator('.stage').boundingBox();
         assert.ok(Math.abs(stage.width / stage.height - expected.width / expected.height) < 0.001);
       }
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByRole('button', { name: 'ページ設定', exact: true }).click();
       dialog = editor.getByRole('dialog', { name: 'ページ設定', exact: true });
       await dialog.getByLabel('単位', { exact: true }).selectOption('cm');
@@ -1510,7 +1486,7 @@ test(
       );
       await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
       for (const language of ['ja', 'en']) {
-        await editor.locator('select').first().selectOption(language);
+        await setLanguage(editor, language);
         const ja = language === 'ja';
         // The previous iteration reloaded, which closes the pane.
         await editor.locator('.thumb-row').first().click({ button: 'right' });
@@ -1660,7 +1636,7 @@ test(
       await saved();
       assert.equal(getSlideNotes((await slides())[0]), notes);
       await editor.locator('.thumb-row').nth(1).click();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.getByRole('button', { name: '発表者ノート', exact: true }).click();
       notesInput = editor.getByLabel('ノートの内容', { exact: true });
@@ -1700,7 +1676,7 @@ test(
       await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
       await saved();
       await editor.locator('.thumb-row').first().click();
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       locale = 'en';
       await editor.getByRole('button', { name: 'Slide transition', exact: true }).click();
       dialog = editor.getByRole('dialog', { name: 'Slide transition', exact: true });
@@ -1745,7 +1721,7 @@ test(
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
       await saved();
       assert.equal(getSlideTransition((await slides())[0]).spokes, 8);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.getByRole('button', { name: 'スライドの画面切り替え', exact: true }).click();
       const wheelDialog = editor.getByRole('dialog', {
@@ -1763,7 +1739,7 @@ test(
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.equal(getSlideTransition((await slides())[0]).spokes, 8);
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       locale = 'en';
       await editor.getByRole('button', { name: 'Slide transition', exact: true }).click();
       await dialog.getByLabel('Transition effect', { exact: true }).selectOption('none');

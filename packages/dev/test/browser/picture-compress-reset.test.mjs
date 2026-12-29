@@ -11,10 +11,10 @@ import {
   getShapeImageCrop,
   getSlides,
   getSlideShapes,
-  inches,
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { chooseMenu, chooseObjectMenu, setLanguage } from '../helpers/editor.mjs';
 
 const WIDTH = 1200;
 const HEIGHT = 600;
@@ -69,7 +69,7 @@ const pixelSize = (bytes) => {
 };
 
 test(
-  'Compress Pictures resamples and drops cropped areas; Reset Picture & Size restores the natural size (English and Japanese)',
+  'Compress Pictures resamples and drops cropped areas (English and Japanese)',
   { timeout: 120000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-picture-compress-'));
@@ -91,7 +91,6 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={2} heig
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(preview.url + '/editor');
       await page.getByText('Saved to this project', { exact: true }).waitFor();
-      const panel = page.locator('#ribbon-panel');
       const changed = async (action) => {
         const before = await (await fetch(preview.url + '/editor/state')).json();
         await action();
@@ -111,12 +110,8 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={2} heig
           )[0],
         )[0];
 
-      await page.locator('.hit').first().click();
-      await page.getByRole('tab', { name: 'Picture Format', exact: true }).click();
-
       // Crop half the picture away on the left.
-      await panel.getByRole('button', { name: 'Crop', exact: true }).click();
-      await panel.getByRole('menuitem', { name: 'Crop', exact: true }).click();
+      await chooseObjectMenu(page, page.locator('.hit').first(), 'Crop');
       const crop = page.getByRole('dialog', { name: 'Crop image' });
       await crop.locator('img.source').waitFor();
       for (let i = 0; i < 5; i++)
@@ -135,7 +130,8 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={2} heig
       };
 
       // Compress Pictures ▸ Email (96 ppi), deleting cropped areas.
-      await panel.getByRole('button', { name: 'Compress Pictures', exact: true }).click();
+      await page.locator('.hit').first().click();
+      await chooseMenu(page, 'file', 'file/compress-pictures');
       let dialog = page.getByRole('dialog', { name: 'Compress Pictures' });
       assert.equal(
         await dialog
@@ -159,47 +155,10 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={2} heig
       assert.deepEqual(Buffer.from(getShapeImageBytes(restored)), png);
       assert.ok(Math.abs(getShapeImageCrop(restored).left - 0.5) < 0.001);
 
-      // Reset Picture ▸ Reset Picture & Size drops the crop and restores 1200 × 600 px at 96 dpi.
+      // Every picture in the file, to On-screen (150 ppi), in Japanese.
+      await setLanguage(page, 'ja');
       await page.locator('.hit').first().click();
-      await panel.getByRole('button', { name: 'Reset Picture', exact: true }).click();
-      await changed(() =>
-        panel.getByRole('menuitem', { name: 'Reset Picture & Size', exact: true }).click(),
-      );
-      const reset = await picture();
-      assert.equal(getShapeImageCrop(reset), null);
-      const bounds = getShapeBounds(reset);
-      assert.deepEqual(
-        [bounds.x, bounds.y, bounds.w, bounds.h],
-        [frame.x, frame.y, inches(WIDTH / 96), inches(HEIGHT / 96)],
-      );
-
-      // Artistic Effects lists the reference desktop app's gallery, the current effect (None) checked.
-      await panel.getByRole('button', { name: 'Artistic Effects', exact: true }).click();
-      const effects = panel
-        .getByRole('group', { name: 'Artistic Effect' })
-        .getByRole('menuitemradio');
-      assert.equal(await effects.count(), 23);
-      assert.equal(await effects.first().getAttribute('aria-checked'), 'true');
-      assert.equal(await effects.nth(13).textContent(), 'Mosaic Bubbles');
-      await page.keyboard.press('Escape');
-
-      // Japanese.
-      await page.locator('.lang select').selectOption('ja');
-      await page.locator('.hit').first().click();
-      await page.getByRole('tab', { name: '図の形式', exact: true }).click();
-      await panel.getByRole('button', { name: 'アート効果', exact: true }).click();
-      assert.equal(
-        await panel
-          .getByRole('menuitemradio', { name: 'モザイク: バブル', exact: true })
-          .isDisabled(),
-        true,
-      );
-      await page.keyboard.press('Escape');
-      // Undo the reset, then compress every picture to On-screen (150 ppi).
-      await changed(() => page.keyboard.press('ControlOrMeta+z'));
-      await page.locator('.hit').first().click();
-      await page.getByRole('tab', { name: '図の形式', exact: true }).click();
-      await panel.getByRole('button', { name: '図の圧縮', exact: true }).click();
+      await chooseMenu(page, 'file', 'file/compress-pictures');
       dialog = page.getByRole('dialog', { name: '図の圧縮' });
       await dialog.getByRole('combobox').selectOption({ label: '画面表示 (150 ppi)' });
       await dialog.getByRole('radio', { name: 'このファイル内のすべての画像' }).check();

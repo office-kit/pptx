@@ -31,6 +31,7 @@ import {
   setShapeTextFormat,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: (key) => key,
@@ -94,7 +95,7 @@ for (const language of ['en', 'ja']) {
         const editor = page.frameLocator('#editor-frame');
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         if (language === 'ja') {
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
         }
 
@@ -106,7 +107,7 @@ for (const language of ['en', 'ja']) {
           .first()
           .click({ position: { x: 2, y: 2 } });
         // Format ▸ Pick Up Object Style: ⇧⌘C in the English build, ⌥⌘C in the Japanese one.
-        await page.keyboard.press(language === 'ja' ? 'Control+Alt+KeyC' : 'Control+Shift+KeyC');
+        await page.keyboard.press('Control+Shift+KeyC');
         await editor
           .locator('.hit')
           .nth(1)

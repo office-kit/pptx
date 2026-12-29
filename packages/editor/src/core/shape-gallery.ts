@@ -24,7 +24,6 @@ import {
   type SlideShapeData,
 } from '@office-kit/pptx';
 import { renderSlideToSvg } from '@office-kit/pptx-preview';
-import { quickStyleReferences } from './shape-quick-styles.ts';
 
 export type GalleryShape = PresetShape | 'line';
 
@@ -195,6 +194,14 @@ const OPEN_SHAPES: ReadonlySet<GalleryShape> = new Set([
   'leftBrace',
   'rightBrace',
 ]);
+// Theme references rather than copied paint, so a later theme change repaints
+// the shape.
+const NEW_SHAPE_STYLE: ShapeStyleOptions = {
+  line: { idx: 2, color: 'accent1', colorTransforms: [{ kind: 'shade', value: 0.15 }] },
+  fill: { idx: 1, color: 'accent1' },
+  effect: { idx: 0, color: 'accent1' },
+  font: { idx: 'minor', color: 'lt1' },
+};
 const OPEN_SHAPE_STYLE: ShapeStyleOptions = {
   line: { idx: 2, color: 'accent1' },
   fill: { idx: 0, color: 'accent1' },
@@ -217,10 +224,7 @@ export function addGalleryShape(
   const shape = addSlideShape(slide, { preset, ...bounds });
   // The reference desktop app numbers a new shape after its id, less the slide's own group.
   renameShape(shape, `${galleryShapeLabel(preset)} ${getShapeId(shape) - 1}`);
-  setShapeStyle(
-    shape,
-    OPEN_SHAPES.has(preset) ? OPEN_SHAPE_STYLE : quickStyleReferences('Colored Fill', 'accent1'),
-  );
+  setShapeStyle(shape, OPEN_SHAPES.has(preset) ? OPEN_SHAPE_STYLE : NEW_SHAPE_STYLE);
   setShapeTextAnchor(shape, 'center');
   setShapeAlignment(shape, 'center');
   return shape;

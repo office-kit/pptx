@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { openComments, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'bilingual comments add, edit, cancel, delete, undo and reload',
@@ -45,11 +46,7 @@ test(
             new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
           ),
         ).map(getSlideComments);
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       assert.equal(
@@ -64,7 +61,7 @@ test(
       assert.equal(getCommentText(comments[0][0]), 'First comment');
       assert.equal(comments[1].length, 0);
       const date = getCommentDate(comments[0][0]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       await dialog.getByLabel('コメントの内容', { exact: true }).fill('キャンセル');
@@ -152,11 +149,7 @@ test(
             new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
           ),
         ).map((slide) => getSlideComments(slide).map(getCommentText));
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       await dialog.getByLabel('Author name', { exact: true }).fill('Reviewer');
@@ -194,7 +187,7 @@ test(
       assert.deepEqual(await read(), [[], []]);
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       await dialog.getByLabel('コメントの内容', { exact: true }).fill('破棄する変更');
@@ -256,11 +249,7 @@ test(
             ),
           )[0],
         );
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       await dialog.getByLabel('Author name', { exact: true }).fill('Reviewer');
@@ -287,7 +276,7 @@ test(
       await saved();
       await page.reload();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       assert.equal(
@@ -339,11 +328,7 @@ test('replies stay with their thread and focus the new input', { timeout: 60000 
     await page.goto(preview.url);
     const editor = page.frameLocator('#editor-frame');
     const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
-    const open = async () => {
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('button[title$="— addSlideComment"]').click();
-      return editor.getByRole('dialog', { name: 'Comments', exact: true });
-    };
+    const open = () => openComments(editor);
     await saved();
     let dialog = await open();
     await dialog.getByLabel('Author name', { exact: true }).fill('A');

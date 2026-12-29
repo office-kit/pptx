@@ -11,6 +11,7 @@ import {
   getSlides,
   loadPresentation,
 } from '@office-kit/pptx';
+import { chooseMenu } from '../helpers/editor.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 
 const firstShapeX = (deck) => getShapeBoundsResolved(deck, getSlideShapes(getSlides(deck)[0])[0]).x;
@@ -75,12 +76,9 @@ test(
       assert.equal(await settle(redo), second);
       assert.equal(await settle(undo), first);
 
-      // Download sits under the Quick Access Toolbar's ⋯, as the reference desktop app keeps
-      // extra commands there.
-      await editor.getByRole('button', { name: 'More Commands', exact: true }).click();
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        editor.getByRole('menuitem', { name: 'Download', exact: true }).click(),
+        chooseMenu(editor, 'file', 'file/save-as'),
       ]);
       assert.match(download.suggestedFilename(), /\.pptx$/);
       const saved = join(dir, download.suggestedFilename());

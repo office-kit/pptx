@@ -13,6 +13,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openNormal, openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja']) {
   test(
@@ -42,23 +43,13 @@ for (const locale of ['en', 'ja']) {
         );
         await page.goto(preview.url);
         const editor = page.frameLocator('#editor-frame');
-        const labels =
-          locale === 'en'
-            ? { view: 'View', outline: 'Outline View' }
-            : { view: '表示', outline: 'アウトライン表示' };
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: labels.view, exact: true })
-          .getByRole('button', { name: labels.outline, exact: true })
-          .click();
-        const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
+        const outlineName = locale === 'en' ? 'Outline View' : 'アウトライン表示';
+        await openOutline(editor);
+        const outline = editor.getByRole('navigation', { name: outlineName, exact: true });
         const title = outline.getByRole('textbox').first();
         await title.focus();
         const detached = await title.elementHandle();
-        await editor
-          .getByRole('tabpanel', { name: labels.view, exact: true })
-          .getByRole('button', { name: locale === 'en' ? 'Normal' : '標準', exact: true })
-          .click();
+        await openNormal(editor);
         await outline.waitFor({ state: 'detached' });
         await detached.evaluate((node) => node.dispatchEvent(new Event('select')));
         await detached.dispose();
@@ -72,7 +63,7 @@ for (const locale of ['en', 'ja']) {
   );
 }
 
-test('canvas selection releases the outline ribbon range', { timeout: 60000 }, async () => {
+test('canvas selection releases the outline text range', { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'office-outline-canvas-'));
   let preview, browser;
   try {
@@ -90,12 +81,7 @@ test('canvas selection releases the outline ribbon range', { timeout: 60000 }, a
     await installRichTextSelection(page);
     await page.goto(preview.url);
     const editor = page.frameLocator('#editor-frame');
-    await editor.getByRole('tab', { name: 'View', exact: true }).click();
-    await editor
-      .getByRole('tabpanel', { name: 'View', exact: true })
-      .getByRole('button', { name: 'Outline View', exact: true })
-      .click();
-    await editor.getByRole('tab', { name: 'Home', exact: true }).click();
+    await openOutline(editor);
     const title = editor
       .getByRole('navigation', { name: 'Outline View', exact: true })
       .getByRole('textbox')
@@ -107,7 +93,7 @@ test('canvas selection releases the outline ribbon range', { timeout: 60000 }, a
     await page.mouse.click(bodyHit.x + 2, bodyHit.y + 2);
     const before = (await waitForState(preview.url, () => true)).revision;
     await editor
-      .locator('.ribbon .font-ribbon')
+      .locator('.selection-toolbar')
       .getByRole('button', { name: 'Bold', exact: true })
       .click();
     await waitForState(preview.url, (state) => state.revision !== before);

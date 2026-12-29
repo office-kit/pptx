@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { chooseMenu, chooseSlideMenu, openNormal } from '../helpers/editor.mjs';
 
 test(
   'slide sorter selection, keyboard navigation, undo and independent view zoom',
@@ -35,10 +36,19 @@ test(
         .getByRole('button', { name: 'OK', exact: true })
         .click();
       const normalZoom = '100%';
-      await editor.getByRole('menuitem', { name: 'View', exact: true }).click();
+      const menuButton = editor.locator('[data-menu="app"]');
+      const viewMenu = editor.locator('[data-item="view"]');
+      const closeMenus = async () => {
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await viewMenu.waitFor({ state: 'detached' });
+      };
+      await menuButton.click();
+      await viewMenu.click();
       await page.keyboard.press('Delete');
       assert.equal(await editor.locator('.nav [data-slide-index]').count(), 8);
-      await editor.getByRole('menuitemradio', { name: 'Slide Sorter', exact: true }).click();
+      await closeMenus();
+      await editor.getByRole('button', { name: 'Slide Sorter', exact: true }).click();
       const sorter = editor.locator('.nav.sorter');
       await sorter.waitFor();
       assert.equal(
@@ -78,7 +88,7 @@ test(
         await editor.locator('.nav [data-slide-index="3"]').getAttribute('aria-current'),
         'true',
       );
-      await editor.getByRole('menuitem', { name: 'View', exact: true }).focus();
+      await menuButton.focus();
       await page.keyboard.press('Meta+2');
       await sorter.waitFor();
       await page.keyboard.press('Meta+1');
@@ -88,25 +98,23 @@ test(
       await outline.waitFor({ timeout: 5000 });
       await page.keyboard.press('Meta+1');
       await outline.waitFor({ state: 'detached' });
-      const openZoom = async () => {
-        await editor.getByRole('menuitem', { name: 'View', exact: true }).click();
-        await editor.getByRole('menuitem', { name: 'Zoom', exact: true }).click();
-        const submenuBounds = await editor
-          .getByRole('menu', { name: 'Zoom', exact: true })
-          .boundingBox();
-        assert.ok(
-          submenuBounds.x >= 0 &&
-            submenuBounds.x + submenuBounds.width <= page.viewportSize().width,
-          'View submenu stays inside the viewport',
-        );
-        await editor.getByRole('menuitem', { name: 'Zoom...', exact: true }).click();
-      };
+      const openZoom = () => editor.getByTitle('Zoom...', { exact: true }).click();
       await openZoom();
       const zoomDialog = editor.getByRole('dialog', { name: 'Zoom', exact: true });
       await zoomDialog.getByRole('spinbutton').fill('175');
       await zoomDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       assert.equal(await editor.getByTitle('Zoom...', { exact: true }).innerText(), normalZoom);
       await page.setViewportSize({ width: 900, height: 700 });
+      await menuButton.click();
+      await viewMenu.click();
+      const submenuBounds = await editor
+        .getByRole('menu', { name: 'View', exact: true })
+        .boundingBox();
+      assert.ok(
+        submenuBounds.x >= 0 && submenuBounds.x + submenuBounds.width <= page.viewportSize().width,
+        'View submenu stays inside the viewport',
+      );
+      await closeMenus();
       await openZoom();
       await zoomDialog.getByRole('spinbutton').fill('175');
       await zoomDialog.getByRole('button', { name: 'OK', exact: true }).click();
@@ -205,26 +213,19 @@ test(
           document.querySelector('#editor-frame').contentDocument.querySelector('.thumbnail-pane')
             .clientWidth === 180,
       );
-      const viewTab = editor.getByRole('tab', { name: 'View', exact: true });
-      await viewTab.click();
-      const viewPanel = editor.getByRole('tabpanel', { name: 'View', exact: true });
-      const viewMenu = editor.getByRole('menuitem', { name: 'View', exact: true });
-      const thumbnails = editor.getByRole('menuitem', { name: 'Show Slides', exact: true });
-      await viewMenu.click();
-      await thumbnails.click();
+      const showSlides = () => chooseMenu(editor, 'view', 'view/show-slides');
+      await showSlides();
       await editor.locator('.nav').waitFor({ state: 'detached' });
-      await viewMenu.click();
-      await thumbnails.click();
+      await showSlides();
       await editor.locator('.nav').waitFor();
       assert.equal(
         await editor.locator('.thumbnail-pane').evaluate((node) => node.clientWidth),
         180,
       );
-      const gridlines = viewPanel.getByRole('checkbox', { name: 'Gridlines', exact: true });
-      await gridlines.check();
-      await viewMenu.click();
-      await editor.getByRole('menuitem', { name: 'Grid and Guides', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Grid Options...', exact: true }).click();
+      const gridDots = editor.locator('.grid-dots');
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Gridlines');
+      await gridDots.waitFor();
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Grid Options...');
       const gridDialog = editor.getByRole('dialog', { name: 'Grid and Guides', exact: true });
       assert.equal(
         await gridDialog
@@ -234,7 +235,9 @@ test(
       );
       await gridDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       // Notes are shown by default in Normal view, as in the reference desktop app.
-      const notesToggle = viewPanel.getByRole('button', { name: 'Notes', exact: true });
+      const notesToggle = editor
+        .locator('.statusbar')
+        .getByRole('button', { name: 'Notes', exact: true });
       const notesBox = editor.getByRole('textbox', { name: 'Notes content', exact: true });
       await notesBox.waitFor();
       assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true');
@@ -244,52 +247,29 @@ test(
       await notesToggle.click();
       await notesBox.waitFor();
       assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true');
-      await viewPanel.getByRole('checkbox', { name: 'Guides', exact: true }).check();
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Guides');
+      await editor.locator('.drawing-guide').first().waitFor();
       assert.equal(await editor.locator('.drawing-guide').count(), 2);
-      await viewPanel.getByRole('button', { name: 'Slide Sorter', exact: true }).click();
-      await editor.locator('.nav.sorter').waitFor();
+      await editor.getByRole('button', { name: 'Slide Sorter', exact: true }).click();
+      await sorter.waitFor();
+      assert.equal(await notesToggle.count(), 0);
+      await menuButton.click();
       await viewMenu.click();
-      assert.equal(await thumbnails.isDisabled(), true);
-      const gridMenu = editor.getByRole('menuitem', { name: 'Grid and Guides', exact: true });
-      await gridMenu.focus();
-      await gridMenu.press('ArrowRight');
-      const gridSubmenu = editor.getByRole('menu', { name: 'Grid and Guides', exact: true });
-      assert.equal(await gridSubmenu.locator('button').count(), 5);
-      assert.equal(await gridSubmenu.locator('button:disabled').count(), 5);
-      await gridMenu.press('Escape');
-      assert.equal(await gridlines.isDisabled(), true);
-      assert.equal(
-        await viewPanel.getByRole('checkbox', { name: 'Guides', exact: true }).isDisabled(),
-        true,
-      );
-      assert.equal(await notesToggle.isDisabled(), true);
-      assert.equal(await notesToggle.getAttribute('aria-pressed'), 'false');
-      await viewPanel.getByRole('button', { name: 'Normal', exact: true }).click();
-      assert.equal(await gridlines.isChecked(), true);
+      assert.equal(await editor.locator('[data-item="view/show-slides"]').isDisabled(), true);
+      await closeMenus();
+      await openNormal(editor);
+      await sorter.waitFor({ state: 'detached' });
+      await gridDots.waitFor();
+      assert.equal(await editor.locator('.drawing-guide').count(), 2);
       assert.equal(await notesToggle.getAttribute('aria-pressed'), 'true');
       await notesToggle.click();
-      await editor
-        .getByRole('textbox', { name: 'Notes content', exact: true })
-        .waitFor({ state: 'detached' });
-      await gridlines.uncheck();
-      await editor.locator('.nav.sorter').waitFor({ state: 'detached' });
+      await notesBox.waitFor({ state: 'detached' });
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Gridlines');
+      await gridDots.waitFor({ state: 'detached' });
       assert.equal(
         await editor.locator('.thumbnail-pane').evaluate((node) => node.clientWidth),
         180,
       );
-      await viewPanel.getByRole('button', { name: 'Zoom', exact: true }).click();
-      await zoomDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await viewTab.focus();
-      await viewTab.press('Home');
-      assert.equal(
-        await editor.getByRole('tab', { name: 'Home', exact: true }).getAttribute('aria-selected'),
-        'true',
-      );
-      await editor.getByRole('tab', { name: 'Home', exact: true }).press('End');
-      // The reference desktop app ends the tab row with View.
-      const lastTab = editor.getByRole('tab', { name: 'View', exact: true });
-      assert.equal(await lastTab.getAttribute('aria-selected'), 'true');
-      assert.equal(await lastTab.evaluate((node) => node === document.activeElement), true);
       assert.equal((await waitForState(preview.url, () => true)).revision, beforeZoomRevision);
       await page.screenshot({ path: '/tmp/pptx-view-modes.png' });
     } finally {

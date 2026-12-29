@@ -1,4 +1,3 @@
-import { openArrange } from '../helpers/ribbon.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { chooseSlideMenu, insertImage, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'visual image crop supports handles, movement, keyboard, cancel and bilingual saved history',
@@ -66,19 +66,16 @@ test(
         }),
         'base64',
       );
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="pictures"]').click();
-      await editor.getByTitle(/— addSlideImage$/).click();
-      let dialog = editor.getByRole('dialog');
-      await dialog
-        .getByLabel('Image file', { exact: true })
-        .setInputFiles({ name: 'quadrants.png', mimeType: 'image/png', buffer: png });
-      await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await insertImage(page, editor, {
+        name: 'quadrants.png',
+        mimeType: 'image/png',
+        buffer: png,
+      });
+      await editor.locator('.hit').waitFor();
       await saved();
       const originalBounds = getShapeBounds(await picture());
       await editor.locator('.hit').dblclick();
-      dialog = editor.getByRole('dialog', { name: 'Crop image', exact: true });
+      let dialog = editor.getByRole('dialog', { name: 'Crop image', exact: true });
       const drag = async (name, xFraction, yFraction) => {
         const box = await dialog.locator('.crop-surface').boundingBox();
         const handle = await dialog.getByRole('button', { name, exact: true }).boundingBox();
@@ -152,7 +149,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(getShapeImageCrop(await picture()), expected);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByRole('button', { name: '画像をトリミング', exact: true }).click();
       dialog = editor.getByRole('dialog', { name: '画像をトリミング', exact: true });
@@ -243,13 +240,9 @@ test(
       assert.deepEqual(getShapeBounds(await picture()), squareBounds);
       assert.deepEqual(getShapeImageCrop(await picture()), squareCrop);
       assert.deepEqual(Buffer.from(getShapeImageBytes(await picture())), png);
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
+      await chooseSlideMenu(editor, 'Selection Pane...');
       const pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
       await pane.getByRole('button', { name: 'Lock All', exact: true }).click();
       await saved();

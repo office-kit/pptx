@@ -13,6 +13,7 @@ import {
 } from '../../../../dist/index.js';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'slide background fill supports multiple selections, undo and saved reloads',
@@ -103,7 +104,7 @@ test(
       assert.equal((await read())[0].kind, 'solid');
       assert.equal((await read())[1].kind, 'background');
       await undo();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       assert.equal(
         await editor
           .getByRole('radio', { name: '塗りつぶし（スライドの背景）', exact: true })

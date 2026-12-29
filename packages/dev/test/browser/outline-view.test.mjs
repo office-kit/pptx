@@ -15,6 +15,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openNormal, openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja'])
   test(
@@ -47,18 +48,12 @@ for (const locale of ['en', 'ja'])
         const editor = page.frameLocator('#editor-frame');
         const labels =
           locale === 'en'
-            ? { view: 'View', outline: 'Outline View', title: 'Outline title', normal: 'Normal' }
+            ? { outline: 'Outline View', title: 'Outline title' }
             : {
-                view: '表示',
                 outline: 'アウトライン表示',
                 title: 'アウトラインのタイトル',
-                normal: '標準',
               };
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: labels.view, exact: true })
-          .getByRole('button', { name: labels.outline, exact: true })
-          .click();
+        await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
         const title = outline.getByRole('textbox', { name: `${labels.title} 1`, exact: true });
         assert.equal(await title.textContent(), 'Outline title');
@@ -267,7 +262,7 @@ for (const locale of ['en', 'ja'])
           await title.press('Meta+1');
           await outline.waitFor({ state: 'detached' });
         });
-        await editor.getByRole('menuitem', { name: labels.view, exact: true }).focus();
+        await editor.locator('[data-menu="app"]').focus();
         await page.keyboard.press('Meta+4');
         await outline.waitFor();
         let pres = await read();
@@ -464,10 +459,7 @@ for (const locale of ['en', 'ja'])
         assert.equal(getSlides(await read()).length, 1);
         await change(async () => {
           await title.fill('Saved when leaving outline');
-          await editor
-            .getByRole('tabpanel', { name: labels.view, exact: true })
-            .getByRole('button', { name: labels.normal, exact: true })
-            .click();
+          await openNormal(editor);
         });
         assert.equal(await editor.locator('.slide-workspace').count(), 1);
         await page.reload();
@@ -476,18 +468,11 @@ for (const locale of ['en', 'ja'])
           getShapeText(getSlideShapes(getSlides(await read())[0])[0]),
           'Saved when leaving outline',
         );
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        const openOutline = () =>
-          editor
-            .getByRole('tabpanel', { name: labels.view, exact: true })
-            .getByRole('button', { name: labels.outline, exact: true })
-            .click();
-        await openOutline();
+        await openOutline(editor);
         await change(() => slideIcon.dblclick());
         await page.reload();
         await editor.locator('.slide-workspace').waitFor();
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await openOutline();
+        await openOutline(editor);
         assert.equal(await slideIcon.getAttribute('aria-expanded'), 'false');
         assert.equal(await outline.getByRole('textbox').count(), 1);
         await change(() => slideIcon.dblclick());

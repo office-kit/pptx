@@ -52,7 +52,6 @@ test('key events find the reference desktop app’s menu item, by physical key',
   );
   assert.equal(id('en', key('Equal', { metaKey: true }, '=')), 'view/zoom/zoom-in');
   assert.equal(id('en', key('Minus', { metaKey: true }, '-')), 'view/zoom/zoom-out');
-  assert.equal(id('en', key('Slash', { metaKey: true, shiftKey: true }, '?')), 'help/editor-help');
   assert.equal(
     id('en', key('Enter', { metaKey: true }, 'Enter')),
     'slide-show/play-from-current-slide',
@@ -68,24 +67,19 @@ test('Control stands in for Command unless the reference desktop app gives the C
   // ⌃F and ⌃H are Advanced Find and Replace, not ⌘F.
   assert.equal(id('en', key('KeyF', { ctrlKey: true })), 'edit/find/advanced-find');
   assert.equal(id('en', key('KeyH', { ctrlKey: true })), 'edit/find/replace');
-  assert.equal(id('en', key('KeyV', { ctrlKey: true, metaKey: true })), 'edit/paste-special');
 });
 
-test('Pick Up Object Style is ⇧⌘C in English and ⌥⌘C in Japanese', () => {
-  assert.equal(
-    id('en', key('KeyC', { metaKey: true, shiftKey: true }, 'C')),
-    'format/pick-up-object-style',
-  );
-  assert.equal(id('en', key('KeyC', { metaKey: true, altKey: true }, 'ç')), undefined);
-  assert.equal(
-    id('ja', key('KeyC', { metaKey: true, altKey: true }, 'ç')),
-    'format/pick-up-object-style',
-  );
-  assert.equal(id('ja', key('KeyC', { metaKey: true, shiftKey: true }, 'C')), undefined);
-  assert.equal(
-    id('ja', key('KeyV', { metaKey: true, shiftKey: true }, 'V')),
-    'format/apply-object-style',
-  );
+test('formatting is copied with ⇧⌘C and pasted with ⇧⌘V in both languages', () => {
+  for (const locale of ['en', 'ja']) {
+    assert.equal(
+      id(locale, key('KeyC', { metaKey: true, shiftKey: true }, 'C')),
+      'format/pick-up-object-style',
+    );
+    assert.equal(
+      id(locale, key('KeyV', { metaKey: true, shiftKey: true }, 'V')),
+      'format/apply-object-style',
+    );
+  }
 });
 
 test('every chord names one command, except where the reference desktop app repeats an item in two menus', () => {
@@ -122,9 +116,5 @@ test('the Japanese menus pair every item with an English one', () => {
     for (const menu of menus) walk(menu.items);
     return out.sort();
   };
-  // The reference desktop app's Japanese UI has no Slide Show ▸ Rehearse with Coach.
-  assert.deepEqual(
-    ids(NATIVE_MENUBAR.ja),
-    ids(NATIVE_MENUBAR.en).filter((item) => item !== 'slide-show/rehearse-with-coach'),
-  );
+  assert.deepEqual(ids(NATIVE_MENUBAR.ja), ids(NATIVE_MENUBAR.en));
 });

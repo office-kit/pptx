@@ -19,6 +19,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { insertImage, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'image adjustments reset together, undo and persist in both languages',
@@ -70,15 +71,12 @@ test(
         }),
         'base64',
       );
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="pictures"]').click();
-      await editor.getByTitle(/— addSlideImage$/).click();
-      let dialog = editor.getByRole('dialog');
-      await dialog
-        .getByLabel('Image file', { exact: true })
-        .setInputFiles({ name: 'quadrants.png', mimeType: 'image/png', buffer: png });
-      await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await insertImage(page, editor, {
+        name: 'quadrants.png',
+        mimeType: 'image/png',
+        buffer: png,
+      });
+      await editor.locator('.hit').waitFor();
       await saved();
       await editor.locator('.hit').click({ button: 'right', position: { x: 2, y: 2 } });
       await editor.getByRole('menuitem', { name: 'Format Picture...', exact: true }).click();
@@ -146,7 +144,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(adjustments(await picture()), [0.4, 0.2, -0.3]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByRole('region', { name: 'トリミング', exact: true }).waitFor();
       await reset().click();

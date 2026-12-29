@@ -2,7 +2,7 @@
   import PictureCropSection from './PictureCropSection.svelte';
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import { asColor, setShapeImageOpacity, setShapeImageBrightness, setShapeImageContrast, getShapeStrokeEffective, getShapeStrokeColorResolved, getShapeStrokeDash, setShapeStroke, setShapeStrokeDash, getShapePreset, type PresetShape, getShapeKind, getShapeMedia, getShapeImageOpacity, getShapeImageBrightness, getShapeImageContrast, getShapeDescription } from '@office-kit/pptx';
+  import { asColor, setShapeImageOpacity, setShapeImageBrightness, setShapeImageContrast, getShapeStrokeEffective, getShapeStrokeColorResolved, getShapeStrokeDash, setShapeStroke, setShapeStrokeDash, getShapePreset, type PresetShape, getShapeKind, getShapeMedia, getShapeImageOpacity, getShapeImageBrightness, getShapeImageContrast } from '@office-kit/pptx';
 
   const editor = getEditor();
   const doc = editor.doc;
@@ -42,7 +42,6 @@
     if (input.valueAsNumber === 0) editor.invoke('setShapeNoStroke');
     else editor.invoke('setShapeStroke', { options: { ...(border.visible ? {} : { color: border.color }), widthEmu: Math.round(input.valueAsNumber * 12700) } });
   }
-  const description = $derived.by(() => { doc.version; return picture ? getShapeDescription(picture) ?? '' : ''; });
   const effects = $derived.by(() => { doc.version; return picture ? [
     { id: 'setShapeImageOpacity', label: 'Opacity (%)', param: 'opacity', value: (getShapeImageOpacity(picture) ?? 1) * 100, min: 0 },
     { id: 'setShapeImageBrightness', label: 'Brightness (%)', param: 'value', value: (getShapeImageBrightness(picture) ?? 0) * 100, min: -100 },
@@ -62,8 +61,8 @@
 {#if picture}
   <section class="image-controls" aria-label={t('Image options')}>
     <strong>{t('Image options')}</strong>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setShapeImage')}>{t('Replace image')}</button>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setShapeImageCrop')}>{t('Crop image')}</button>
+    <button class="ok-btn" onclick={() => editor.openDialog('setShapeImage')}>{t('Replace image')}</button>
+    <button class="ok-btn" onclick={() => editor.openDialog('setShapeImageCrop')}>{t('Crop image')}</button>
     <label>{t('Image shape')}<select class="ok-input" aria-label={t('Image shape')} value={mask ?? ''} onchange={e => setMask(e.currentTarget.value)}>
       {#if !masks.some(([key]) => key === mask)}<option value={mask ?? ''}>{t('Custom shape')}</option>{/if}
       {#each masks as [key, label]}<option value={key}>{t(label)}</option>{/each}
@@ -83,7 +82,6 @@
       }} /></label>
     {/each}
     <button class="ok-btn" disabled={!hasAdjustments} onclick={resetAdjustments}>{t('Reset image adjustments')}</button>
-    <label>{t('Alternative text')}<textarea class="ok-input" rows="3" value={description} onchange={(e) => editor.invoke('setShapeDescription', { description: e.currentTarget.value })}></textarea></label>
   </section>
   {#if !getShapeMedia(picture)}<PictureCropSection {picture} />{/if}
 {/if}
@@ -93,5 +91,4 @@
   strong { font-size: 12px; }
   label { display: grid; gap: 4px; font-size: 11px; color: var(--ok-text-2); min-width: 0; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  input, textarea { width: 100%; box-sizing: border-box; }
 </style>

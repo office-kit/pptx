@@ -69,7 +69,10 @@ const STYLES = `
 .dev-status .conflict { background:#fff0cd; color:#583b00; }
 /* A wrapping status would change the bar's height whenever it updates and
    shift the canvas mid-gesture; the title bar keeps one line. */
-.topbar.compact .save-status { flex:0 1 auto; min-height:24px; white-space:nowrap; }
+.topbar.compact .save-status { flex:0 1 auto; flex-wrap:nowrap; min-height:24px; white-space:nowrap; }
+.topbar.compact .save-status span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.topbar.compact .save-status button { flex:none; }
+@container topbar (min-width: 981px) { .topbar.compact .deck { max-width:300px; } }
 .topbar.compact .dev-status .conflict { flex-basis:100%; }
 .dev-status button, .recovery button { font:inherit; color:inherit; cursor:pointer; }
 .recovery::backdrop { background:#0005; }

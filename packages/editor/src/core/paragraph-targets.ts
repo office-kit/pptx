@@ -25,7 +25,7 @@ interface ParagraphTarget {
 }
 
 /**
- * The paragraphs a Home ribbon paragraph command acts on when no text is being
+ * The paragraphs a paragraph command acts on when no text is being
  * edited: every paragraph of the selected text shapes, or of the selected
  * table cells (merged-away cells excluded).
  */

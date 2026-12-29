@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlideShowProperties, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { chooseMenu, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'Set Up Show preserves Cancel, saves one transaction, supports Undo and bilingual validation',
@@ -44,19 +45,15 @@ test(
       };
       const open = async (locale = 'en') => {
         const japanese = locale === 'ja';
-        const show = japanese ? 'スライド ショー' : 'Slide Show';
         const setup = japanese ? 'スライド ショーの設定' : 'Set Up Show';
-        await editor.getByRole('tab', { name: show, exact: true }).click();
-        await editor
-          .getByRole('button', { name: japanese ? setup : 'Set Up Slide Show', exact: true })
-          .click();
+        await chooseMenu(editor, 'slide-show', 'slide-show/set-up-show');
         return editor.getByRole('dialog', { name: setup, exact: true });
       };
       await saved();
       const initial = await settings();
       assert.deepEqual((await state()).showProperties, initial);
 
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       const japaneseDialog = await open('ja');
       assert.equal(
         await japaneseDialog.getByLabel('アニメーションを表示しない', { exact: true }).isChecked(),
@@ -67,7 +64,7 @@ test(
         !initial.showNarration,
       );
       await japaneseDialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
 
       // Cancel leaves both the file and the server snapshot untouched.
       let dialog = await open();
@@ -116,7 +113,7 @@ test(
       assert.deepEqual((await state()).showProperties, initial);
 
       // Japanese suppression controls persist the inverse OOXML flags.
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       dialog = await open('ja');
       await dialog.getByLabel('アニメーションを表示しない', { exact: true }).check();
       await dialog.getByLabel('ナレーションを表示しない', { exact: true }).uncheck();

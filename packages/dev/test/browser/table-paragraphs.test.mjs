@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'table paragraph formatting targets individual paragraphs or cell ranges in both languages',
@@ -100,7 +101,7 @@ test(
       assert.equal((await properties(0, 1)).align, null);
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       panel = editor.getByRole('region', { name: '段落の書式', exact: true });
       await panel.getByLabel('段落前（pt）', { exact: true }).fill('8');

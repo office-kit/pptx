@@ -5,10 +5,8 @@
 import {
   setShapeText3D,
   setShapeTextFormat,
-  setTableCellTextFormat,
   type ColorTransform,
   type SlideShapeData,
-  type TableCellData,
   type Text3D,
   type TextFormat,
 } from '@office-kit/pptx';
@@ -358,14 +356,4 @@ export function applyTextArtPreset(shape: SlideShapeData, preset: TextArtPreset)
   // without one removes it. (Unlike the run properties, this is not yet
   // confirmed against a native capture of one preset applied over another.)
   setShapeText3D(shape, preset.text3D ?? null);
-}
-
-/**
- * Table Design ▸ Text Art Styles ▸ Quick Styles over table cells: the same run
- * properties as on a shape. Cells have no text bevel, so a preset's bevel is
- * left out.
- */
-export function applyTableCellTextArtPreset(cell: TableCellData, preset: TextArtPreset): void {
-  setTableCellTextFormat(cell, CLEARED);
-  setTableCellTextFormat(cell, preset.format);
 }

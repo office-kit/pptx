@@ -11,6 +11,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { chooseSlideMenu } from '../helpers/editor.mjs';
 
 test(
   'grid options cancel, application visibility, saved settings and guide dragging',
@@ -34,11 +35,7 @@ test(
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const revision = (await waitForState(preview.url, () => true)).revision;
-      const open = async () => {
-        await editor.getByRole('menuitem', { name: 'View', exact: true }).click();
-        await editor.getByRole('menuitem', { name: 'Grid and Guides', exact: true }).click();
-        await editor.getByRole('menuitem', { name: 'Grid Options...', exact: true }).click();
-      };
+      const open = () => chooseSlideMenu(editor, 'Grid and Guides', 'Grid Options...');
       const dialog = editor.getByRole('dialog', { name: 'Grid and Guides' });
       await open();
       await page.screenshot({ path: '/tmp/pptx-grid-options-current.png' });
@@ -98,7 +95,6 @@ test(
       const second = await page.context().newPage();
       await second.goto(preview.url);
       const otherEditor = second.frameLocator('#editor-frame');
-      await otherEditor.getByRole('menuitem', { name: 'View', exact: true }).waitFor();
       await otherEditor.locator('.grid-dots').waitFor();
       await open();
       await dialog.getByLabel('Display grid on screen', { exact: true }).uncheck();
@@ -117,10 +113,7 @@ test(
       }
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.deepEqual(getDrawingGuides(await deck()), []);
-      await editor.locator('.stage').click({ button: 'right', position: { x: 20, y: 20 } });
-      // The reference desktop app keeps the guide commands under Grid and Guides.
-      await editor.getByRole('menuitem', { name: 'Grid and Guides', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Add Vertical Guide', exact: true }).click();
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Add Vertical Guide');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal(getDrawingGuides(await deck()).length, 1);
       assert.equal(await editor.locator('.drawing-guide').count(), 1);

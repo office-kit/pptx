@@ -1,5 +1,4 @@
-// Deck-wide slide numbers, the way Google Slides presents them: one switch
-// that numbers every slide, and a number that follows the slide's position
+// Deck-wide slide numbers: one dialog that numbers every slide, and a number that follows the slide's position
 // rather than repeating whatever text was typed once.
 //
 // Checked through the saved deck (the field is really in the .pptx) and
@@ -23,13 +22,16 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: (key) => key,
   ja: (key) =>
     ({
       'Saved to this project': 'このプロジェクトに保存済み',
-      'Slide numbers': 'スライド番号',
+      'Slide numbers, date and footer': 'スライド番号、日付、フッター',
+      'Slide number': 'スライド番号',
+      'Apply to All': 'すべてに適用',
       'Undo (Ctrl+Z)': '元に戻す (Ctrl+Z)',
       'Format Background...': '背景の書式設定...',
     })[key],
@@ -65,7 +67,7 @@ const savedFields = async (preview) => {
 };
 
 for (const language of ['en', 'ja']) {
-  test(`one switch numbers every slide (${language})`, { timeout: 60000 }, async () => {
+  test(`one dialog numbers every slide (${language})`, { timeout: 60000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-slide-numbers-'));
     let preview, browser;
     const word = WORDS[language];
@@ -77,19 +79,26 @@ for (const language of ['en', 'ja']) {
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       if (language === 'ja') {
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
       }
 
       assert.deepEqual(await savedFields(preview), [[], []]);
 
-      // The switch lives in the slide's Format Background pane, which starts closed.
+      // The dialog opens from the slide's format pane, which starts closed.
       await editor.locator('.thumb-row').nth(0).click({ button: 'right' });
       await editor
         .getByRole('menuitem', { name: word('Format Background...'), exact: true })
         .click();
-      const toggle = editor.getByLabel(word('Slide numbers'), { exact: true });
-      await toggle.check();
+      const setNumbers = async (on) => {
+        await editor
+          .getByRole('button', { name: word('Slide numbers, date and footer'), exact: true })
+          .click();
+        const dialog = editor.getByRole('dialog');
+        await dialog.getByLabel(word('Slide number'), { exact: true }).setChecked(on);
+        await dialog.getByRole('button', { name: word('Apply to All'), exact: true }).click();
+      };
+      await setNumbers(true);
       await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
 
       const fields = await savedFields(preview);
@@ -109,7 +118,7 @@ for (const language of ['en', 'ja']) {
       assert.doesNotMatch(second, />1</);
 
       // Off again removes the numbers and leaves the slides' own text.
-      await toggle.uncheck();
+      await setNumbers(false);
       await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
       assert.deepEqual(await savedFields(preview), [[], []]);
     } finally {
@@ -120,9 +129,7 @@ for (const language of ['en', 'ja']) {
   });
 }
 
-// The other field types have no live value a preview could compute, so they
-// stay per-shape: Insert ▸ Insert field turns the selected box into one.
-test('the ribbon turns a selected box into a date field', { timeout: 60000 }, async () => {
+test('the dialog puts a date field on the current slide only', { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'office-insert-field-'));
   let preview, browser;
   try {
@@ -133,23 +140,27 @@ test('the ribbon turns a selected box into a date field', { timeout: 60000 }, as
     const editor = page.frameLocator('#editor-frame');
     await editor.getByText('Saved to this project', { exact: true }).waitFor();
 
-    await editor.locator('.hit').first().click();
-    await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
+    await openSlideFormat(editor);
     await editor
-      .locator('.ribbon')
-      .getByRole('button', { name: 'Date & Time', exact: true })
+      .getByRole('button', { name: 'Slide numbers, date and footer', exact: true })
       .click();
     const dialog = editor.getByRole('dialog');
-    await dialog.locator('select').selectOption('datetime1');
+    await dialog.getByLabel('Date and time', { exact: true }).check();
+    await dialog.getByLabel('Date format', { exact: true }).selectOption('datetime1');
     await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
     await editor.getByText('Saved to this project', { exact: true }).waitFor();
 
     const bytes = new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer());
     const pres = await loadPresentation(bytes);
-    const shape = getSlideShapes(getSlides(pres)[0])[0];
     assert.deepEqual(
-      getShapeParagraphElements(shape, 0).map((element) => [element.kind, element.type]),
-      [['fld', 'datetime1']],
+      getSlides(pres).map((slide) =>
+        getSlideShapes(slide).flatMap((shape) =>
+          getShapeParagraphElements(shape, 0)
+            .filter((element) => element.kind === 'fld')
+            .map((element) => element.type),
+        ),
+      ),
+      [['datetime1'], []],
     );
   } finally {
     await browser?.close();

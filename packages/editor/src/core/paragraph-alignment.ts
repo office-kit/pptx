@@ -1,19 +1,11 @@
 // Paragraph alignment of the text being edited, or of every paragraph of the
-// selected text shapes: Home ▸ Paragraph's buttons and Format ▸ Alignment.
+// selected text shapes.
 import {
   getParagraphPropertiesEffective,
   getShapeKind,
   getShapeParagraphCount,
 } from '@office-kit/pptx';
 import type { EditorController } from './controller.svelte.ts';
-
-export const PARAGRAPH_ALIGNMENTS = [
-  { value: 'left', label: 'Align Left' },
-  { value: 'center', label: 'Center' },
-  { value: 'right', label: 'Align Right' },
-  { value: 'justify', label: 'Justify' },
-  { value: 'distribute', label: 'Distributed' },
-] as const;
 
 export function canAlignParagraphs(editor: EditorController): boolean {
   const shapes = editor.selectedShapes();

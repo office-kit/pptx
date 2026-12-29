@@ -17,6 +17,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { insertImage, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'image masks render, undo and persist without altering source bytes or crop',
@@ -68,15 +69,12 @@ test(
         }),
         'base64',
       );
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="pictures"]').click();
-      await editor.getByTitle(/— addSlideImage$/).click();
-      let dialog = editor.getByRole('dialog');
-      await dialog
-        .getByLabel('Image file', { exact: true })
-        .setInputFiles({ name: 'quadrants.png', mimeType: 'image/png', buffer: png });
-      await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await insertImage(page, editor, {
+        name: 'quadrants.png',
+        mimeType: 'image/png',
+        buffer: png,
+      });
+      await editor.locator('.hit').waitFor();
       await saved();
       const originalBounds = getShapeBounds(await picture());
       await editor.locator('.hit').click({ button: 'right' });
@@ -113,7 +111,7 @@ test(
         assert.deepEqual(getShapeBounds(await picture()), originalBounds);
         assert.deepEqual(getShapeImageCrop(await picture()), crop);
       }
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByLabel('画像の形状', { exact: true }).selectOption('ellipse');
       await saved();

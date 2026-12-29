@@ -38,6 +38,7 @@ import {
 } from '@office-kit/pptx';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 /**
  * The Format pane starts closed, as in the reference desktop app; once opened from the slide it
@@ -271,7 +272,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(await colors(getShapeFillColor), ['#123456', '#123456', initialFill[2]]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.locator('.hit').nth(2).click();
       await editor
@@ -390,7 +391,7 @@ test(
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(await colors(getShapeFillColor), ['#123456', '#123456', initialFill[2]]);
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
       await editor.locator('.bespoke').getByRole('radio', { name: 'No fill', exact: true }).click();
       await saved();

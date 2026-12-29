@@ -16,6 +16,7 @@ import {
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
 import { slideBackgroundImageBytes, textureIdOf } from '../helpers/textures.mjs';
+import { openSlideFormat } from '../helpers/editor.mjs';
 
 const NAMES = [
   'Papyrus',
@@ -122,7 +123,7 @@ const swatchNames = (gallery) =>
     .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
 
 test(
-  'Texture gallery tiles shapes and backgrounds from the Format pane and Shape Fill',
+  'Texture gallery tiles shapes and backgrounds from the Format pane',
   { timeout: 180000 },
   async () => {
     await withEditor('en', async ({ page, editor, deck }) => {
@@ -207,17 +208,13 @@ test(
       assert.ok(Math.abs(button.x + button.width - (alignment.x + alignment.width)) <= 1);
       assert.ok(Math.abs(button.x + button.width - (menu.x + menu.width)) <= 1);
       assert.ok(menu.y >= button.y + button.height);
-      // Five to a row, with Insert... beside it instead of More Textures...
+      // Five to a row.
       const rows = await gallery
         .locator('.grid [role="menuitem"]')
         .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
       assert.deepEqual(
         rows.map((top) => [...new Set(rows)].indexOf(top)),
         NAMES.map((_, index) => Math.floor(index / 5)),
-      );
-      assert.equal(
-        await gallery.getByRole('menuitem', { name: 'More Textures...', exact: true }).count(),
-        0,
       );
       const focused = () =>
         gallery.locator(':focus').evaluate((item) => item.getAttribute('aria-label'));
@@ -245,13 +242,8 @@ test(
       assert.deepEqual(await shapes(), before);
       await commit(() => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click());
 
-      // Shape Fill ▾ ▸ Texture ▸ Oak on the ribbon.
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
-      await editor.getByRole('button', { name: 'Shape Fill', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Texture', exact: true }).click();
-      assert.deepEqual(await swatchNames(gallery), NAMES);
-      assert.equal(await gallery.locator('[aria-checked], [aria-selected]').count(), 0);
-      await gallery.getByRole('menuitem', { name: 'More Textures...', exact: true }).waitFor();
+      // Picking another texture replaces the fill, and makes it the default.
+      await texture.click();
       await commit(() => gallery.getByRole('menuitem', { name: 'Oak', exact: true }).click());
       for (const shape of await shapes()) {
         assert.deepEqual(shape, { fill: 'image', texture: 'oak', layout: TILE });
@@ -268,9 +260,8 @@ test(
           layout: getSlideBackgroundImageFillLayout(slide),
         }));
       };
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor.getByRole('button', { name: 'Background Styles', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await editor.locator('.thumb-row').first().click();
+      await openSlideFormat(editor);
       const plain = await backgrounds();
       assert.deepEqual(
         plain.map((background) => background.texture),
@@ -356,9 +347,7 @@ test(
         };
         const formatBackground = async (slide) => {
           await editor.locator('.thumb-row').nth(slide).click();
-          await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-          await editor.getByRole('button', { name: 'Background Styles', exact: true }).click();
-          await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+          await openSlideFormat(editor);
         };
         await saved();
 
@@ -437,18 +426,5 @@ test('Texture gallery shows Japanese names', { timeout: 120000 }, async () => {
     const paneGallery = editor.getByRole('menu', { name: 'テクスチャ', exact: true });
     assert.deepEqual(await swatchNames(paneGallery), JA_NAMES);
     assert.equal(await paneGallery.locator('[aria-checked], [aria-selected]').count(), 0);
-    await page.keyboard.press('Escape');
-    await editor
-      .locator('.hit')
-      .first()
-      .click({ position: { x: 2, y: 2 } });
-    // Home's Drawing group collapses at this width with Japanese labels on
-    // Linux fonts; the contextual tab always shows Shape Fill.
-    await editor.getByRole('tab', { name: '図形の書式', exact: true }).click();
-    await editor.getByRole('button', { name: '図形の塗りつぶし', exact: true }).click();
-    await editor.getByRole('menuitem', { name: 'テクスチャ', exact: true }).click();
-    const gallery = editor.getByRole('menu', { name: 'テクスチャ', exact: true });
-    assert.deepEqual(await swatchNames(gallery), JA_NAMES);
-    await gallery.getByRole('menuitem', { name: 'その他のテクスチャ...', exact: true }).waitFor();
   });
 });

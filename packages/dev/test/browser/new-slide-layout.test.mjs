@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { chooseObjectMenu, openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'new slides use the chosen layout with editable placeholders, history and bilingual persistence',
@@ -48,16 +49,14 @@ test(
         );
       await saved();
       await thumbs.nth(0).click();
-      // Home ▸ New Slide ▾ lists the layouts, as in the reference desktop app. A narrow
-      // ribbon first collapses the Slides group into a single button.
-      const newSlideFrom = async (slidesLabel, optionsLabel, layout) => {
-        const group = editor.getByRole('button', { name: slidesLabel, exact: true });
-        if (await group.isVisible()) await group.click();
-        await editor.getByRole('button', { name: optionsLabel, exact: true }).click();
-        await editor.getByRole('menuitem', { name: layout, exact: true }).click();
+      const pickLayout = async (name, layout) => {
+        await openSlideFormat(editor);
+        await editor.getByLabel(name, { exact: true }).selectOption({ label: layout });
+        await saved();
       };
-      await newSlideFrom('Slides', 'New Slide options', 'Title and Content');
+      await chooseObjectMenu(editor, thumbs.nth(0), 'New Slide');
       await saved();
+      await pickLayout('Slide layout', 'Title and Content');
       assert.equal(await thumbs.count(), 3);
       assert.match(await thumbs.nth(1).getAttribute('class'), /active/);
       let deck = await slides();
@@ -65,16 +64,16 @@ test(
       assert.ok(getSlideShapes(deck[1]).filter(isShapePlaceholder).length >= 2);
       assert.equal(getShapeText(getSlideShapes(deck[0])[0]), 'Before');
       assert.equal(getShapeText(getSlideShapes(deck[2])[0]), 'After');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-      await saved();
-      assert.equal((await slides()).length, 2);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
-      await saved();
-      assert.equal((await slides()).length, 3);
-      await editor
-        .locator('.hit')
-        .first()
-        .dblclick({ position: { x: 30, y: 20 } });
+      for (const action of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)']) {
+        for (let step = 0; step < 2; step += 1) {
+          await editor.getByTitle(action, { exact: true }).click();
+          await saved();
+        }
+        assert.equal((await slides()).length, action.startsWith('Undo') ? 2 : 3);
+      }
+      await thumbs.nth(1).click();
+      // An empty placeholder says what goes in it, and one click starts typing.
+      await editor.getByText('Click to add title', { exact: true }).click();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.fill('新しいスライド / New slide');
       await input.press('Control+Enter');
@@ -84,9 +83,11 @@ test(
           (shape) => getShapeText(shape) === '新しいスライド / New slide',
         ),
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
-      await newSlideFrom('スライド', '新しいスライドのオプション', 'タイトルスライド');
+      await chooseObjectMenu(editor, thumbs.nth(1), '新しいスライド');
+      await saved();
+      await pickLayout('スライドのレイアウト', 'タイトルスライド');
       await page.screenshot({ path: '/tmp/pptx-new-slide-layout-ja.png', fullPage: true });
       await saved();
       assert.equal(getSlideLayoutName(getSlideLayout((await slides())[2])), 'Title Slide');

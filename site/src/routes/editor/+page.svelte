@@ -21,7 +21,7 @@
   <title>Editor · @office-kit/pptx</title>
   <meta
     name="description"
-    content="A ribbon-style presentation editor built entirely on the @office-kit/pptx public API — every authoring capability the library exposes, wired into one UI."
+    content="A compact presentation editor built entirely on the @office-kit/pptx public API: small fixes by hand, every authoring capability for an agent."
   />
 </svelte:head>
 

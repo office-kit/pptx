@@ -13,6 +13,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'context menus support keyboard navigation without editing the underlying selection',
@@ -99,7 +100,7 @@ test(
       assert.equal(await editor.getByRole('menu').count(), 0);
       await focused(1, 1);
       assert.equal(await editor.locator('.cell-grid button[aria-pressed="true"]').count(), 3);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await cell(2, 2).click();
       await cell(2, 2).press('Shift+F10');

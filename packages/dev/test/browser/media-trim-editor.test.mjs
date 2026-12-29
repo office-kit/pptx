@@ -16,6 +16,8 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat } from '../helpers/editor.mjs';
+
 const wav = (durationMs = 5033) => {
   const sampleRate = 8000;
   const samples = Math.floor((sampleRate * durationMs) / 1000);
@@ -79,7 +81,7 @@ test(
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
+      await openSlideFormat(editor);
       const read = async () => {
         const saved = await loadPresentation(
           new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),

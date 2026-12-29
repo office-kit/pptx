@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlides, getSlideText, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'multiple slides support range/toggle selection, clipboard, duplicate, delete, reorder and history',
@@ -81,7 +82,7 @@ test(
       assert.deepEqual(await selected(), [5, 6]);
       await thumbs.nth(5).press('Delete');
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await thumbs.nth(1).click();
       await thumbs.nth(1).press('Shift+ArrowDown');

@@ -82,7 +82,7 @@
     { id: 'text', label: 'Text', icon: 'text-run', run: () => void text() },
     { id: 'shapes', label: 'Shapes', icon: 'shapes', run: (button) => editor.openShapeGallery(button) },
     { id: 'image', label: 'Image', icon: 'image', run: () => void image() },
-    { id: 'chart', label: 'Chart', icon: 'chart', run: () => editor.runOrPrompt('addSlideChart') },
+    { id: 'chart', label: 'Chart', icon: 'chart', run: () => editor.openDialog('addSlideChart') },
     { id: 'table', label: 'Table', icon: 'table', menu: 'table' },
     { id: 'more', label: 'More', icon: 'more', menu: 'more' },
   ];
@@ -91,7 +91,6 @@
     { label: 'Video', icon: 'video', run: () => void insertMedia(editor, 'video', t('Video')) },
     { label: 'Audio', icon: 'audio', run: () => void insertMedia(editor, 'audio', t('Audio')) },
     { label: 'Screenshot', icon: 'screenshot', run: () => void insertScreenshot(editor, t('Screenshot')) },
-    { label: 'Comment', icon: 'comment', run: () => editor.runOrPrompt('addSlideComment') },
   ];
 </script>
 

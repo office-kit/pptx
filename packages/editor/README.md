@@ -1,8 +1,8 @@
 # @office-kit/pptx-editor
 
 A browser editor for `.pptx` presentations that you embed in your own web
-application. It opens a `.pptx`, lets people edit it with a compact toolbar,
-controls beside the selection, slide thumbnails and an optional full ribbon, and hands the edited `.pptx` back.
+application. It opens a `.pptx`, lets people edit it with one compact
+bar, controls beside the selection and slide thumbnails, and hands the edited `.pptx` back.
 Everything it does goes through the public API of
 [`@office-kit/pptx`](https://github.com/office-kit/pptx), so the saved file is
 an ordinary, editable presentation.

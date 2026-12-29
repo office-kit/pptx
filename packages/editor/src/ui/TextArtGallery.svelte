@@ -9,12 +9,11 @@
   import { TEXT_ART_PRESETS, type TextArtPreset } from '../core/text-art-presets.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
-  let { label, choose, close, clear, anchor }: {
+  let { label, choose, close, anchor }: {
     label: string;
     choose: (preset: TextArtPreset) => void;
     close: () => void;
     /** Clear Text Art, under the swatches; Insert ▸ Text Art has none. */
-    clear?: () => void;
     /** The button the gallery opens under. */
     anchor: HTMLElement;
   } = $props();
@@ -38,7 +37,7 @@
     (items[index] ?? (index > 0 ? items.at(-1) : undefined))?.focus();
   }
 
-  // Fixed, so the ribbon panel's overflow does not clip it.
+  // Fixed, so the toolbar's overflow does not clip it.
   function place(node: HTMLElement) {
     const bounds = anchor.getBoundingClientRect();
     node.style.left = `${Math.max(8, Math.min(bounds.left, innerWidth - node.offsetWidth - 8))}px`;
@@ -57,10 +56,6 @@
       </button>
     {/each}
   </div>
-  {#if clear}
-    <hr />
-    <button role="menuitem" class="clear" onclick={clear}>{t('Clear Text Art')}</button>
-  {/if}
 </div>
 
 <style>
@@ -70,7 +65,4 @@
   .grid button { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; overflow: hidden; background: #fff; }
   .grid button:hover, .grid button:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: -2px; }
   .letter { font: 34px/1 Calibri, Carlito, Arial, sans-serif; color: transparent; }
-  hr { border: none; border-top: 1px solid var(--ok-border); margin: 6px 0 4px; }
-  .clear { width: 100%; padding: 5px 8px; text-align: left; font-size: 12px; white-space: nowrap; background: none; }
-  .clear:hover { background: var(--ok-hover); }
 </style>

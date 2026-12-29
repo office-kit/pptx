@@ -1,6 +1,6 @@
 // Loaded together after the editor is shown; see `core/lazy.svelte.ts`.
-export { default as CommandPalette } from './CommandPalette.svelte';
-export { default as CommandDialog } from './CommandDialog.svelte';
+export { default as AltTextDialog } from './AltTextDialog.svelte';
+export { default as PropertiesDialog } from './PropertiesDialog.svelte';
 export { default as ReorderObjectsDialog } from './ReorderObjectsDialog.svelte';
 export { default as ZoomDialog } from './ZoomDialog.svelte';
 export { default as GridOptionsDialog } from './GridOptionsDialog.svelte';
@@ -10,14 +10,10 @@ export { default as ImageDialog } from './ImageDialog.svelte';
 export { default as ChartDialog } from './ChartDialog.svelte';
 export { default as FindReplaceDialog } from './FindReplaceDialog.svelte';
 export { default as LinkDialog } from './LinkDialog.svelte';
-export { default as NewSlideDialog } from './NewSlideDialog.svelte';
 export { default as TransitionDialog } from './TransitionDialog.svelte';
 export { default as ShowPropertiesDialog } from './ShowPropertiesDialog.svelte';
 export { default as SlideSizeDialog } from './SlideSizeDialog.svelte';
 export { default as HeaderFooterDialog } from './HeaderFooterDialog.svelte';
-export { default as RehearsalDialog } from './RehearsalDialog.svelte';
-export { default as TableDialog } from './TableDialog.svelte';
-export { default as CustomShowsDialog } from './CustomShowsDialog.svelte';
 export { default as FontDialog } from './FontDialog.svelte';
 export { default as ParagraphDialog } from './ParagraphDialog.svelte';
 export { default as TextArtGallery } from './TextArtGallery.svelte';

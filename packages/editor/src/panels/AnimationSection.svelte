@@ -41,7 +41,7 @@
     takesSequence,
     type EffectOptionSection,
     type EffectTile,
-  } from '../ribbon/animation-gallery.ts';
+  } from '../core/animation-gallery.ts';
 
   const editor = getEditor();
   const doc = editor.doc;
@@ -57,7 +57,7 @@
   // edge means "from there" for an entrance and "out through there" for an
   // exit. The labels name the edge, so the effect beside them says which of
   // the two it is rather than the list having to say it twice. Each effect
-  // offers the ones the ribbon's Effect Options offer it.
+  // offers the ones the reference desktop app's Effect Options offer it.
   const DIRECTION_LABELS: Record<AnimationDirection, string> = {
     bottom: 'Bottom edge',
     top: 'Top edge',
@@ -72,7 +72,7 @@
     effect === null ? [] : effectDirections(effect).map((value) => ({ value, label: DIRECTION_LABELS[value] }));
   // The Effect Options sections other than a direction, which has a list of
   // its own above: the emphasis effects' Direction and Amount, a split's or a
-  // shape's options, a wheel's spokes. Offered as the ribbon's menu offers them.
+  // shape's options, a wheel's spokes. Offered as the reference desktop app's menu offers them.
   const otherSections = (effect: AnimationEffect | null): EffectOptionSection[] =>
     effectOptionSections(effect).filter((section) =>
       section.items.every((item) => item.patch.direction === undefined),

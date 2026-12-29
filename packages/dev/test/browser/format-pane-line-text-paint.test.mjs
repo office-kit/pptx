@@ -16,6 +16,7 @@ import {
 } from '@office-kit/pptx';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 // The reference desktop app's (Mac) Format Shape pane: Gradient line and Sketched style in
 // Line, No fill / Picture or texture fill and Gradient line under Text Fill &
@@ -40,7 +41,7 @@ const open = async (lang) => {
       })
       .waitFor();
   await editor.getByText('Saved to this project', { exact: true }).waitFor();
-  if (lang === 'ja') await editor.locator('.lang select').selectOption('ja');
+  if (lang === 'ja') await setLanguage(editor, 'ja');
   const shape = async () => {
     const deck = await loadPresentation(
       new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),

@@ -10,8 +10,8 @@ export type { DevHostOptions } from './core/dev-host.ts';
 
 /**
  * `mountEditor` for `pptx-dev`'s editor page. Inside the preview's frame
- * (`previewFrame`), Slide Show, Reading View, Rehearse Timings and the Agents
- * pane button talk to that page over `postMessage`, and the editor reports the
+ * (`previewFrame`), Slide Show, Reading View and the Agents pane
+ * button talk to that page over `postMessage`, and the editor reports the
  * slide being edited to it. `feedback` adds Help ▸ Feedback, which hosts of the
  * public `mountEditor` never get.
  * @internal

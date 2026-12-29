@@ -12,23 +12,18 @@
 
 <script lang="ts">
   import { eventTarget } from '../core/dom-root.ts';
-  // The reference desktop app's Texture gallery, shared by the Format pane's Texture ▾ and Shape
-  // Fill ▸ Texture: twenty-four swatches, five to a row, sized and spaced like the
+  // The reference desktop app's Texture gallery, behind the Format pane's Texture ▾: twenty-four swatches, five to a row, sized and spaced like the
   // reference desktop app's (Mac; 47 pt pitch, 36 pt tiles). Like the reference desktop app, it marks no swatch
-  // as the current fill. Only the ribbon's submenu adds More Textures...; the
-  // Format pane's gallery has none because Insert... sits beside it.
+  // as the current fill.
   import { onMount } from 'svelte';
   import { TEXTURES } from '../core/textures.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
-  let { label, anchor, side = 'below', choose, more, close }: {
+  let { label, anchor, choose, close }: {
     label: string;
     /** The control the gallery opens from. */
     anchor: HTMLElement;
-    /** Below a button, right edges aligned as in the reference desktop app, or beside a menu item as a submenu. */
-    side?: 'below' | 'right';
     choose: (id: TextureId) => void;
-    more?: () => void;
     close: () => void;
   } = $props();
 
@@ -37,7 +32,7 @@
 
   function keys(event: KeyboardEvent) {
     event.stopPropagation();
-    if (event.key === 'Escape' || (side === 'right' && event.key === 'ArrowLeft' && (event.target as HTMLElement).matches('.grid button:nth-child(5n+1)'))) {
+    if (event.key === 'Escape') {
       event.preventDefault(); close(); anchor.focus(); return;
     }
     if (event.key === 'Tab') { close(); return; }
@@ -46,17 +41,15 @@
     event.preventDefault();
     const items = [...menu!.querySelectorAll<HTMLButtonElement>('button')];
     if (event.key === 'Home' || event.key === 'End') { (event.key === 'Home' ? items[0] : items.at(-1))?.focus(); return; }
-    // Down from the last row reaches More Textures... below the grid.
     const index = items.indexOf(event.target as HTMLButtonElement) + offsets[event.key]!;
     (items[index] ?? (index > 0 ? items.at(-1) : undefined))?.focus();
   }
 
-  // Fixed, so the pane's or ribbon's overflow does not clip it.
+  // Fixed, so the pane's overflow does not clip it.
   function place(node: HTMLElement) {
     const bounds = anchor.getBoundingClientRect();
-    // A submenu that does not fit on the right opens to the left, clear of its item.
-    const left = side === 'below' ? bounds.right - node.offsetWidth : bounds.right + 2 + node.offsetWidth <= innerWidth - 8 ? bounds.right + 2 : bounds.left - 2 - node.offsetWidth;
-    const top = side === 'right' ? bounds.top : bounds.bottom + 2;
+    const left = bounds.right - node.offsetWidth;
+    const top = bounds.bottom + 2;
     node.style.left = `${Math.max(8, Math.min(left, innerWidth - node.offsetWidth - 8))}px`;
     node.style.top = `${Math.max(8, Math.min(top, innerHeight - node.offsetHeight - 8))}px`;
   }
@@ -73,10 +66,6 @@
       </button>
     {/each}
   </div>
-  {#if more}
-    <hr />
-    <button type="button" role="menuitem" class="more" onclick={more}>{t('More Textures...')}</button>
-  {/if}
 </div>
 
 <style>
@@ -86,7 +75,4 @@
   .grid button { width: 36px; height: 36px; padding: 0; border: none; border-radius: 0; background: none; }
   .grid canvas { display: block; width: 100%; height: 100%; border: 1px solid var(--ok-border); }
   .grid button:hover, .grid button:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: 1px; }
-  hr { border: none; border-top: 1px solid var(--ok-border); margin: 6px 0 4px; }
-  .more { width: 100%; padding: 5px 8px; text-align: left; font-size: 12px; white-space: nowrap; background: none; }
-  .more:hover, .more:focus-visible { background: var(--ok-hover); }
 </style>

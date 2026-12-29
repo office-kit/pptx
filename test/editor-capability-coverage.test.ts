@@ -25,9 +25,7 @@ import * as pptx from '@office-kit/pptx';
 // Import the generated data directly (pure JSON) rather than the resolved
 // manifest module: the resolved manifest lives in the SvelteKit source tree
 // whose tsconfig is only materialised by `svelte-kit sync`, and pulling it into
-// the library's vitest run would couple the two toolchains. `overrides` never
-// add or remove capabilities (guarded at runtime in `manifest/index.ts`), so
-// the generated id set is exactly the resolved id set for coverage purposes.
+// the library's vitest run would couple the two toolchains.
 import generated from '../packages/editor/src/manifest/capabilities.generated.json';
 
 const capabilities = generated.capabilities as ReadonlyArray<{
@@ -130,16 +128,4 @@ describe('editor capability coverage', () => {
     expect(run.stderr).toBe('');
     expect(run.status).toBe(0);
   }, 60_000);
-});
-
-describe('editor command localization', () => {
-  it('provides English and Japanese labels for every command', async () => {
-    const { capabilities } = await import('../packages/editor/src/manifest/index.ts');
-    for (const command of capabilities) {
-      expect(command.labelEn.trim(), command.id).not.toBe('');
-      expect(command.labelJa, command.id).toMatch(
-        /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
-      );
-    }
-  });
 });

@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'cell margins preserve other sides and support mixed ranges, resets and saved Japanese edits',
@@ -97,7 +98,7 @@ test(
       );
       assert.equal((await margins())[0][0].top, 12 * 12700);
       await setMargin('Top margin (points)', '12');
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await setMargin('下余白（pt）', '0');
       await editor.getByRole('button', { name: '左余白を標準に戻す', exact: true }).click();

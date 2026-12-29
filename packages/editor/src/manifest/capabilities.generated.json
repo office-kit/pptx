@@ -9,7 +9,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": []
     },
     {
@@ -19,7 +18,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -36,7 +34,6 @@
       "category": "slide",
       "file": "api/fn/slide-placeholder-geometry.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -46,7 +43,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [{ "name": "title", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -56,7 +52,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -73,7 +68,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData[]",
-      "canvas": true,
       "params": [
         { "name": "atIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -91,7 +85,6 @@
       "category": "chart",
       "file": "api/fn/charts.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -108,7 +101,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "SlideCommentData",
-      "canvas": true,
       "params": [
         { "name": "opts", "type": "AddCommentOptions", "kind": "object", "optional": false }
       ]
@@ -120,7 +112,6 @@
       "category": "image",
       "file": "api/fn/shape-authoring.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false },
         {
@@ -138,7 +129,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "SlideLayoutData",
-      "canvas": true,
       "params": [
         { "name": "master", "type": "string", "kind": "string", "optional": false },
         {
@@ -157,7 +147,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         {
@@ -188,7 +177,6 @@
       "category": "slide",
       "file": "api/fn/shape-authoring.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -205,7 +193,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "string",
-      "canvas": true,
       "params": []
     },
     {
@@ -215,7 +202,6 @@
       "category": "slide",
       "file": "api/fn/media.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         { "name": "opts", "type": "SlideMediaOptions", "kind": "object", "optional": false }
       ]
@@ -227,7 +213,6 @@
       "category": "slide",
       "file": "api/fn/slide-placeholder-geometry.ts",
       "returns": "SlideShapeData | null",
-      "canvas": true,
       "params": [
         {
           "name": "type",
@@ -269,7 +254,6 @@
       "category": "shape",
       "file": "api/fn/shape-authoring.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -286,7 +270,6 @@
       "category": "slide",
       "file": "api/fn/shape-authoring.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -303,7 +286,6 @@
       "category": "text",
       "file": "api/fn/shape-authoring.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "opts",
@@ -320,7 +302,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [{ "name": "title", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -330,7 +311,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "value", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -340,7 +320,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "text", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -350,7 +329,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "slide", "type": "SlideData", "kind": "object", "optional": false }]
     },
     {
@@ -360,7 +338,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -370,7 +347,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -380,7 +356,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -390,7 +365,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -400,7 +374,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -410,7 +383,6 @@
       "category": "effect",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -420,7 +392,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -430,7 +401,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -440,7 +410,6 @@
       "category": "animation",
       "file": "api/fn/shape-animation.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -450,7 +419,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -460,7 +428,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -470,7 +437,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -480,7 +446,6 @@
       "category": "slide",
       "file": "api/fn/layout-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false }
       ]
@@ -492,7 +457,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -502,7 +466,6 @@
       "category": "transition",
       "file": "api/fn/slide-transition.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -512,7 +475,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -522,7 +484,6 @@
       "category": "presentation",
       "file": "api/fn/package-introspection.ts",
       "returns": "{ readonly removed: readonly string[]; }",
-      "canvas": false,
       "params": []
     },
     {
@@ -532,7 +493,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         { "name": "sourceShape", "type": "SlideShapeData", "kind": "object", "optional": false },
         {
@@ -551,7 +511,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "sourceSlide", "type": "SlideData", "kind": "object", "optional": false }
       ]
@@ -563,7 +522,6 @@
       "category": "presentation",
       "file": "api/fn/package-io.ts",
       "returns": "PresentationData",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -581,7 +539,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [{ "name": "slide", "type": "SlideData", "kind": "object", "optional": false }]
     },
     {
@@ -591,7 +548,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": true,
       "params": [
         { "name": "atIndex", "type": "number", "kind": "number", "optional": false },
         { "name": "slide", "type": "SlideData", "kind": "object", "optional": false }
@@ -604,7 +560,6 @@
       "category": "shape",
       "file": "api/fn/shape-grouping.ts",
       "returns": "SlideShapeData",
-      "canvas": true,
       "params": [
         {
           "name": "shapes",
@@ -628,7 +583,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "SlideData",
-      "canvas": false,
       "params": [
         { "name": "sourceSlide", "type": "SlideData", "kind": "object", "optional": false },
         { "name": "targetLayout", "type": "SlideLayoutData", "kind": "object", "optional": true }
@@ -641,7 +595,6 @@
       "category": "presentation",
       "file": "api/fn/properties.ts",
       "returns": "number",
-      "canvas": false,
       "params": []
     },
     {
@@ -651,7 +604,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "atIndex", "type": "number", "kind": "number", "optional": true },
         { "name": "widthEmu", "type": "number", "kind": "number", "optional": true }
@@ -664,7 +616,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "atIndex", "type": "number", "kind": "number", "optional": true },
         {
@@ -683,7 +634,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "readonly SlideData[]",
-      "canvas": false,
       "params": [
         { "name": "sourcePres", "type": "PresentationData", "kind": "object", "optional": false },
         {
@@ -701,7 +651,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "block",
@@ -724,7 +673,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "slide", "type": "SlideData", "kind": "object", "optional": false },
         { "name": "toIndex", "type": "number", "kind": "number", "optional": false }
@@ -737,7 +685,6 @@
       "category": "animation",
       "file": "api/fn/slide-animation-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "id", "type": "number", "kind": "number", "optional": false },
         { "name": "index", "type": "number", "kind": "number", "optional": false }
@@ -750,7 +697,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -760,7 +706,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "slide", "type": "SlideData", "kind": "object", "optional": false }]
     },
     {
@@ -770,7 +715,6 @@
       "category": "animation",
       "file": "api/fn/slide-animation-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "id", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -780,7 +724,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "comment", "type": "SlideCommentData", "kind": "object", "optional": false }
       ]
@@ -792,7 +735,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false }
       ]
@@ -804,7 +746,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "master", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -814,7 +755,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -824,7 +764,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "atIndex", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -834,7 +773,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "atIndex", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -844,7 +782,6 @@
       "category": "presentation",
       "file": "api/fn/thumbnail.ts",
       "returns": "void",
-      "canvas": false,
       "params": []
     },
     {
@@ -854,7 +791,6 @@
       "category": "shape",
       "file": "api/fn/shape-read-base.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "newName", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -864,7 +800,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "from", "type": "string", "kind": "string", "optional": false },
         { "name": "to", "type": "string", "kind": "string", "optional": false }
@@ -877,7 +812,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "from", "type": "string | RegExp", "kind": "string", "optional": false },
         { "name": "to", "type": "string", "kind": "string", "optional": false }
@@ -890,7 +824,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "from", "type": "string | RegExp", "kind": "string", "optional": false },
         { "name": "to", "type": "string", "kind": "string", "optional": false }
@@ -903,7 +836,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "from", "type": "string | RegExp", "kind": "string", "optional": false },
         { "name": "to", "type": "string", "kind": "string", "optional": false }
@@ -916,7 +848,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "boolean",
-      "canvas": true,
       "params": [
         { "name": "from", "type": "string | RegExp", "kind": "string", "optional": false },
         { "name": "to", "type": "string", "kind": "string", "optional": false }
@@ -929,7 +860,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "tokens", "type": "Record<string, string>", "kind": "object", "optional": false }
       ]
@@ -941,7 +871,6 @@
       "category": "slide",
       "file": "api/fn/shape-slide-read.ts",
       "returns": "number",
-      "canvas": true,
       "params": [
         { "name": "tokens", "type": "Record<string, string>", "kind": "object", "optional": false }
       ]
@@ -953,7 +882,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -963,7 +891,6 @@
       "category": "shape",
       "file": "api/fn/shape-video.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -973,7 +900,6 @@
       "category": "slide",
       "file": "api/fn/slide-placeholder-geometry.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -983,7 +909,6 @@
       "category": "slide",
       "file": "api/fn/slide-placeholder-geometry.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -993,7 +918,6 @@
       "category": "text",
       "file": "api/fn/slide-placeholder-geometry.ts",
       "returns": "number",
-      "canvas": true,
       "params": []
     },
     {
@@ -1003,7 +927,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -1013,7 +936,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -1023,7 +945,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -1033,7 +954,6 @@
       "category": "chart",
       "file": "api/fn/charts.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "chart", "type": "SlideChartData", "kind": "object", "optional": false },
         { "name": "data", "type": "ChartData", "kind": "object", "optional": false }
@@ -1046,7 +966,6 @@
       "category": "chart",
       "file": "api/fn/charts.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "chart", "type": "SlideChartData", "kind": "object", "optional": false },
         { "name": "spec", "type": "ChartSpec", "kind": "object", "optional": false }
@@ -1059,7 +978,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "comment", "type": "SlideCommentData", "kind": "object", "optional": false },
         {
@@ -1078,7 +996,6 @@
       "category": "comment",
       "file": "api/fn/comments.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "comment", "type": "SlideCommentData", "kind": "object", "optional": false },
         { "name": "text", "type": "string", "kind": "string", "optional": false }
@@ -1091,7 +1008,6 @@
       "category": "presentation",
       "file": "api/fn/properties.ts",
       "returns": "void",
-      "canvas": false,
       "params": [
         { "name": "values", "type": "Partial<CoreProperties>", "kind": "object", "optional": false }
       ]
@@ -1103,7 +1019,6 @@
       "category": "misc",
       "file": "api/fn/custom-shows.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "shows", "type": "readonly CustomShow[]", "kind": "object", "optional": false }
       ]
@@ -1115,7 +1030,6 @@
       "category": "misc",
       "file": "api/fn/guides.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "guides", "type": "readonly DrawingGuide[]", "kind": "object", "optional": false }
       ]
@@ -1127,7 +1041,6 @@
       "category": "misc",
       "file": "api/fn/guides.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "visible", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -1137,7 +1050,6 @@
       "category": "text",
       "file": "api/fn/properties.ts",
       "returns": "void",
-      "canvas": false,
       "params": [
         {
           "name": "values",
@@ -1154,7 +1066,6 @@
       "category": "misc",
       "file": "api/fn/guides.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "spacing",
@@ -1171,7 +1082,6 @@
       "category": "misc",
       "file": "api/fn/page-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "type",
@@ -1190,7 +1100,6 @@
       "category": "slide",
       "file": "api/fn/page-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "slidesPerPage",
@@ -1207,7 +1116,6 @@
       "category": "presentation",
       "file": "api/fn/package-introspection.ts",
       "returns": "boolean",
-      "canvas": false,
       "params": [
         { "name": "partName", "type": "string", "kind": "string", "optional": false },
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false }
@@ -1220,7 +1128,6 @@
       "category": "misc",
       "file": "api/fn/page-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "type",
@@ -1239,7 +1146,6 @@
       "category": "misc",
       "file": "api/fn/page-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "orientation",
@@ -1257,7 +1163,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1289,7 +1194,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         { "name": "style", "type": "BulletStyle", "kind": "object", "optional": false }
@@ -1302,7 +1206,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1320,7 +1223,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "paragraphIndex",
@@ -1343,7 +1245,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1361,7 +1262,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1379,7 +1279,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1397,7 +1296,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         {
@@ -1415,7 +1313,6 @@
       "category": "theme",
       "file": "api/fn/theme.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "fonts", "type": "PresentationFontsInput", "kind": "object", "optional": false }
       ]
@@ -1427,7 +1324,6 @@
       "category": "theme",
       "file": "api/fn/theme.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "theme",
@@ -1444,7 +1340,6 @@
       "category": "shape",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "value", "type": "Shape3D | null", "kind": "object", "optional": false }]
     },
     {
@@ -1454,7 +1349,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "values",
@@ -1471,7 +1365,6 @@
       "category": "shape",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "align",
@@ -1502,7 +1395,6 @@
       "category": "shape",
       "file": "api/fn/shape-read-base.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "title", "type": "string | null", "kind": "string", "optional": false }]
     },
     {
@@ -1512,7 +1404,6 @@
       "category": "animation",
       "file": "api/fn/shape-animation.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "opts", "type": "AnimationOptions", "kind": "object", "optional": false }
       ]
@@ -1524,7 +1415,6 @@
       "category": "shape",
       "file": "api/fn/shape-locks.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "locked", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -1534,7 +1424,6 @@
       "category": "shape",
       "file": "api/fn/shape-read-base.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "bounds", "type": "ShapeBounds", "kind": "object", "optional": false }]
     },
     {
@@ -1544,7 +1433,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "style", "type": "BulletStyle", "kind": "object", "optional": false }]
     },
     {
@@ -1554,7 +1442,6 @@
       "category": "shape",
       "file": "api/fn/shape-click-action.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "action",
@@ -1577,7 +1464,6 @@
       "category": "shape",
       "file": "api/fn/shape-custom-geometry.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "geometry", "type": "CustomGeometryInput", "kind": "object", "optional": false }
       ]
@@ -1589,7 +1475,6 @@
       "category": "shape",
       "file": "api/fn/shape-read-base.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "description", "type": "string | null", "kind": "string", "optional": false }
       ]
@@ -1601,7 +1486,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "color",
@@ -1618,7 +1502,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -1635,7 +1518,6 @@
       "category": "effect",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "GlowOptions | null", "kind": "object", "optional": false }
       ]
@@ -1647,7 +1529,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "GradientFillOptions", "kind": "object", "optional": false }
       ]
@@ -1659,7 +1540,6 @@
       "category": "shape",
       "file": "api/fn/shape-read-base.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "hidden", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -1669,7 +1549,6 @@
       "category": "hyperlink",
       "file": "api/fn/shape-paragraph.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "url", "type": "string | null", "kind": "string", "optional": false },
         { "name": "tooltip", "type": "string", "kind": "string", "optional": true },
@@ -1688,7 +1567,6 @@
       "category": "image",
       "file": "api/fn/shape-image.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false },
         {
@@ -1707,7 +1585,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "value", "type": "number | null", "kind": "number", "optional": false }]
     },
     {
@@ -1717,7 +1594,6 @@
       "category": "image",
       "file": "api/fn/shape-picture-style.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "state",
@@ -1735,7 +1611,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "value", "type": "number | null", "kind": "number", "optional": false }]
     },
     {
@@ -1745,7 +1620,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "crop", "type": "ImageCrop | null", "kind": "object", "optional": false }
       ]
@@ -1757,7 +1631,6 @@
       "category": "image",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false },
         {
@@ -1776,7 +1649,6 @@
       "category": "image",
       "file": "api/fn/shape-image-fill-layout.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "ImageFillLayout", "kind": "object", "optional": false }
       ]
@@ -1788,7 +1660,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "opacity", "type": "number | null", "kind": "number", "optional": false }
       ]
@@ -1800,7 +1671,6 @@
       "category": "image",
       "file": "api/fn/shape-image-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "recolor", "type": "ImageRecolor", "kind": "object", "optional": false }]
     },
     {
@@ -1810,7 +1680,6 @@
       "category": "effect",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -1827,7 +1696,6 @@
       "category": "shape",
       "file": "api/fn/shape-locks.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "locked", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -1837,7 +1705,6 @@
       "category": "shape",
       "file": "api/fn/media.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "Partial<MediaPlayback>", "kind": "object", "optional": false }
       ]
@@ -1849,7 +1716,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -1859,7 +1725,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -1869,7 +1734,6 @@
       "category": "paragraph",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "paragraphs",
@@ -1886,7 +1750,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -1903,7 +1766,6 @@
       "category": "shape",
       "file": "api/fn/shape-picture-style.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "style",
@@ -1950,7 +1812,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "x", "type": "Emu", "kind": "emu", "optional": false },
         { "name": "y", "type": "Emu", "kind": "emu", "optional": false }
@@ -1963,7 +1824,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "preset",
@@ -2038,7 +1898,6 @@
       "category": "effect",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -2055,7 +1914,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "degrees", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -2065,7 +1923,6 @@
       "category": "text",
       "file": "api/fn/shape-paragraph.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         { "name": "runIndex", "type": "number", "kind": "number", "optional": false },
@@ -2079,7 +1936,6 @@
       "category": "hyperlink",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         { "name": "runIndex", "type": "number", "kind": "number", "optional": false },
@@ -2094,7 +1950,6 @@
       "category": "text",
       "file": "api/fn/shape-runs.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "paragraphIndex", "type": "number", "kind": "number", "optional": false },
         { "name": "runIndex", "type": "number", "kind": "number", "optional": false },
@@ -2108,7 +1963,6 @@
       "category": "effect",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -2126,7 +1980,6 @@
       "category": "shape",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "w", "type": "Emu", "kind": "emu", "optional": false },
         { "name": "h", "type": "Emu", "kind": "emu", "optional": false }
@@ -2139,7 +1992,6 @@
       "category": "fill",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -2149,7 +2001,6 @@
       "category": "shape",
       "file": "api/fn/shape-effects.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "radiusEmu", "type": "number | null", "kind": "number", "optional": false }
       ]
@@ -2161,7 +2012,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -2178,7 +2028,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "end",
@@ -2197,7 +2046,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "cap",
@@ -2215,7 +2063,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "cmpd",
@@ -2233,7 +2080,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "dash",
@@ -2263,7 +2109,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "join",
@@ -2281,7 +2126,6 @@
       "category": "stroke",
       "file": "api/fn/shape-fill-stroke.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "sketch",
@@ -2299,7 +2143,6 @@
       "category": "shape",
       "file": "api/fn/shape-style.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "ShapeStyleOptions", "kind": "object", "optional": false }
       ]
@@ -2311,7 +2154,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "value",
@@ -2335,7 +2177,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "value", "type": "Text3D | null", "kind": "object", "optional": false }]
     },
     {
@@ -2345,7 +2186,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "anchor",
@@ -2370,7 +2210,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "mode",
@@ -2388,7 +2227,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "rotationDeg", "type": "number | null", "kind": "number", "optional": false }
       ]
@@ -2400,7 +2238,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "columns",
@@ -2417,7 +2254,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "direction",
@@ -2443,7 +2279,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "type", "type": "string", "kind": "string", "optional": false },
         {
@@ -2462,7 +2297,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "flat", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -2472,7 +2306,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "format", "type": "TextFormat", "kind": "object", "optional": false },
         {
@@ -2490,7 +2323,6 @@
       "category": "text",
       "file": "api/fn/shape-text-language.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "lang", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -2500,7 +2332,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "margins",
@@ -2517,7 +2348,6 @@
       "category": "text",
       "file": "api/fn/shape-text.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "wrap",
@@ -2535,7 +2365,6 @@
       "category": "shape",
       "file": "api/fn/shape-removal-zorder.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "toIndex", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -2545,7 +2374,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "color", "type": "Color", "kind": "color", "optional": false },
         { "name": "opacity", "type": "number", "kind": "number", "optional": true }
@@ -2558,7 +2386,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "GradientFillOptions", "kind": "object", "optional": false }
       ]
@@ -2570,7 +2397,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "hidden", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -2580,7 +2406,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false },
         {
@@ -2599,7 +2424,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "ImageFillLayout", "kind": "object", "optional": false }
       ]
@@ -2611,7 +2435,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "opacity", "type": "number | null", "kind": "number", "optional": false }
       ]
@@ -2623,7 +2446,6 @@
       "category": "slide-background",
       "file": "api/fn/slide-background.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "options",
@@ -2640,7 +2462,6 @@
       "category": "slide",
       "file": "api/fn/slide-title.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "text", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -2650,7 +2471,6 @@
       "category": "slide",
       "file": "api/fn/slide-query.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "hidden", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -2660,7 +2480,6 @@
       "category": "slide",
       "file": "api/fn/shape-slide-read.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false }
       ]
@@ -2672,7 +2491,6 @@
       "category": "slide",
       "file": "api/fn/layout-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "color", "type": "string", "kind": "color", "optional": false }
@@ -2685,7 +2503,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "hidden", "type": "boolean", "kind": "boolean", "optional": false }
@@ -2698,7 +2515,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "included", "type": "boolean", "kind": "boolean", "optional": false }
@@ -2711,7 +2527,6 @@
       "category": "slide",
       "file": "api/fn/layout-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "name", "type": "string", "kind": "string", "optional": false }
@@ -2724,7 +2539,6 @@
       "category": "slide",
       "file": "api/fn/layout-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "index", "type": "number", "kind": "number", "optional": false },
@@ -2738,7 +2552,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "layout", "type": "SlideLayoutData", "kind": "object", "optional": false },
         { "name": "included", "type": "boolean", "kind": "boolean", "optional": false }
@@ -2751,7 +2564,6 @@
       "category": "slide-background",
       "file": "api/fn/master-background-style.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "style", "type": "number", "kind": "number", "optional": false }]
     },
     {
@@ -2761,7 +2573,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "master", "type": "string", "kind": "string", "optional": false },
         { "name": "name", "type": "string", "kind": "string", "optional": false }
@@ -2774,7 +2585,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "master", "type": "string", "kind": "string", "optional": false },
         {
@@ -2794,7 +2604,6 @@
       "category": "slide",
       "file": "api/fn/slide-masters.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "master", "type": "string", "kind": "string", "optional": false },
         { "name": "preserved", "type": "boolean", "kind": "boolean", "optional": false }
@@ -2807,7 +2616,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "value", "type": "string", "kind": "string", "optional": false },
         {
@@ -2826,7 +2634,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "format", "type": "TextFormat", "kind": "object", "optional": false },
         {
@@ -2844,7 +2651,6 @@
       "category": "slide",
       "file": "api/fn/guides.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "collapsed", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -2854,7 +2660,6 @@
       "category": "slide",
       "file": "api/fn/slide-title.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "byType",
@@ -2871,7 +2676,6 @@
       "category": "section",
       "file": "api/fn/sections.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "sections",
@@ -2888,7 +2692,6 @@
       "category": "slide",
       "file": "api/fn/show-properties.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "settings", "type": "SlideShowProperties", "kind": "object", "optional": false }
       ]
@@ -2900,7 +2703,6 @@
       "category": "slide",
       "file": "api/fn/slide-size.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "opts", "type": "SlideSize", "kind": "object", "optional": false },
         {
@@ -2919,7 +2721,6 @@
       "category": "slide",
       "file": "api/fn/slide-title.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "title", "type": "string", "kind": "string", "optional": false }]
     },
     {
@@ -2929,7 +2730,6 @@
       "category": "transition",
       "file": "api/fn/slide-transition.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "options", "type": "TransitionOptions", "kind": "object", "optional": false }
       ]
@@ -2941,7 +2741,6 @@
       "category": "transition",
       "file": "api/fn/slide-transition.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "sound",
@@ -2958,7 +2757,6 @@
       "category": "misc",
       "file": "api/fn/guides.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "enabled", "type": "boolean", "kind": "boolean", "optional": false }]
     },
     {
@@ -2968,7 +2766,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "align",
@@ -2999,7 +2796,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "anchor",
@@ -3017,7 +2813,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "sides",
@@ -3034,7 +2829,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "action",
@@ -3057,7 +2851,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [{ "name": "color", "type": "Color", "kind": "color", "optional": false }]
     },
     {
@@ -3067,7 +2860,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "margins",
@@ -3084,7 +2876,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "paragraphs",
@@ -3101,7 +2892,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "text",
@@ -3124,7 +2914,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "direction",
@@ -3150,7 +2939,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "format", "type": "TextFormat", "kind": "object", "optional": false },
         {
@@ -3168,7 +2956,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "col", "type": "number", "kind": "number", "optional": false },
         { "name": "width", "type": "Emu", "kind": "emu", "optional": false }
@@ -3181,7 +2968,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "row", "type": "number", "kind": "number", "optional": false },
         { "name": "height", "type": "Emu", "kind": "emu", "optional": false }
@@ -3194,7 +2980,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "flags",
@@ -3211,7 +2996,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "styleId",
@@ -3228,7 +3012,6 @@
       "category": "presentation",
       "file": "api/fn/thumbnail.ts",
       "returns": "void",
-      "canvas": false,
       "params": [
         { "name": "bytes", "type": "Uint8Array", "kind": "object", "optional": false },
         {
@@ -3247,7 +3030,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "compareFn",
@@ -3264,7 +3046,6 @@
       "category": "table",
       "file": "api/fn/tables.ts",
       "returns": "void",
-      "canvas": true,
       "params": []
     },
     {
@@ -3274,7 +3055,6 @@
       "category": "slide",
       "file": "api/fn/slide-deck.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "indexA", "type": "number", "kind": "number", "optional": false },
         { "name": "indexB", "type": "number", "kind": "number", "optional": false }
@@ -3287,7 +3067,6 @@
       "category": "presentation",
       "file": "api/fn/properties.ts",
       "returns": "void",
-      "canvas": false,
       "params": [
         {
           "name": "at",
@@ -3305,7 +3084,6 @@
       "category": "notes",
       "file": "api/fn/slide-notes.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "value",
@@ -3330,7 +3108,6 @@
       "category": "shape",
       "file": "api/fn/shape-slide-read.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         {
           "name": "shapes",
@@ -3349,7 +3126,6 @@
       "category": "shape",
       "file": "api/fn/shape-grouping.ts",
       "returns": "readonly SlideShapeData[]",
-      "canvas": true,
       "params": []
     },
     {
@@ -3359,7 +3135,6 @@
       "category": "animation",
       "file": "api/fn/slide-animation-edit.ts",
       "returns": "void",
-      "canvas": true,
       "params": [
         { "name": "id", "type": "number", "kind": "number", "optional": false },
         { "name": "patch", "type": "AnimationPatch", "kind": "object", "optional": false }

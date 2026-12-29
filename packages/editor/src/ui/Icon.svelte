@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A small stroke-icon set (24×24, currentColor) so the ribbon and menus read
+  // A small stroke-icon set (24×24, currentColor) so toolbars and menus read
   // as a modern editor rather than an emoji collage. Icons are drawn from simple
   // geometric primitives for reliability. Unknown names render a neutral dot.
   interface Props {
