@@ -167,7 +167,10 @@ test(
       await page.goto(preview.url + '/editor');
       await page.getByText('Saved to this project', { exact: true }).waitFor();
       const panel = page.locator('#ribbon-panel');
-      const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
+      const tab = async (name) => {
+        await page.getByRole('tab', { name, exact: true }).click();
+        await panel.locator(':scope > div > section').first().waitFor();
+      };
       const button = (name) => panel.getByRole('button', { name, exact: true });
       const order = () =>
         panel

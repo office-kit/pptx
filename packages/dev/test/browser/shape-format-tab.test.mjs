@@ -52,6 +52,7 @@ test(
       await page.locator('.hit').first().click();
       await page.getByRole('tab', { name: 'Shape Format', exact: true }).click();
       const panel = page.locator('#ribbon-panel');
+      await panel.locator('.shape-format').waitFor();
       const groups = await panel
         .locator('.shape-format > section')
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));

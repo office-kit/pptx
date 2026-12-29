@@ -69,6 +69,7 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={5} heig
       await page.getByRole('tab', { name: 'Picture Format', exact: true }).click();
       const gallery = panel.getByRole('radiogroup', { name: 'Quick Styles', exact: true });
       const tiles = gallery.getByRole('radio');
+      await gallery.waitFor();
       assert.equal(await tiles.count(), 3);
       assert.deepEqual(
         await tiles.evaluateAll((items) => items.map((item) => item.getAttribute('title'))),
