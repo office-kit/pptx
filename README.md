@@ -119,4 +119,8 @@ cd pptx && pnpm install && pnpm test
 
 ## License
 
-[MIT](https://github.com/office-kit/pptx/blob/main/LICENSE). Not affiliated with or endorsed by Microsoft, Apple or Google. PowerPoint is a trademark of the Microsoft group of companies, Keynote of Apple Inc., and Google Slides of Google LLC.
+[MIT](https://github.com/office-kit/pptx/blob/main/LICENSE)
+
+Not affiliated with or endorsed by Microsoft. PowerPoint is a trademark of the Microsoft group of companies.
+
+Keynote is a trademark of Apple Inc., and Google Slides is a trademark of Google LLC. Office Kit is not affiliated with or endorsed by either.
