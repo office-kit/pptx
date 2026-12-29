@@ -1,3 +1,7 @@
+<script module lang="ts">
+  let instances = 0;
+</script>
+
 <script lang="ts">
   import MenuBar from './MenuBar.svelte';
   import { getEditor } from '../core/context.ts';
@@ -10,7 +14,8 @@
   import ProposalBar from './ProposalBar.svelte';
 
   let { onsave, autoSave = false, compact = false, status }: { onsave?: () => Promise<void>; autoSave?: boolean; compact?: boolean; status?: HTMLElement } = $props();
-  const uid = $props.id();
+  // `$props.id()` would leave a global on the host page.
+  const uid = `ok-topbar-${++instances}`;
   const editor = getEditor();
   const doc = editor.doc;
   // One row carries the whole interface: the deck on the left, what to add in the

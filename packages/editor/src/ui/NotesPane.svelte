@@ -316,7 +316,23 @@
     const { start, end } = paragraphBoundsAt(position);
     return value.slice(start, end).replace(/\n/g, '').length === 0;
   }
+  function selected(next: { start: number; end: number }) {
+    if (next.start !== range.start || next.end !== range.end) {
+      const pendingEmptyParagraph =
+        next.start === next.end && typingFormat &&
+        pendingParagraphs.has(paragraphIndexAt(next.start)) && paragraphIsEmptyAt(next.start);
+      if (!pendingEmptyParagraph) typingFormat = undefined;
+    }
+    range = next;
+    formatForRange(next);
+  }
+  // `selectionchange` arrives a task after the key that moved the caret. Read
+  // the caret before formatting, or that event would drop the new format.
+  function readCaret() {
+    if (focused && !dialogRange) selected(input.getSelection());
+  }
   function applyNoteFormat(format: TextFormat, reset = false) {
+    readCaret();
     commit();
     if (range.start === range.end) {
       // The reference desktop app persists paragraph-end formatting for an empty paragraph,
@@ -356,6 +372,7 @@
     input.setSelectionRange(range.start, range.end);
   }
   function toggleNoteFormat(property: TextFormatToggle) {
+    readCaret();
     applyNoteFormat(toggleTextFormat([noteFormat], property));
   }
   // The browser puts the caret at the start when a dialog returns the focus.
@@ -469,8 +486,8 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="resize" role="separator" tabindex="0" aria-label={t('Notes pane height')} aria-orientation="horizontal" aria-valuemin={NOTES_MIN_HEIGHT} aria-valuemax={maxHeight} aria-valuenow={editor.notesHeight} onpointerdown={resizeStart} onpointermove={resizeMove} onpointerup={() => drag = null} onpointercancel={() => drag = null} onlostpointercapture={() => drag = null} onkeydown={resizeKeys}></div>
   <RichTextInput bind:this={input} {value} html={noteHtml} label={t('Notes content')} autofocus={false} style="position:static; width:100%; height:100%; min-height:20px; box-sizing:border-box;" textZoom={1}
-    onfocus={focusNotes} onblur={() => { commit(); setTimeout(() => { if (editor.activeDialog === 'font') { dialogRange = { ...range }; return; } const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
-    onselect={(next) => { const paragraph = paragraphIndexAt(next.start); const pendingEmptyParagraph = next.start === next.end && typingFormat && pendingParagraphs.has(paragraph) && paragraphIsEmptyAt(next.start); if ((next.start !== range.start || next.end !== range.end) && !pendingEmptyParagraph) { typingFormat = undefined; } range = next; formatForRange(next); }} onbeforeinput={(next) => { range = next; formatForRange(next); }} oninput={changed} onkeydown={keys}
+    onfocus={focusNotes} onblur={() => { commit(); if (editor.activeDialog === 'font') dialogRange = { ...range }; setTimeout(() => { if (editor.activeDialog === 'font') return; const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
+    onselect={selected} onbeforeinput={(next) => { range = next; formatForRange(next); }} oninput={changed} onkeydown={keys}
     onnewline={(kind) => {
       // A newly-created paragraph is empty until its first character is
       // typed. Capture the current paragraph-end format before applying the
