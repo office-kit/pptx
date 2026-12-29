@@ -221,6 +221,7 @@ export {
   setSlideMasterName,
   setSlideMasterPlaceholderIncluded,
   setSlideMasterPreserved,
+  getTemplateSlide,
   _internalPackageOf,
   addBlankSlide,
   addContentSlide,

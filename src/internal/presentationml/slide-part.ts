@@ -250,8 +250,12 @@ export const readShapeTreeFromCsldRoot = (
   return { shapes, cSld };
 };
 
+const SLIDE_ROOTS = ['sld', 'sldLayout', 'sldMaster'] as const;
+
 /**
- * Parses a slide root element (`p:sld`) into the typed view above.
+ * Parses a slide root element into the typed view above. A layout or master
+ * root (`p:sldLayout`, `p:sldMaster`) is read the same way: all three hold their
+ * shapes in the same `p:cSld`, so the shape helpers work on each.
  *
  * `recurseIntoGroups` controls whether group descendants are flattened into
  * the returned `shapes` array. The default is `true` because most callers
@@ -261,7 +265,8 @@ export const readSlidePart = (
   root: XmlElement,
   options: { recurseIntoGroups?: boolean } = {},
 ): SlidePart => {
-  const { shapes } = readShapeTreeFromCsldRoot(root, 'sld', options);
+  const kind = SLIDE_ROOTS.find((name) => name === root.name.localName) ?? 'sld';
+  const { shapes } = readShapeTreeFromCsldRoot(root, kind, options);
   return { shapes, root };
 };
 
