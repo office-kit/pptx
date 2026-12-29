@@ -249,6 +249,10 @@ const isSideways = (rotation: number): boolean => {
   return turn >= 45 && turn < 135;
 };
 
+// Browsers may round glyph advances to whole screen pixels, so text would wrap
+// and align differently at each zoom.
+const LINEAR_TEXT = ' text-rendering="geometricPrecision"';
+
 /** The level box `upright` text is laid out in while its shape is turned. */
 const uprightTextBox = (box: Box, rotation: number): Box =>
   isSideways(rotation)
@@ -3065,7 +3069,7 @@ export const renderTextEffectsSvg = (
     'effects',
   );
   if (!body) return '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${E(localBounds.w)} ${E(localBounds.h)}" width="100%" height="100%" overflow="visible" aria-hidden="true">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${E(localBounds.w)} ${E(localBounds.h)}" width="100%" height="100%" overflow="visible" aria-hidden="true"${LINEAR_TEXT}>${body}</svg>`;
 };
 
 /** Paint only character effects for an editable table cell. */
@@ -3115,7 +3119,7 @@ const renderTableCellEffectsSvgInternal = (
     true,
   );
   if (!body) return '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${E(localBounds.w)} ${E(localBounds.h)}" width="100%" height="100%" overflow="visible" aria-hidden="true">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${E(localBounds.w)} ${E(localBounds.h)}" width="100%" height="100%" overflow="visible" aria-hidden="true"${LINEAR_TEXT}>${body}</svg>`;
 };
 
 // ---------------------------------------------------------------------------
@@ -7084,7 +7088,7 @@ const renderSurface = (
   const backgroundSvg = `${bgOpacity === undefined ? '' : `<rect width="${E(W)}" height="${E(H)}" fill="#FFFFFF"/>`}<rect width="${E(W)}" height="${E(H)}" fill="${bgColor}"${bgOpacityAttr}/>${bgGradient}${bgImage}`;
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${E(W)} ${E(H)}" preserveAspectRatio="xMidYMid meet">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${E(W)} ${E(H)}" preserveAspectRatio="xMidYMid meet"${ctx.mode === 'foreignObject' ? LINEAR_TEXT : ''}>`,
     bgGradientDefs,
     // A shape with a background fill still references the definition when the
     // surface itself is left transparent.

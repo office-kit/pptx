@@ -5,6 +5,7 @@ export function layoutEditingTabs(root: HTMLElement, zoom: number): void {
   const paragraphs = root.querySelectorAll<HTMLElement>('[data-tab-stops]');
   if (!paragraphs.length) return;
   const context = document.createElement('canvas').getContext('2d')!;
+  context.textRendering = 'geometricPrecision';
   for (const paragraph of paragraphs) {
     const paragraphStyle = getComputedStyle(paragraph);
     const vertical = paragraphStyle.writingMode.startsWith('vertical');
