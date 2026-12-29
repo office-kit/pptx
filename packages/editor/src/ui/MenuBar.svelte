@@ -9,16 +9,23 @@
   import { getEditor } from '../core/context.ts';
   import type { NativeMenuEntry, NativeMenuItem } from '../core/menubar-native.ts';
   import { menuItemForKey } from '../core/menubar-shortcuts.ts';
-  import { t } from '../i18n/i18n.svelte.ts';
-  import { menuCommand, nativeMenus, runMenuKey, visibleMenus, type MenuHost } from './menubar-commands.ts';
+  import { getLocale, LOCALES, setLocale, t } from '../i18n/i18n.svelte.ts';
+  import { menuCommand, type MenuCommand, nativeMenus, runMenuKey, visibleMenus, type MenuHost } from './menubar-commands.ts';
   import TextColumnsDialog from './TextColumnsDialog.svelte';
 
-  let { file }: { file: Pick<MenuHost, 'save' | 'download' | 'open' | 'newPresentation'> } = $props();
+  let { file, collapsed = false }: { file: Pick<MenuHost, 'save' | 'download' | 'open' | 'newPresentation'>; /** One button whose menu holds every menu as a submenu. */ collapsed?: boolean } = $props();
+  const APP_MENU = 'app';
   const editor = getEditor();
-  const menus = $derived(visibleMenus(editor));
+  const barMenus = $derived(visibleMenus(editor));
+  const menus = $derived(collapsed ? [{ id: APP_MENU, label: t('Menu'), items: [
+    ...barMenus.map((menu) => ({ id: menu.id, label: menu.label, children: menu.items })),
+    '-' as const,
+    { id: 'language', label: t('Language'), children: LOCALES.map(({ id, label }) => ({ id: `language/${id}`, label })) },
+  ] }] : barMenus);
   let openMenu = $state<string | null>(null);
   /** Open submenus by depth, outermost first. */
   let path = $state<string[]>([]);
+  $effect.pre(() => { collapsed; openMenu = null; path = []; });
   let fullScreen = $state(false);
   let columnsOpen = $state(false);
   let root: HTMLElement;
@@ -30,11 +37,16 @@
     newPresentation: () => file.newPresentation(),
     columns: () => (columnsOpen = true),
     // Text Art and Symbol, the Insert items that open a gallery, hang it under Insert.
-    anchor: () => root.querySelector<HTMLElement>('[data-menu="insert"]'),
+    anchor: () => root.querySelector<HTMLElement>(collapsed ? `[data-menu="${APP_MENU}"]` : '[data-menu="insert"]'),
     get fullScreen() { return fullScreen; },
     toggleFullScreen: () => void toggleFullScreen(),
   };
-  const command = (id: string) => menuCommand(editor, host, id);
+  function command(id: string): MenuCommand {
+    if (id === 'language' || barMenus.some((menu) => menu.id === id)) return {};
+    const locale = LOCALES.find((locale) => id === `language/${locale.id}`);
+    if (locale) return { checked: getLocale() === locale.id, run: () => setLocale(locale.id) };
+    return menuCommand(editor, host, id);
+  }
   // While text is being edited the menus leave focus (caret and selection) in
   // the text, as the reference desktop app's do.
   const keepFocus = $derived(!!editor.inlineTextFormat);
@@ -222,6 +234,9 @@
     <div class="top">
       <button
         class="title"
+        class:burger={collapsed}
+        aria-label={collapsed ? menu.label : undefined}
+        title={collapsed ? menu.label : undefined}
         role="menuitem"
         data-menu={menu.id}
         aria-haspopup="menu"
@@ -230,7 +245,7 @@
         onpointerenter={() => { if (openMenu && openMenu !== menu.id) void show(menu.id, null); }}
         onclick={() => (openMenu === menu.id ? close(false) : void show(menu.id))}
         onkeydown={(event) => onTitleKeydown(event, menu.id)}
-      >{menu.label}</button>
+      >{#if collapsed}<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" /></svg>{:else}{menu.label}{/if}</button>
       {#if openMenu === menu.id}
         {@render list(menu.items, 0, menu.label)}
       {/if}
@@ -244,6 +259,8 @@
   .top { position: relative; }
   .title { padding: 3px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--ok-text); font: inherit; font-size: 13px; white-space: nowrap; cursor: default; }
   .title:hover, .title[aria-expanded='true'] { background: var(--ok-hover); }
+  .burger { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; }
+  .burger svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
   .title:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: -2px; }
   /* Mac menus: 24 pt items and 11 pt separators, 5 pt inset. */
   .menu { position: fixed; z-index: 450; min-width: 220px; max-height: calc(100dvh - 16px); box-sizing: border-box; overflow-y: auto; padding: 5px; border: 1px solid var(--ok-border); border-radius: 6px; background: var(--ok-panel); color: var(--ok-text); box-shadow: var(--ok-shadow-lg); }

@@ -36,6 +36,16 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Without the ribbon the slide is the only thing with weight: the space around
+   it is light and the chrome is soft. */
+.ok-editor.focused {
+  --ok-canvas-bg: #eef0f3;
+  --ok-panel-2: #ffffff;
+  --ok-border: #e6e8ec;
+  --ok-radius: 6px;
+  --ok-radius-lg: 10px;
+}
+
 /* The reference desktop app (Mac) follows the system appearance; so does the editor. The
    slide itself keeps its own colors. */
 @media (prefers-color-scheme: dark) {
@@ -60,6 +70,11 @@
     --ok-danger: #f1707a;
     --ok-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --ok-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .ok-editor.focused {
+    --ok-canvas-bg: #1b1b1b;
+    --ok-panel-2: #252525;
+    --ok-border: #3d3d3d;
   }
 }
 

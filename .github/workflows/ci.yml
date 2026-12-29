@@ -154,7 +154,7 @@ jobs:
         working-directory: packages/dev
         env:
           PLAYWRIGHT_CHANNEL: chromium
-        run: pnpm exec node --test --test-concurrency=1 --test-timeout=180000 --test-shard=${{ matrix.shard }}/8 test/browser/*.test.mjs
+        run: pnpm exec node --import ./test/helpers/full-ribbon.mjs --test --test-concurrency=1 --test-timeout=180000 --test-shard=${{ matrix.shard }}/8 test/browser/*.test.mjs
       # The embedding tests are short; one shard runs them.
       - name: Test embedding the editor in Chromium
         if: matrix.shard == 1

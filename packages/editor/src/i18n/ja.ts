@@ -2218,4 +2218,13 @@ export const ja: Record<string, string> = {
     'プレゼンテーションには少なくとも 1 つのスライド マスターが必要です。',
   'Select a layout to change it.': '変更するレイアウトを選択してください。',
   'Select the slide master to change it.': '変更するスライド マスターを選択してください。',
+  'All tools': 'すべてのツール',
+  'Fewer tools': 'ツールを減らす',
+  Image: '画像',
+  Menu: 'メニュー',
+  More: 'その他',
+  Present: 'プレゼンテーション',
+  Saved: '保存済み',
+  Search: '検索',
+  Selection: '選択範囲',
 };

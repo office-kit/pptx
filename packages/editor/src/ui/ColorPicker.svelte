@@ -8,12 +8,14 @@
   import type { TextureId } from '../core/textures.ts';
   import TextureGallery from './TextureGallery.svelte';
 
-  let { label, value, resolvedColor, disabled = false, compact = false, glyph, showThemeShades = false, selectedColorTransforms = [], automatic, automaticSelected = false, texture, choose }: {
+  let { label, value, resolvedColor, disabled = false, compact = false, glyph, dot, showThemeShades = false, selectedColorTransforms = [], automatic, automaticSelected = false, texture, choose }: {
     label: string;
     /** Only a ⌄ arrow, as the reference desktop app's Shape Fill / Shape Outline split buttons show. */
     compact?: boolean;
     /** With `compact`, a letter drawn over a bar of the current color, like the reference desktop app's Font Color. */
     glyph?: string;
+    /** With `compact`, only a disc of the current color, or a ring for an outline. */
+    dot?: boolean | 'ring';
     automatic?: () => void;
     automaticSelected?: boolean;
     value?: string;
@@ -74,7 +76,7 @@
 </script>
 
 <svelte:window onpointerdown={event => { if (open && !menu?.contains(eventTarget(event) as Node) && !submenu?.contains(eventTarget(event) as Node) && !trigger.contains(eventTarget(event) as Node)) close(false); }} onblur={() => { if (open) close(false); }} onresize={() => { if (open) close(false); }} />
-<button type="button" class={compact ? 'trigger compact' : 'ok-input trigger'} bind:this={trigger} aria-label={label} aria-haspopup="menu" aria-expanded={open} {disabled} onclick={show}>{#if !compact}<span class="swatch" style:background={paint ?? 'transparent'}></span>{:else if glyph}<span class="glyph" aria-hidden="true">{glyph}<span class="swatch" style:background={paint ?? 'transparent'}></span></span>{/if}<span>▾</span></button>
+<button type="button" class={compact ? 'trigger compact' : 'ok-input trigger'} bind:this={trigger} aria-label={label} aria-haspopup="menu" aria-expanded={open} {disabled} onclick={show}>{#if !compact}<span class="swatch" style:background={paint ?? 'transparent'}></span>{:else if glyph}<span class="glyph" aria-hidden="true">{glyph}<span class="swatch" style:background={paint ?? 'transparent'}></span></span>{:else if dot}<span class="dot" class:ring={dot === 'ring'} class:none={!paint} style:--paint={paint ?? 'transparent'}></span>{/if}{#if !dot}<span>▾</span>{/if}</button>
 <input class="custom" type="color" bind:this={custom} aria-label={`${label}: ${t('More Colors...')}`} tabindex="-1" {disabled} value={paint?.startsWith('#') ? paint : '#000000'} onchange={event => select(event.currentTarget.value)} />
 {#if open}
   <div class="palette" role="menu" aria-label={label} tabindex="-1" bind:this={menu} use:place onkeydown={keys}>
@@ -114,6 +116,9 @@
   .glyph { display: inline-flex; flex-direction: column; align-items: center; font-size: 13px; font-weight: 600; line-height: 13px; }
   .glyph .swatch { width: 14px; height: 3px; border: none; border-radius: 0; }
   .swatch { display: block; width: 24px; height: 18px; border: 1px solid var(--ok-border); }
+  .dot { box-sizing: border-box; width: 18px; height: 18px; margin: 2px; border-radius: 50%; background: var(--paint); box-shadow: 0 0 0 1px var(--ok-border-strong); }
+  .dot.ring { border: 4px solid var(--paint); background: none; box-shadow: 0 0 0 1px var(--ok-border-strong), inset 0 0 0 1px var(--ok-border-strong); }
+  .dot.none { border: 0; background: linear-gradient(to top right, transparent 46%, var(--ok-danger) 46% 54%, transparent 54%); }
   .custom { position: fixed; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
   .palette { position: fixed; z-index: 400; padding: 6px; background: var(--ok-panel); border: 1px solid var(--ok-border); border-radius: 6px; box-shadow: var(--ok-shadow-lg); }
   .heading { font-size: 11px; margin: 3px 2px 6px; }

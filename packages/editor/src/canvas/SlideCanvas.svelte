@@ -3,6 +3,7 @@
   import { lockedShapeIds } from '../core/shape-locks.ts';
   import type { TabStopEdit } from '../core/paragraph-tabs.ts';
   import { applyRulerChange, rulerIndent, type IndentHandle, type RulerChange, type TextFlow } from '../core/ruler.ts';
+  import SelectionToolbar from './SelectionToolbar.svelte';
   import SlideRulers from './SlideRulers.svelte';
   import DrawingGuides from './DrawingGuides.svelte';
   // The editing surface. Paints the current slide with the preview renderer and
@@ -628,7 +629,13 @@
     if (editor.textEditRequest === handledEditRequest) return;
     handledEditRequest = editor.textEditRequest;
     const box = selectedIds.size === 1 ? boxes.find((b) => selectedIds.has(b.id)) : undefined;
-    if (box) untrack(() => startEditing(box));
+    if (box) untrack(() => {
+      startEditing(box);
+      const current = editing;
+      if (!editor.textEditReplaces || !current) return;
+      textRange = { start: 0, end: current.text.length };
+      void tick().then(() => { if (editing === current) textInput?.setSelectionRange(0, current.text.length); });
+    });
   });
   type EditCheckpoint = { text: string; changes: TextEdit[]; changeCount: number; range: { start: number; end: number } };
   let editingUndo: EditCheckpoint[] = [];
@@ -1406,13 +1413,13 @@
   }
   function onTextFocusOut(event: FocusEvent) {
     const target = event.relatedTarget;
-    if (target instanceof Element && target.closest('.ribbon, .menubar, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .rulers, .canvas-shell .inline-edit')) return;
+    if (target instanceof Element && target.closest('.ribbon, .menubar, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) return;
     if (target === null) {
       // Some focus transfers briefly report no related target; inspect the settled focus.
       const current = editing;
       const scope = event.currentTarget as Node;
       queueMicrotask(() => {
-        if (editing === current && !activeElementOf(scope)?.closest('.ribbon, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .rulers, .canvas-shell .inline-edit')) commitEditing();
+        if (editing === current && !activeElementOf(scope)?.closest('.ribbon, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) commitEditing();
       });
       return;
     }
@@ -1441,6 +1448,27 @@
     if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true });
     editor.openContextMenu(e.clientX, e.clientY);
   }
+
+  // The selection toolbar follows the painted selection. It steps aside while
+  // the pointer is changing something, so it never covers a drag.
+  let viewportEl = $state<HTMLDivElement>();
+  const viewport = $state({ width: 0, height: 0 });
+  let scrolled = $state(0);
+  let toolbarTarget = $state.raw<{ left: number; top: number; right: number; bottom: number } | null>(null);
+  $effect(() => {
+    scrolled; canvasScale; viewport.width; viewport.height; scopeStyle;
+    const shown = !editor.ribbonVisible && selectedIds.size > 0 && !drag && !marquee && !editor.ink.tool && !editor.drawShape;
+    if (!shown || !viewportEl || !boxes.length) { toolbarTarget = null; return; }
+    const selected = [...viewportEl.querySelectorAll('.hit.selected')].map((node) => node.getBoundingClientRect());
+    if (!selected.length) { toolbarTarget = null; return; }
+    const origin = viewportEl.getBoundingClientRect();
+    toolbarTarget = {
+      left: Math.min(...selected.map((box) => box.left)) - origin.left,
+      top: Math.min(...selected.map((box) => box.top)) - origin.top,
+      right: Math.max(...selected.map((box) => box.right)) - origin.left,
+      bottom: Math.max(...selected.map((box) => box.bottom)) - origin.top,
+    };
+  });
 
   const HANDLES: { h: Handle; cx: number; cy: number; cur: string }[] = [
     { h: 'nw', cx: 0, cy: 0, cur: 'nwse-resize' },
@@ -1476,15 +1504,16 @@
     <button class="ok-btn" onclick={exitGroup}>{t('Exit group')}</button>
   </div>
 {/if}
-<div class="canvas-viewport" class:with-rulers={editor.view.ruler}>
-{#if editing}
+<div class="canvas-viewport" class:with-rulers={editor.view.ruler} bind:this={viewportEl} bind:clientWidth={viewport.width} bind:clientHeight={viewport.height}>
+{#if toolbarTarget}<SelectionToolbar target={toolbarTarget} container={viewport} />{/if}
+{#if editing && editor.ribbonVisible}
   <details class="floating-text-format-bar">
     <summary class="ok-btn">{t('Selected text formatting')}</summary>
     <TextFormatBar hideFont formats={rangeFormats} typing selected={textRange.start !== textRange.end} onformat={applyInlineFormat} onfontsize={stepInlineFontSize} ontoggle={toggleInlineFormat} paragraph={inlineParagraph} onparagraph={applyInlineParagraph} onlink={editSelectedTextLink} oncopyformat={copyInlineFormat} onpasteformat={pasteInlineFormat} canPasteFormat={!!editor.formatClipboard} ondone={commitEditing} />
   </details>
 {/if}
 {#if editor.view.ruler && areaEl && stageEl}<SlideRulers area={areaEl} stage={stageEl} zoom={canvasScale} text={rulerText} onindent={applyRulerIndent} ontabs={applyRulerTabs} onpreview={change => rulerPreview = change} />{/if}
-<div class="canvas-area" bind:this={areaEl} role="presentation">
+<div class="canvas-area" bind:this={areaEl} role="presentation" onscroll={() => scrolled++}>
   <div
     class="stage-wrap"
     style="width:{stageW}px; height:{stageH}px;"
