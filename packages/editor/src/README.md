@@ -20,6 +20,17 @@ The design goal is _familiar desktop-style operation covering every pptx express
 library can author_. Generated registry checks track API dispatch coverage;
 browser tests must separately establish usable editing workflows.
 
+## What loads when
+
+`mountEditor` shows the editor with what is on screen: the Home tab, the canvas,
+the thumbnails and the panels. `ui/dialogs.ts`, `ui/views.ts` and
+`ribbon/tabs.ts` each group components that are not, and are loaded with
+`import()` when the browser is idle, or at once when the user gets there first
+(`core/lazy.svelte.ts`). The Japanese texts (`i18n/ja.ts`) load before the first
+render when that is the language in use, and the agent tool schemas on the first
+`tools()` or `run()`. Import a new dialog, tab or view through its group;
+`test/bundle.test.mjs` guards the split.
+
 ## API dispatch coverage
 
 The library exposes ~440 public functions. The ones a UI must surface as an

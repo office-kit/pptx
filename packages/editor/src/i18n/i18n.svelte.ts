@@ -9,8 +9,9 @@
 // `locale` is a module-level `$state`; because `t()` / `capLabel()` read it,
 // any component template or `$derived` that calls them re-renders when the
 // language switches. That is the whole reactivity story — no context, no props.
-
-import { ja } from './ja.ts';
+//
+// The overrides are a large share of the editor's size, so they load only for
+// the language in use; until they arrive the UI shows the English keys.
 
 export type Locale = 'ja' | 'en';
 
@@ -28,8 +29,29 @@ function detectInitial(): Locale {
 }
 
 let locale = $state<Locale>(detectInitial());
+let ja = $state.raw<Readonly<Record<string, string>>>();
+let loadingJa: Promise<void> | undefined;
+
+/** Settles once the texts of the language in use have loaded or failed to. */
+export async function localeReady(): Promise<void> {
+  if (locale === 'en' || ja) return;
+  loadingJa ??= import('./ja.ts').then(
+    (module) => {
+      ja = module.ja;
+    },
+    (error: unknown) => {
+      // English is better than no editor. The next call tries again.
+      loadingJa = undefined;
+      reportError(error);
+    },
+  );
+  await loadingJa;
+}
 
 export function getLocale(): Locale {
+  // What measures or lays out the UI by its language has to run again when the
+  // texts arrive.
+  void ja;
   return locale;
 }
 
@@ -39,6 +61,7 @@ export function getLocale(): Locale {
  */
 export function setLocale(next: Locale, remember = true): void {
   locale = next;
+  void localeReady();
   if (remember && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, next);
 }
 
@@ -50,7 +73,7 @@ export const LOCALES: ReadonlyArray<{ id: Locale; label: string }> = [
 /** Translate an English-keyed UI string to the active locale. */
 export function t(key: string): string {
   if (locale === 'en') return key;
-  return ja[key] ?? key;
+  return ja?.[key] ?? key;
 }
 
 /** A capability's label in the active locale. */

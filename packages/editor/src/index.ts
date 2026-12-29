@@ -10,7 +10,7 @@ import type { ProposeOptions, ProposeResult } from './core/proposal.ts';
 import { reconcileSelection, selectionShapeRefs, type ShapeRef } from './core/shape-ref.ts';
 import { watchSelection } from './core/watch-selection.svelte.ts';
 import { watchValue } from './core/watch-value.svelte.ts';
-import { getLocale, setLocale, t } from './i18n/i18n.svelte.ts';
+import { getLocale, localeReady, setLocale, t } from './i18n/i18n.svelte.ts';
 import { mountInPage, mountInShadowRoot } from './mount.ts';
 
 export { resolveShape, type ShapeRef } from './core/shape-ref.ts';
@@ -229,8 +229,10 @@ export function mountEditor(target: HTMLElement, options: EditorOptions = {}): E
   }
 
   const ready = (async () => {
+    const texts = localeReady();
     if (source) await doc.loadBytes(source, fileName ?? doc.fileName);
     else if (fileName) doc.fileName = fileName;
+    await texts;
     if (destroyed) return;
     const props = {
       editor,
