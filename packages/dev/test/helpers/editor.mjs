@@ -5,8 +5,13 @@ export async function chooseMenu(editor, menu, item) {
   await editor.locator(`[data-item="${item}"]`).click();
 }
 
-export const setLanguage = (editor, language) =>
-  chooseMenu(editor, 'language', `language/${language}`);
+const MENU_BAR_NAMES = { en: 'Menu bar', ja: 'メニュー バー' };
+
+export async function setLanguage(editor, language) {
+  await chooseMenu(editor, 'language', `language/${language}`);
+  // The Japanese texts load on first use, and the language switches after that.
+  await editor.locator(`.menubar[aria-label="${MENU_BAR_NAMES[language]}"]`).waitFor();
+}
 
 export const openOutline = (editor) => chooseMenu(editor, 'view', 'view/outline-view');
 
