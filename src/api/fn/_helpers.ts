@@ -19,6 +19,7 @@ import {
   firstChildElement,
   getAttrValue,
   isAlternateContent,
+  parseXml,
   qname,
   serializeXml,
   walkElements,
@@ -40,6 +41,7 @@ import {
   type SlideLayoutData,
   type SlideShapeData,
 } from '../_internal-symbols.ts';
+import { moveFormatToTemplateStyle } from './_template-text.ts';
 
 const TEXT_DECODER = new TextDecoder();
 const TEXT_ENCODER = new TextEncoder();
@@ -177,7 +179,22 @@ export const ensureTxBody = (shape: SlideShapeData): XmlElement => {
   return txBody;
 };
 
+// A placeholder of a master or layout passes its text format on to slides
+// through the template's styles, so a format change moves there.
+const publishTemplateFormat = (shape: SlideShapeData): void => {
+  const slide = shape[SHAPE_SLIDE];
+  const root = slide[SLIDE_DOCUMENT].root;
+  const { id, placeholderType, placeholderIdx } = shape[SHAPE_SNAPSHOT];
+  if (root.name.localName === 'sld' || (placeholderType === null && placeholderIdx === null))
+    return;
+  const part = slide[INTERNAL_PACKAGE].getPart(slide[SLIDE_PART_NAME]);
+  if (!part) throw new Error(`template part missing: ${slide[SLIDE_PART_NAME]}`);
+  const before = readSlidePart(parseXml(decode(part.data)).root).shapes.find((s) => s.id === id);
+  moveFormatToTemplateStyle(root, before?.element ?? null, shape[SHAPE_ELEMENT], placeholderType);
+};
+
 export const commitAndRefresh = (shape: SlideShapeData): void => {
+  publishTemplateFormat(shape);
   commitSlideData(shape[SHAPE_SLIDE]);
   refreshSlideData(shape[SHAPE_SLIDE]);
 };

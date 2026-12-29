@@ -4,11 +4,19 @@
   // image, and its layouts follow as 75 pt cells on an 87 pt pitch, their
   // 124 × 71 pt images indented to x = 90.
   import { tick } from 'svelte';
-  import { getSlideLayoutName, getSlideLayoutPartName, getSlideSize } from '@office-kit/pptx';
+  import {
+    findSlidesByLayoutPartName,
+    getSlideLayoutName,
+    getSlideLayoutPartName,
+    getSlideSize,
+    getTemplateSlide,
+    type SlideLayoutData,
+  } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import { masterGroups } from '../core/master-geometry.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import MasterSlide from './MasterSlide.svelte';
+  import { renderSlideToSvg } from '@office-kit/pptx-preview';
+  import Icon from './Icon.svelte';
 
   const editor = getEditor();
   const doc = editor.doc;
@@ -17,6 +25,11 @@
   const MASTER_IMAGE_WIDTH = 193;
   const LAYOUT_IMAGE_WIDTH = 124;
   let pane = $state<HTMLElement>();
+  const draw = (part: string) => {
+    doc.version;
+    const slide = getTemplateSlide(doc.pres, part);
+    return slide ? renderSlideToSvg(doc.pres, slide) : '';
+  };
 
   // Each cell is identified by its layout part, or the master's part for the master.
   const cells = $derived(groups.flatMap((group) => [{ master: group.partName, layout: null as string | null }, ...group.layouts.map((layout) => ({ master: group.partName, layout: getSlideLayoutPartName(layout) }))]));
@@ -31,6 +44,28 @@
   function select(master: string, layout: string | null) {
     editor.selectMasterCell(master, layout);
   }
+  const openGroup = $derived(groups.find((group) => group.partName === editor.selectedMaster));
+  const openLayout = $derived(openGroup?.layouts.findIndex((layout) => getSlideLayoutPartName(layout) === doc.layoutTarget?.partName) ?? -1);
+  const removeBlocked = $derived.by(() => {
+    doc.version;
+    const layout = openGroup?.layouts[openLayout];
+    if (!openGroup || !layout) return t('Select a layout to change it.');
+    if (findSlidesByLayoutPartName(doc.pres, getSlideLayoutPartName(layout)).length > 0) return t('Slides use this layout.');
+    return openGroup.layouts.length < 2 ? t('A slide master needs at least one layout.') : null;
+  });
+  function addLayout() {
+    if (!openGroup) return;
+    const index = openLayout < 0 ? openGroup.layouts.length : openLayout + 1;
+    const added = editor.invoke('addSlideLayout', { options: { index } }) as SlideLayoutData | undefined;
+    if (added) select(openGroup.partName, getSlideLayoutPartName(added));
+  }
+  function removeLayout() {
+    if (!openGroup || removeBlocked !== null) return;
+    const next = openGroup.layouts[openLayout - 1];
+    const master = openGroup.partName;
+    editor.invoke('removeSlideLayout');
+    select(master, next ? getSlideLayoutPartName(next) : null);
+  }
   async function keys(event: KeyboardEvent) {
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
@@ -42,6 +77,11 @@
   }
 </script>
 
+<div class="template-nav">
+<div class="tools">
+  <button class="ok-btn" disabled={!openGroup} onclick={addLayout}><span aria-hidden="true">＋</span>{t('New layout')}</button>
+  <button class="ok-btn" aria-label={t('Delete layout')} title={removeBlocked ?? t('Delete layout')} disabled={removeBlocked !== null} onclick={removeLayout}><Icon name="trash" size={14} /></button>
+</div>
 <nav class="master-pane ok-scroll" bind:this={pane} aria-label={t('Slide Master Pane')}>
   {#each groups as group, m (group.partName)}
     {@const representative = group.layouts[0]}
@@ -49,21 +89,26 @@
       {@const current = editor.selectedMaster === group.partName && doc.layoutTarget?.partName === null}
       <button class="cell master" aria-label="{t('Slide Master')} {m + 1}" aria-current={current ? 'true' : undefined} tabindex={current || (selectedIndex < 0 && m === 0) ? 0 : -1} onclick={() => select(group.partName, null)} onkeydown={keys}>
         <span class="num">{m + 1}</span>
-        <span class="image" style:width="{MASTER_IMAGE_WIDTH}px" style:aspect-ratio="{size.width} / {size.height}"><MasterSlide pres={doc.pres} layout={representative} master version={doc.version} pixelWidth={MASTER_IMAGE_WIDTH} /></span>
+        <span class="image" style:width="{MASTER_IMAGE_WIDTH}px" style:aspect-ratio="{size.width} / {size.height}">{@html draw(group.partName)}</span>
       </button>
       {#each group.layouts as layout (getSlideLayoutPartName(layout))}
         {@const partName = getSlideLayoutPartName(layout)}
         {@const selected = doc.layoutTarget?.partName === partName}
         <button class="cell layout" aria-label={getSlideLayoutName(layout)} title={getSlideLayoutName(layout)} data-layout={partName} aria-current={selected ? 'true' : undefined} tabindex={selected ? 0 : -1} onclick={() => select(group.partName, partName)} onkeydown={keys}>
-          <span class="image" style:width="{LAYOUT_IMAGE_WIDTH}px" style:aspect-ratio="{size.width} / {size.height}"><MasterSlide pres={doc.pres} {layout} version={doc.version} pixelWidth={LAYOUT_IMAGE_WIDTH} /></span>
+          <span class="image" style:width="{LAYOUT_IMAGE_WIDTH}px" style:aspect-ratio="{size.width} / {size.height}">{@html draw(partName)}</span>
         </button>
       {/each}
     {/if}
   {/each}
 </nav>
+</div>
 
 <style>
-  .master-pane { box-sizing: border-box; width: 100%; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--ok-panel-2); border-right: 1px solid var(--ok-border); }
+  .template-nav { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--ok-border); background: var(--ok-panel-2); }
+  .tools { display: flex; gap: 6px; padding: 8px 12px 4px; }
+  .tools .ok-btn { display: flex; align-items: center; gap: 5px; }
+  .image :global(svg) { display: block; width: 100%; height: 100%; }
+  .master-pane { box-sizing: border-box; width: 100%; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--ok-panel-2); }
   /* Cells grow with the slide's aspect ratio; at 16:9 they are 119 and 75 pt. */
   .cell { position: relative; display: block; box-sizing: border-box; width: 232px; border: 0; background: transparent; color: var(--ok-text-2); font: inherit; cursor: pointer; }
   .cell.master { padding: 7px 0 3px 20px; margin-bottom: 6px; }

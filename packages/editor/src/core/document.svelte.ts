@@ -26,6 +26,7 @@ import {
   setSnapToGrid,
   addTitleSlide,
   getSlides,
+  getTemplateSlide,
   getCustomShows,
   findShapeById,
   loadPresentation,
@@ -104,7 +105,15 @@ export class EditorDocument {
     return getCustomShows(this.pres);
   });
 
+  /** The master or layout open in Slide Master view, edited like a slide. */
+  templateSlide = $derived.by<SlideData | null>(() => {
+    this.version;
+    const part = this.layoutTarget?.partName ?? this.layoutTarget?.master;
+    return part ? getTemplateSlide(this.pres, part) : null;
+  });
+
   currentSlide = $derived.by<SlideData | null>(() => {
+    if (this.layoutTarget) return this.templateSlide;
     const list = this.slides;
     const idx = this.selection.slideIndex;
     return list[idx] ?? list[0] ?? null;
@@ -137,6 +146,7 @@ export class EditorDocument {
 
   // --- Resolvers ---------------------------------------------------------
   slideAt(index: number): SlideData | null {
+    if (this.layoutTarget && index === this.selection.slideIndex) return this.templateSlide;
     return this.slides[index] ?? null;
   }
 

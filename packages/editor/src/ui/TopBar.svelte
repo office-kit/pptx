@@ -110,6 +110,7 @@
       {#if autoSave}
         <label class="autosave"><span>{t('AutoSave')}</span><input type="checkbox" role="switch" bind:checked={editor.autoSave} /></label>
       {/if}
+      {#if editor.viewMode === 'slideMaster'}<button class="wide" onclick={() => editor.setViewMode('normal')}>{t('Back to slides')}</button>{/if}
       {#if editor.canPresent}<button class="wide" onclick={() => editor.present('current')}><Icon name="play" size={18} />{t('Present')}</button>{/if}
       <button class="wide primary" title={t('Save as .pptx')} onclick={onsave ?? onSave}>{t(onsave ? 'Save' : 'Download')}</button>
     </div>

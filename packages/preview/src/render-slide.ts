@@ -6913,7 +6913,16 @@ const renderSurface = (
   activeColorMap = getEffectiveColorMap(slide ?? surface.layout);
   activeDeckTextColor = resolveDeckBodyTextColor(slide ?? surface.layout) ?? '#000000';
   const position = slide ? getSlides(pres).indexOf(slide) : 0;
-  activeSlideNumber = String(getPresentationFirstSlideNumber(pres) + (position < 0 ? 0 : position));
+  // A template has no number of its own; the reference desktop app shows ‹#› there.
+  const isTemplate =
+    slide !== null &&
+    surface.layout !== null &&
+    [getSlideLayoutPartName(surface.layout), getSlideMasterPartName(surface.layout)].includes(
+      getSlidePartName(slide),
+    );
+  activeSlideNumber = isTemplate
+    ? '‹#›'
+    : String(getPresentationFirstSlideNumber(pres) + Math.max(0, position));
   const ctx: LayoutCtx = {
     group: null,
     groupReflected: false,

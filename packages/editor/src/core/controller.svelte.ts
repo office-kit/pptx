@@ -274,7 +274,7 @@ export class EditorController {
   } | null>(null);
   /** Master views always show it: their commands exist only there. */
   get ribbonVisible(): boolean {
-    return this.view.ribbon || this.masterView;
+    return this.view.ribbon || (this.masterView && this.viewMode !== 'slideMaster');
   }
   set ribbonVisible(ribbon: boolean) {
     this.view.save({ ribbon });
@@ -473,7 +473,8 @@ export class EditorController {
         layout ? (getSlideMasterPartName(layout) ?? first) : first,
         layout ? getSlideLayoutPartName(layout) : null,
       );
-    } else if (mode !== 'slideMaster') {
+    } else if (mode !== 'slideMaster' && this.doc.layoutTarget) {
+      this.doc.select({ kind: 'none', slideIndex: this.doc.selection.slideIndex });
       this.doc.layoutTarget = null;
     }
     this.viewMode = mode;
@@ -485,6 +486,8 @@ export class EditorController {
   }
   /** Selects a master (`layout` null) or one of its layouts in Slide Master view. */
   selectMasterCell(master: string | null, layout: string | null): void {
+    // Shape ids belong to the part that was open.
+    this.doc.select({ kind: 'none', slideIndex: this.doc.selection.slideIndex });
     this.doc.layoutTarget = { master, partName: layout };
   }
 

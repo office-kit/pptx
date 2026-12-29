@@ -13,6 +13,7 @@
   import BackgroundSection from './BackgroundSection.svelte';
   import SlideSection from './SlideSection.svelte';
   import LayoutSection from './LayoutSection.svelte';
+  import TemplateSection from './TemplateSection.svelte';
   import ChartSection from './ChartSection.svelte';
   import TableSection from './TableSection.svelte';
   import ImageSection from './ImageSection.svelte';
@@ -126,7 +127,9 @@
   });
 
   const backgroundPane = $derived(editor.propertiesPaneMode === 'background' || !objectSelected);
+  const templatePane = $derived(doc.layoutTarget !== null && !objectSelected);
   const selLabel = $derived.by(() => {
+    if (templatePane) return t('Template');
     if (backgroundPane) return t('Format Background');
     const sel = doc.selection;
     if (selectedVideo) return t('Format Video');
@@ -242,7 +245,9 @@
     role={isShape ? 'tabpanel' : undefined}
     aria-labelledby={isShape ? `format-tab-${activeTab}` : undefined}
   >
-    {#if backgroundPane}
+    {#if templatePane}
+      <div class="ok-scroll template"><TemplateSection /></div>
+    {:else if backgroundPane}
       <BackgroundSection extra={objectSelected ? undefined : selectionSections} />
     {:else if textOptions}
       <div class="text-options">
@@ -286,6 +291,7 @@
   .background-pane { overflow: hidden; min-height: 0; }
   .background-pane .panel-head { flex-shrink: 0; }
   .background-pane #format-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .template { overflow-y: auto; min-height: 0; }
   [hidden] {
     display: none;
   }

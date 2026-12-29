@@ -86,8 +86,8 @@ export const setSlideLayout = (slide: SlideData, layout: SlideLayoutData): void 
 /**
  * The slide layout this slide is bound to, or `null` if the slide has
  * no layout relationship. For a handle from `getTemplateSlide`, a layout is
- * bound to itself and a master to its first layout, so inherited properties
- * resolve through the master as they do on a slide.
+ * bound to itself and a master to its first layout (without that layout's shapes),
+ * so inherited properties resolve through the master as they do on a slide.
  */
 export const getSlideLayout = (slide: SlideData): SlideLayoutData | null => {
   const pkg = slide[INTERNAL_PACKAGE];
@@ -108,7 +108,11 @@ export const getSlideLayout = (slide: SlideData): SlideLayoutData | null => {
     [INTERNAL_PACKAGE]: pkg,
     [LAYOUT_PART_NAME]: layoutName,
     [LAYOUT_DOCUMENT]: doc,
-    [LAYOUT_PART]: readSlideLayoutPart(doc.root),
+    // A master is above its layouts and inherits none of their placeholders.
+    [LAYOUT_PART]:
+      slide[SLIDE_DOCUMENT].root.name.localName === 'sldMaster'
+        ? { ...readSlideLayoutPart(doc.root), shapes: [] }
+        : readSlideLayoutPart(doc.root),
   };
 };
 

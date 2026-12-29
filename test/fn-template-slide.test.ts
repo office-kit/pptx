@@ -8,6 +8,12 @@ import {
   addSlideTextBox,
   emu,
   findShapeById,
+  setParagraphAlignment,
+  isShapePlaceholder,
+  getShapeRunFormat,
+  getShapePlaceholderIdx,
+  getShapeRunFormatEffective,
+  getParagraphPropertiesEffective,
   getShapeBounds,
   getShapeDescription,
   getShapeId,
@@ -124,6 +130,74 @@ describe('getTemplateSlide', () => {
     const saved = named(open(await reload(pres), master), name)!;
     expect(getShapeBounds(saved)).toMatchObject({ x: 1000, y: 2000 });
     expect(getShapePlaceholderType(saved)).toBe('sldNum');
+  });
+
+  describe('placeholder text format', () => {
+    const slideFormat = (pres: PresentationData, type: 'title' | 'body') => {
+      const slide = getSlides(pres)[0]!;
+      const shape = getSlideShapes(slide).find((s) =>
+        type === 'title'
+          ? ['title', 'ctrTitle'].includes(getShapePlaceholderType(s) ?? '')
+          : isShapePlaceholder(s) && getShapePlaceholderIdx(s) === 1,
+      )!;
+      if (getShapeText(shape) === '') setShapeText(shape, 'Text');
+      return {
+        run: getShapeRunFormatEffective(pres, shape, 0, 0),
+        paragraph: getParagraphPropertiesEffective(pres, shape, 0),
+      };
+    };
+    const placeholder = (slide: SlideData, type: string) =>
+      getSlideShapes(slide).find((s) => getShapePlaceholderType(s) === type)!;
+
+    it('reaches the slides from the master title, and keeps the rest of the style', async () => {
+      const pres = await load();
+      const { master } = parts(pres);
+      const before = slideFormat(pres, 'title');
+      const title = placeholder(open(pres, master), 'title');
+      setShapeTextFormat(title, { size: 20, bold: true, color: '#C00000' });
+      setParagraphAlignment(title, 0, 'left');
+      const after = slideFormat(await reload(pres), 'title');
+      expect(after.run).toMatchObject({ size: 20, bold: true });
+      expect(after.run.color).not.toEqual(before.run.color);
+      expect(after.run.font).toEqual(before.run.font);
+      expect(after.paragraph.align).toBe('left');
+      // The prompt text keeps no format of its own that could hide the style.
+      const saved = placeholder(open(await reload(pres), master), 'title');
+      expect(getShapeRunFormat(saved, 0, 0)?.size).toBeUndefined();
+    });
+
+    it('formats only the outline level it was applied to', async () => {
+      const pres = await load();
+      const { master } = parts(pres);
+      const levels = () => {
+        const body = placeholder(open(pres, master), 'body');
+        return [0, 1, 2].map((i) => getShapeRunFormatEffective(pres, body, i, 0).size);
+      };
+      expect(levels()).toEqual([32, 28, 24]);
+      setShapeTextFormat(
+        placeholder(open(pres, master), 'body'),
+        { size: 14 },
+        { range: { start: 0, end: 5 } },
+      );
+      expect(levels()).toEqual([14, 28, 24]);
+    });
+
+    it('stays within the layout when a layout placeholder is formatted', async () => {
+      const pres = await load();
+      const { master, layout } = parts(pres);
+      setShapeTextFormat(placeholder(open(pres, layout), 'title'), { size: 26 });
+      expect(slideFormat(pres, 'title').run.size).toBe(26);
+      const title = placeholder(open(pres, master), 'title');
+      expect(getShapeRunFormatEffective(pres, title, 0, 0).size).toBe(44);
+    });
+
+    it('is not touched by moving a placeholder', async () => {
+      const pres = await load();
+      const { master } = parts(pres);
+      const before = slideFormat(pres, 'title');
+      setShapePosition(placeholder(open(pres, master), 'title'), emu(5), emu(6));
+      expect(slideFormat(pres, 'title')).toEqual(before);
+    });
   });
 
   it('leaves slides and other template parts unchanged', async () => {
