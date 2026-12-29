@@ -40,9 +40,10 @@ const config = {
       // The preview renderer lives in a companion workspace package; alias to
       // its source so the playground hot-reloads without a build step — and
       // so CI can build the site without first building the package's dist.
+      // Aliases match by prefix, so a subpath comes before its package.
+      '@office-kit/pptx-preview/fonts.css': '../packages/preview/fonts.css',
       '@office-kit/pptx-preview': '../packages/preview/src/index.ts',
-      // Same for the TSX DSL the REPL evaluates. The subpath comes first:
-      // aliases match by prefix, and the package alias would swallow it.
+      // Same for the TSX DSL the REPL evaluates.
       '@office-kit/pptx-dsl/jsx-runtime': '../packages/dsl/src/jsx-runtime.ts',
       '@office-kit/pptx-dsl': '../packages/dsl/src/index.ts',
       '@office-kit/pptx-editor': '../packages/editor/src/index.ts',
