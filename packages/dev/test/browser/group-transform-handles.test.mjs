@@ -39,7 +39,7 @@ import {
   setShapeRotation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage, settledBox } from '../helpers/editor.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 /** How far a screen reading may drift before it stops meaning what it says. */
 const SCREEN_SLACK = 4;
@@ -319,7 +319,7 @@ const scenario = (name, options) =>
         await selectChild(editor, depth, word, page);
         const handle = (name) => editor.getByRole('button', { name: word(name), exact: true });
         const button = (name) => editor.getByTitle(word(name), { exact: true });
-        await settledBox(handle('Resize se'));
+        await handle('Resize se').waitFor();
 
         // --- Resizing ------------------------------------------------------
         const anchorBefore = centreOf(await handle('Resize nw').boundingBox());
@@ -571,7 +571,7 @@ test(
       for (const id of frameIds) framesBefore.push(await geometryOf(preview, id));
       await selectChild(editor, depth, word, page);
       const handle = (name) => editor.getByRole('button', { name, exact: true });
-      await settledBox(handle('Resize se'));
+      await handle('Resize se').waitFor();
 
       // Inward along the diagonal and a long way past the anchor.
       const shoved = async () => {

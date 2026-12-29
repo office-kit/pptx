@@ -299,7 +299,6 @@
   // ---- Selection + gesture start ----------------------------------------
   function beginMove(e: PointerEvent, box: Box) {
     if (e.button !== 0 || cancelling) return;
-    pressedAt = { x: e.clientX, y: e.clientY };
     const selection = doc.selection;
     gestureSelection = selection;
     if (selection.kind === 'cell' && selection.shapeId === box.id) {
@@ -490,7 +489,8 @@
   }
 
   function textInterior(event: MouseEvent, box: Box): boolean {
-    if (getShapeKind(box.shape) !== 'shape' || !getShapeText(box.shape)) return false;
+    if (getShapeKind(box.shape) !== 'shape') return false;
+    if (!getShapeText(box.shape) && !placeholderPrompt(box)) return false;
     const point = localPoint({ x: event.clientX, y: event.clientY });
     const width = box.width / 100 * stageW, height = box.height / 100 * stageH;
     const dx = point.x * pxPerEmuX() - (box.left / 100 * stageW + width / 2);
@@ -932,13 +932,6 @@
     return type === null || type === 'body' || type === 'obj' ? 'Click to add text' : null;
   }
   const PROMPT_SIZE = 24;
-  const CLICK_SLOP = 4;
-  let pressedAt = { x: 0, y: 0 };
-  function clickPrompt(event: MouseEvent, box: Box) {
-    const moved = Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > CLICK_SLOP;
-    if (moved || event.shiftKey || lockedIds.has(box.id) || !placeholderPrompt(box)) return;
-    void editAtPointer(event, box);
-  }
 
   async function editAtPointer(event: MouseEvent, box: Box) {
     if (getShapeKind(box.shape) === 'group') {
@@ -1527,8 +1520,6 @@
         {#each boxes as box (box.id)}
           {@const isSel = selectedIds.has(box.id)}
           {@const prompt = placeholderPrompt(box)}
-          <!-- The keyboard edits through the canvas (Enter or F2 on the selected object). -->
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             class="hit"
             class:selected={isSel}
@@ -1537,7 +1528,6 @@
             tabindex="-1"
             onpointerdown={(e) => beginMove(e, box)}
             oncontextmenu={e => onContext(e, box)}
-            onclick={(e) => clickPrompt(e, box)}
             ondblclick={(e) => {
               e.stopPropagation();
               editAtPointer(e, box);

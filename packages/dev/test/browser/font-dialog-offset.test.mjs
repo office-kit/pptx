@@ -152,7 +152,7 @@ for (const discardInvalid of [false, true])
           await invalidDialog.getByRole('button', { name: 'Discard Change', exact: true }).click();
         }
         assert.equal(await offset.inputValue(), '');
-        await dialog.getByLabel('Font style', { exact: true }).selectOption('true:false');
+        await dialog.locator('select').first().selectOption('true:false');
         await dialog.getByRole('button', { name: 'OK', exact: true }).click();
         await saved();
         const pres = await loadPresentation(

@@ -81,26 +81,3 @@ export async function openComments(editor) {
       .click();
   return dialog;
 }
-
-/**
- * Waits until an object stops moving on screen. The canvas refits a frame or
- * more after a bar above it opens, so a position read before that is stale.
- */
-export async function settledBox(target) {
-  const sample = () =>
-    target.evaluate(async (node) => {
-      const read = () => {
-        const { x, y, width, height } = node.getBoundingClientRect();
-        return JSON.stringify([x, y, width, height]);
-      };
-      let last = read();
-      for (let still = 0; still < 10;) {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        const next = read();
-        still = next === last ? still + 1 : 0;
-        last = next;
-      }
-    });
-  await sample();
-  return target.boundingBox();
-}
