@@ -15,7 +15,7 @@ import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 import { openOutline } from '../helpers/editor.mjs';
 
-async function openOutline(dir) {
+async function openDeckInOutline(dir) {
   await copyFile(
     new URL('../../../../test/fixtures/minimal/one-text-slide.pptx', import.meta.url),
     join(dir, 'template.pptx'),
@@ -41,6 +41,15 @@ async function openOutline(dir) {
   };
 }
 
+/** Sets the Font dialog's style, `bold:italic`, on the outline's text selection. */
+async function setFontStyle(page, editor, style) {
+  await page.keyboard.press('Control+t');
+  const dialog = editor.getByRole('dialog', { name: 'Font', exact: true });
+  await dialog.locator('label', { hasText: 'Font style' }).locator('select').selectOption(style);
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+
 async function readDeck(preview) {
   return loadPresentation(
     new Uint8Array(await (await fetch(`${preview.url}/deck.pptx`)).arrayBuffer()),
@@ -48,17 +57,16 @@ async function readDeck(preview) {
 }
 
 test(
-  'outline Ribbon formats only selected spans across fields and undoes as one edit',
+  'outline shortcuts format only selected spans across fields and undoes as one edit',
   { timeout: 60000 },
   async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'office-outline-ribbon-'));
+    const dir = await mkdtemp(join(tmpdir(), 'office-outline-format-'));
     let preview;
     let browser;
-    let editor;
     let outline;
     let page;
     try {
-      ({ preview, browser, page, editor, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await title.focus();
       await title.evaluate((input) => window.selectEditorText(input, 2, input.textContent.length));
@@ -67,8 +75,7 @@ test(
       await page.keyboard.press('Shift+ArrowDown');
       await page.keyboard.press('Shift+ArrowDown');
       const before = (await waitForState(preview.url, () => true)).revision;
-      const bar = editor.locator('.ribbon .font-ribbon');
-      await bar.getByRole('button', { name: 'Bold', exact: true }).click();
+      await page.keyboard.press('Control+b');
       const formatted = await waitForState(preview.url, (state) => state.revision !== before);
       const readRuns = async () => {
         const pres = await readDeck(preview);
@@ -114,7 +121,7 @@ test(
 );
 
 test(
-  'outline Ribbon keeps pending caret formatting for newly typed text',
+  'outline Font dialog keeps pending caret formatting for newly typed text',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-outline-caret-format-'));
@@ -122,21 +129,15 @@ test(
     let browser;
     let editor;
     let outline;
+    let page;
     try {
-      ({ preview, browser, outline, editor } = await openOutline(dir));
+      ({ preview, browser, page, outline, editor } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await title.focus();
       await title.evaluate((input) =>
         window.selectEditorText(input, input.textContent.length, input.textContent.length),
       );
-      await editor
-        .locator('.ribbon .font-ribbon')
-        .getByRole('button', { name: 'Bold', exact: true })
-        .click();
-      await editor
-        .locator('.ribbon .font-ribbon')
-        .getByRole('button', { name: 'Italic', exact: true })
-        .click();
+      await setFontStyle(page, editor, 'true:true');
       const before = (await waitForState(preview.url, () => true)).revision;
       await title.press('Z');
       await waitForState(preview.url, (state) => state.revision !== before);
@@ -159,17 +160,16 @@ test(
 );
 
 test(
-  'outline Ribbon increases selected spans and preserves the caret size',
+  'outline shortcut increases selected spans and preserves the caret size',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-outline-font-size-'));
     let preview;
     let browser;
-    let editor;
     let outline;
     let page;
     try {
-      ({ preview, browser, page, outline, editor } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const readRuns = async () => {
         const pres = await readDeck(preview);
         return getSlides(pres).flatMap((slide) =>
@@ -187,11 +187,8 @@ test(
       await page.keyboard.press('Shift+ArrowDown');
       await page.keyboard.press('Shift+ArrowDown');
       const before = await readRuns();
-      const increase = editor
-        .locator('.ribbon .font-ribbon')
-        .getByRole('button', { name: 'Increase Font Size', exact: true });
       let revision = (await waitForState(preview.url, () => true)).revision;
-      await increase.click();
+      await page.keyboard.press('Control+Shift+Period');
       await waitForState(preview.url, (state) => state.revision !== revision);
       revision = (await waitForState(preview.url, () => true)).revision;
       const after = await readRuns();
@@ -219,7 +216,7 @@ test(
       await page.keyboard.press('Control+Shift+Period');
       await waitForState(preview.url, (state) => state.revision !== revision);
       revision = (await waitForState(preview.url, () => true)).revision;
-      await increase.click();
+      await page.keyboard.press('Control+Shift+Period');
       await waitForState(preview.url, (state) => state.revision !== revision);
       revision = (await waitForState(preview.url, () => true)).revision;
       await title.press('Z');

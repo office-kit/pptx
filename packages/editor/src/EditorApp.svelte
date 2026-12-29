@@ -7,6 +7,8 @@
   import { EditorController } from './core/controller.svelte.ts';
   import { setEditor } from './core/context.ts';
   import { watchFontLoads } from './core/font-loads.svelte.ts';
+  import type { TextFormatToggle } from './core/text-format-toggle.ts';
+  import { textTarget } from './core/text-target.svelte.ts';
   import { eventTarget } from './core/dom-root.ts';
   import { lazyModule, whenIdle } from './core/lazy.svelte.ts';
   import TopBar from './ui/TopBar.svelte';
@@ -87,12 +89,22 @@
     };
   });
   const doc = editor.doc;
-  const commentsOpen = $derived(['addSlideComment', 'setCommentText', 'removeSlideComment'].includes(editor.activeDialog ?? ''));
+  // Like the reference desktop app's Format pane, it follows the selection: an object shows
+  // its format, the slide shows Format Background. The pane itself is not there
+  // while the comments or the Selection Pane take its place.
+  const objectSelected = $derived(doc.selection.kind === 'shape' || doc.selection.kind === 'cell');
+  $effect(() => { editor.propertiesPaneMode = objectSelected ? 'selection' : 'background'; });
+  const commentsOpen = $derived(editor.activeDialog === 'addSlideComment');
   const slideEditing = $derived(isSlideEditingView(editor.viewMode));
   const navigationWidth = $derived(editor.viewMode === 'outline' ? editor.outlineWidth ?? 360 : editor.thumbnailWidth);
 
   const NUDGE = 18288; // 0.02in in EMU
   const NUDGE_BIG = 182880; // 0.2in
+
+  // The text being edited on the slide answers these keys itself; notes, the
+  // outline and selected objects or cells reach them here.
+  const STYLE_KEYS: ReadonlyMap<string, TextFormatToggle> = new Map([['b', 'bold'], ['i', 'italic'], ['u', 'underline']]);
+  const text = textTarget(editor);
 
   function onKeydown(e: KeyboardEvent) {
     if (e.isComposing || !editor.ownsEvent(e)) return;
@@ -104,6 +116,13 @@
     const target = eventTarget(e) as HTMLElement;
     const typing =
       target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
+
+    const style = mod && !e.altKey && !e.shiftKey ? STYLE_KEYS.get(e.key.toLowerCase()) : undefined;
+    if (style && !e.defaultPrevented && text.enabled && (!typing || target.isContentEditable)) {
+      e.preventDefault();
+      text.toggle(style);
+      return;
+    }
 
     // Menu-bar shortcuts (⌘T, ⇧⌘N, ⌥⌘G, ⌘1 …) run in MenuBar; this keymap
     // keeps undo, the clipboard, Select All, deletion, nudging and Escape.
@@ -278,8 +297,10 @@
       <d.FontDialog />
     {:else if editor.activeDialog === 'paragraph'}
       <d.ParagraphDialog properties={targetParagraphProperties(editor)} apply={(edit) => editTargetParagraphs(editor, edit)} onclose={() => editor.closeDialog()} />
-    {:else}
-      <d.CommandDialog id={editor.activeDialog} />
+    {:else if editor.activeDialog === 'altText'}
+      <d.AltTextDialog />
+    {:else if editor.activeDialog === 'properties'}
+      <d.PropertiesDialog />
     {/if}
   {/if}
   {#if editor.contextMenu}

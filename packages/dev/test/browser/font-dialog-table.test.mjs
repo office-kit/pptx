@@ -68,8 +68,9 @@ test(
       await cell(1, 1).click();
       await cell(1, 2).click({ modifiers: ['Shift'] });
       assert.equal(await editor.locator('.cell-grid button[aria-pressed="true"]').count(), 2);
-      const home = editor.getByRole('tabpanel', { name: 'Home', exact: true });
-      const bold = home.getByRole('button', { name: 'Bold', exact: true });
+      const bold = editor
+        .locator('.selection-toolbar')
+        .getByRole('button', { name: 'Bold', exact: true });
       assert.equal(await bold.isEnabled(), true);
       await bold.click();
       await saved();
@@ -80,7 +81,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(await readCells(), before);
-      // The reference desktop app opens the Font dialog with Cmd+T; the Home ribbon has no Font button.
+      // The reference desktop app opens the Font dialog with Cmd+T.
       await page.keyboard.press('ControlOrMeta+t');
       const dialog = editor.getByRole('dialog', { name: 'Font', exact: true });
       await dialog.waitFor();

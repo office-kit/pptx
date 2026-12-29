@@ -6,27 +6,26 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlideAnimations, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
-// The emphasis effects' own Effect Options (Spin's direction and amount,
-// Grow/Shrink's direction and size, Transparency's amount, the colour of the
-// colour effects) in the ribbon menu and the animation pane, in English and
-// Japanese; a new preset taking its own duration; and the Emphasis Effects
-// gallery a narrow ribbon collapses to.
+// The effects' own options (Spin's direction and amount, Grow/Shrink's
+// direction and size, Transparency's amount, the colour of the colour effects)
+// in the animation pane, in English and Japanese, and a new preset taking its
+// own duration.
 const DECK = `import {Presentation,Slide,Shape} from '@office-kit/pptx-dsl';export default <Presentation><Slide><Shape preset="rect" x={1} y={1} width={3} height={1} text="One" /></Slide></Presentation>`;
 
-const open = async (width = 1512) => {
+const open = async () => {
   const dir = await mkdtemp(join(tmpdir(), 'office-effect-options-'));
   const file = join(dir, 'deck.tsx');
   await writeFile(file, DECK);
   const preview = await startPreview(file);
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1512, height: 900 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(preview.url + '/editor');
   await page.getByText('Saved to this project', { exact: true }).waitFor();
-  const panel = page.locator('#ribbon-panel');
+  const pane = page.locator('section[data-animation-pane]');
   const steps = async () =>
     getSlideAnimations(
       getSlides(
@@ -45,117 +44,99 @@ const open = async (width = 1512) => {
     }
     throw new Error('The edit was not saved');
   };
-  const button = (name) => panel.getByRole('button', { name, exact: true });
-  const menuItems = () =>
-    page
-      .getByRole('menu')
-      .locator('[role^=menuitem]')
-      .evaluateAll((nodes) =>
-        nodes.map((node) => ({
-          name: (node.getAttribute('aria-label') ?? node.textContent).replace('✓', '').trim(),
-          checked: node.getAttribute('aria-checked') === 'true',
-        })),
-      );
-  const tile = async (gallery, name) => {
-    const radio = panel
-      .getByRole('radiogroup', { name: gallery, exact: true })
-      .getByRole('radio', { name, exact: true });
-    // Back to the gallery's start, then forward a page at a time.
-    const previous = button(`Previous ${gallery} gallery`);
-    while ((await radio.count()) === 0 && (await previous.count()) > 0) await previous.click();
-    while ((await radio.count()) === 0) await button(`Next ${gallery} gallery`).click();
-    return radio;
+  const list = (name) => pane.getByRole('combobox', { name, exact: true });
+  const options = async (name) =>
+    (await list(name).locator('option').allTextContents()).map((text) => text.trim());
+  const shown = (name) => list(name).evaluate((node) => node.selectedOptions[0].textContent.trim());
+  const choose = (name, label) => changed(() => list(name).selectOption({ label }));
+  const setEffect = (effect) => changed(() => list('Effect 1').selectOption(effect));
+  const add = async (effect) => {
+    await list('New effect').selectOption(effect);
+    await changed(() => pane.getByRole('button', { name: 'Add animation', exact: true }).click());
   };
   const close = async () => {
     await browser.close();
     await preview.close();
     await rm(dir, { recursive: true, force: true });
   };
-  await page.locator('.hit').first().click();
-  await page.getByRole('tab', { name: 'Animations', exact: true }).click();
-  return { page, panel, errors, steps, changed, button, menuItems, tile, close };
+  await openSlideFormat(page);
+  return {
+    page,
+    pane,
+    errors,
+    steps,
+    changed,
+    list,
+    options,
+    shown,
+    choose,
+    setEffect,
+    add,
+    close,
+  };
 };
 
 test(
-  'the emphasis effects offer their own Effect Options and write them',
+  'the emphasis effects offer their own options and write them',
   { timeout: 300000 },
   async () => {
     const ui = await open();
-    const { page, panel, steps, changed, button, menuItems, tile } = ui;
+    const { page, pane, steps, changed, list, options, shown, choose, setEffect } = ui;
     try {
-      const choose = async (name) => {
-        await button('Effect Options').click();
-        await changed(() => page.getByRole('menuitemradio', { name, exact: true }).click());
-      };
-      const checked = async () => {
-        await button('Effect Options').click();
-        const names = (await menuItems()).filter((item) => item.checked).map((item) => item.name);
-        await button('Effect Options').click();
-        return names;
-      };
-
-      await changed(async () => (await tile('Emphasis Effects', 'Spin')).click());
-      await button('Effect Options').click();
-      assert.deepEqual(
-        (await menuItems()).map((item) => item.name),
-        [
-          'Clockwise',
-          'Counterclockwise',
-          'Quarter Spin',
-          'Half Spin',
-          'Full Spin',
-          'Two Spins',
-          'As One Object',
-          'All at Once',
-          'By Paragraph',
-        ],
-      );
-      assert.deepEqual(
-        await panel
-          .getByRole('menu', { name: 'Effect Options' })
-          .locator('.heading')
-          .allTextContents(),
-        ['Direction', 'Amount', 'Sequence'],
-      );
-      await button('Effect Options').click();
-      await choose('Counterclockwise');
-      await choose('Quarter Spin');
+      await ui.add('spin');
+      assert.deepEqual(await options('Direction 1'), ['Clockwise', 'Counterclockwise']);
+      assert.deepEqual(await options('Amount 1'), [
+        'Quarter Spin',
+        'Half Spin',
+        'Full Spin',
+        'Two Spins',
+      ]);
+      assert.deepEqual(await options('Sequence 1'), [
+        'As One Object',
+        'All at Once',
+        'By Paragraph',
+      ]);
+      await choose('Direction 1', 'Counterclockwise');
+      await choose('Amount 1', 'Quarter Spin');
       let [step] = await steps();
       assert.deepEqual(
         [step.effect, step.spinDirection, step.spinDegrees],
         ['spin', 'counterclockwise', 90],
       );
-      assert.deepEqual(await checked(), ['Counterclockwise', 'Quarter Spin', 'As One Object']);
+      assert.equal(await shown('Direction 1'), 'Counterclockwise');
+      assert.equal(await shown('Amount 1'), 'Quarter Spin');
 
-      await changed(async () => (await tile('Emphasis Effects', 'Grow/Shrink')).click());
-      await choose('Horizontal');
-      await choose('Huge');
+      await setEffect('growShrink');
+      await choose('Direction 1', 'Horizontal');
+      await choose('Amount 1', 'Huge');
       [step] = await steps();
       assert.deepEqual([step.scaleDirection, step.scalePercent], ['horizontal', 400]);
-      assert.deepEqual(await checked(), ['Horizontal', 'Huge', 'As One Object']);
 
-      await changed(async () => (await tile('Emphasis Effects', 'Transparency')).click());
-      await choose('75%');
+      await setEffect('transparency');
+      await choose('Amount 1', '75%');
       [step] = await steps();
       assert.equal(step.transparencyPercent, 75);
 
       // A colour effect's options are the palette: a standard colour, then a
       // tint of a theme colour, each written and shown as the one chosen.
-      await changed(async () => (await tile('Emphasis Effects', 'Fill Color')).click());
-      await button('Effect Options').click();
-      const palette = page.getByRole('menu', { name: 'Effect Options' });
+      await setEffect('fillColor');
+      assert.equal(await list('Sequence 1').count(), 0, 'it colours the shape itself');
+      const palette = page.getByRole('menu', { name: 'Color 1', exact: true });
+      const swatch = (name) => palette.getByRole('menuitemradio', { name, exact: true });
+      const openPalette = () => pane.getByRole('button', { name: 'Color 1', exact: true }).click();
+      await openPalette();
       assert.deepEqual(
         await palette
           .getByRole('group')
           .evaluateAll((groups) => groups.map((g) => g.getAttribute('aria-label'))),
         ['Theme Colors', 'Standard Colors'],
       );
-      await button('Effect Options').click();
-      await choose('Red');
+      await changed(() => swatch('Red').click());
       [step] = await steps();
       assert.equal(step.color, '#FF0000');
-      assert.deepEqual(await checked(), ['Red']);
-      await choose('Accent 1, Lighter 80%');
+      await openPalette();
+      assert.equal(await swatch('Red').getAttribute('aria-checked'), 'true');
+      await changed(() => swatch('Accent 1, Lighter 80%').click());
       [step] = await steps();
       assert.deepEqual(step.color, {
         color: 'scheme:accent1',
@@ -164,7 +145,11 @@ test(
           { kind: 'lumOff', value: 0.8 },
         ],
       });
-      assert.deepEqual(await checked(), ['Accent 1, Lighter 80%']);
+      await openPalette();
+      assert.equal(await swatch('Accent 1, Lighter 80%').getAttribute('aria-checked'), 'true');
+      await changed(() => swatch('Blue').click());
+      [step] = await steps();
+      assert.equal(step.color, '#0070C0');
       assert.deepEqual(ui.errors, []);
     } finally {
       await ui.close();
@@ -177,41 +162,31 @@ test(
   { timeout: 300000 },
   async () => {
     const ui = await open();
-    const { panel, steps, changed, button, tile } = ui;
+    const { pane, steps, changed, choose, setEffect } = ui;
     try {
-      const duration = panel.getByRole('spinbutton', { name: 'Duration', exact: true });
-      await changed(async () => (await tile('Entrance Effects', 'Fade')).click());
-      assert.equal(await duration.inputValue(), '0.50');
-      await changed(async () => {
-        await duration.fill('3');
-        await duration.press('Enter');
-      });
+      const duration = pane.getByRole('spinbutton', { name: 'Duration (ms) 1', exact: true });
+      const setDuration = (value) =>
+        changed(async () => {
+          await duration.fill(value);
+          await duration.press('Enter');
+        });
+      await ui.add('fadeIn');
+      assert.equal(await duration.inputValue(), '500');
+      await setDuration('3000');
       assert.equal((await steps())[0].durationMs, 3000);
       // Shape's default is two seconds, whatever the effect before it ran for.
-      await changed(async () => (await tile('Entrance Effects', 'Shape')).click());
+      await setEffect('shapeIn');
       assert.equal((await steps())[0].durationMs, 2000);
-      assert.equal(await duration.inputValue(), '2.00');
-      await changed(async () => {
-        await duration.fill('4');
-        await duration.press('Enter');
-      });
+      assert.equal(await duration.inputValue(), '2000');
+      await setDuration('4000');
       // An option of the same preset keeps it.
-      await button('Effect Options').click();
-      await changed(() =>
-        ui.page.getByRole('menuitemradio', { name: 'Diamond', exact: true }).click(),
-      );
+      await choose('Shapes 1', 'Diamond');
       assert.deepEqual(
         (await steps()).map((step) => [step.effect, step.shape, step.durationMs]),
         [['shapeIn', 'diamond', 4000]],
       );
-      // So does an exit picked from the gallery: its own default.
-      await button('Exit Effects').click();
-      await changed(() =>
-        panel
-          .getByRole('dialog', { name: 'Exit Effects', exact: true })
-          .getByRole('radio', { name: 'Bounce', exact: true })
-          .click(),
-      );
+      // An exit takes its own default too.
+      await setEffect('bounceOut');
       assert.equal((await steps())[0].durationMs, 2000);
       assert.deepEqual(ui.errors, []);
     } finally {
@@ -220,121 +195,21 @@ test(
   },
 );
 
-test('the animation pane offers the same options', { timeout: 300000 }, async () => {
+test('Japanese: the emphasis options and their headings', { timeout: 300000 }, async () => {
   const ui = await open();
-  const { page, steps, changed, tile } = ui;
+  const { page, options, changed, list } = ui;
   try {
-    await changed(async () => (await tile('Emphasis Effects', 'Spin')).click());
-    await ui.button('Animation Pane').click();
-    const pane = page.locator('section[data-animation-pane]');
-    await changed(() =>
-      pane
-        .getByRole('combobox', { name: 'Amount 1', exact: true })
-        .selectOption({ label: 'Half Spin' }),
-    );
-    await changed(() =>
-      pane
-        .getByRole('combobox', { name: 'Direction 1', exact: true })
-        .selectOption({ label: 'Counterclockwise' }),
-    );
-    let [step] = await steps();
-    assert.deepEqual([step.spinDirection, step.spinDegrees], ['counterclockwise', 180]);
-
-    await changed(async () => (await tile('Emphasis Effects', 'Line Color')).click());
-    await pane.getByRole('button', { name: 'Color 1', exact: true }).click();
-    await changed(() => page.getByRole('menuitemradio', { name: 'Blue', exact: true }).click());
-    [step] = await steps();
-    assert.deepEqual([step.effect, step.color], ['lineColor', '#0070C0']);
-    assert.deepEqual(ui.errors, []);
-  } finally {
-    await ui.close();
-  }
-});
-
-test('Japanese: the emphasis options and the gallery headings', { timeout: 300000 }, async () => {
-  const ui = await open();
-  const { page, panel, changed, menuItems, tile } = ui;
-  try {
-    await changed(async () => (await tile('Emphasis Effects', 'Grow/Shrink')).click());
+    await ui.add('growShrink');
     await setLanguage(page, 'ja');
-    await page.getByRole('tab', { name: 'アニメーション', exact: true }).click();
-    await panel.getByRole('button', { name: '効果のオプション', exact: true }).click();
-    assert.deepEqual(
-      (await menuItems()).map((item) => item.name),
-      [
-        '両方向',
-        '水平方向',
-        '垂直方向',
-        '極小',
-        '小',
-        '大',
-        '特大',
-        '1 つのオブジェクトとして',
-        'すべて同時',
-        '段落別',
-      ],
-    );
-    assert.deepEqual(
-      await panel
-        .getByRole('menu', { name: '効果のオプション' })
-        .locator('.heading')
-        .allTextContents(),
-      ['方向', '量', '連続'],
-    );
-    await panel.getByRole('button', { name: '効果のオプション', exact: true }).click();
+    assert.deepEqual(await options('方向 1'), ['両方向', '水平方向', '垂直方向']);
+    assert.deepEqual(await options('量 1'), ['極小', '小', '大', '特大']);
+    assert.deepEqual(await options('連続 1'), ['1 つのオブジェクトとして', 'すべて同時', '段落別']);
     // Spin's, too.
-    await changed(async () =>
-      panel
-        .getByRole('radiogroup', { name: '強調効果', exact: true })
-        .getByRole('radio', { name: 'スピン', exact: true })
-        .click(),
-    );
-    await panel.getByRole('button', { name: '効果のオプション', exact: true }).click();
-    assert.deepEqual(
-      (await menuItems()).slice(0, 6).map((item) => item.name),
-      ['時計回り', '反時計回り', '4 分の 1 回転', '半回転', '1 回転', '2 回転'],
-    );
+    await changed(() => list('効果 1').selectOption({ label: 'スピン' }));
+    assert.deepEqual(await options('方向 1'), ['時計回り', '反時計回り']);
+    assert.deepEqual(await options('量 1'), ['4 分の 1 回転', '半回転', '1 回転', '2 回転']);
     assert.deepEqual(ui.errors, []);
   } finally {
     await ui.close();
   }
 });
-
-test(
-  'a narrow ribbon collapses Emphasis Effects into the same gallery popover',
-  { timeout: 300000 },
-  async () => {
-    const ui = await open(1200);
-    const { panel, steps, changed, button } = ui;
-    try {
-      await button('Emphasis Effects').click();
-      const gallery = panel.getByRole('dialog', { name: 'Emphasis Effects', exact: true });
-      assert.deepEqual(
-        await gallery
-          .getByRole('radiogroup')
-          .evaluateAll((groups) => groups.map((g) => g.getAttribute('aria-label'))),
-        ['Basic', 'Subtle', 'Moderate', 'Exciting'],
-      );
-      assert.equal(await gallery.getByRole('radio').count(), 24);
-      // The reference desktop app's 387 pt popover of 76 × 90 pt tiles, five to a row.
-      const box = await gallery.boundingBox();
-      assert.equal(Math.round(box.width), 387);
-      const tiles = await gallery.getByRole('radio').evaluateAll((radios) =>
-        radios.slice(0, 6).map((radio) => {
-          const r = radio.getBoundingClientRect();
-          return [Math.round(r.width), Math.round(r.height), Math.round(r.top)];
-        }),
-      );
-      assert.deepEqual(
-        tiles.map(([w, h]) => [w, h]),
-        Array.from({ length: 6 }, () => [76, 90]),
-      );
-      assert.equal(new Set(tiles.slice(0, 5).map(([, , top]) => top)).size, 1, 'five to a row');
-      await changed(() => gallery.getByRole('radio', { name: 'Teeter', exact: true }).click());
-      assert.equal((await steps())[0].effect, 'teeter');
-      assert.deepEqual(ui.errors, []);
-    } finally {
-      await ui.close();
-    }
-  },
-);

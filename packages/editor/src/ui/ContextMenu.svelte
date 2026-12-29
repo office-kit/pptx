@@ -127,7 +127,7 @@
     return { label: locked ? 'Unlock' : 'Lock', sep: true, disabled: !shapes.length, run: () => editor.lockObjects(shapes, !locked) };
   }
 
-  const newComment = (): Item => ({ label: 'New Comment', accel: '⇧⌘M', run: () => editor.runOrPrompt('addSlideComment') });
+  const newComment = (): Item => ({ label: 'New Comment', accel: '⇧⌘M', run: () => editor.openDialog('addSlideComment') });
 
   // Font... / Paragraph... / Bullets ▸ / Numbering ▸ act on the selected text
   // range while editing, or on every paragraph of the selected cells.
@@ -224,7 +224,7 @@
       lockItem(editor.selectedShapes()),
       text
         ? { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !text.hasSelection, reason: 'Select the text to link first.', run: text.hyperlink }
-        : { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !editor.canRun('setTableCellClickAction'), run: () => editor.runOrPrompt('setTableCellClickAction') },
+        : { label: 'Hyperlink...', accel: '⌘K', sep: true, disabled: !editor.canRun('setTableCellClickAction'), run: () => editor.openDialog('setTableCellClickAction') },
       newComment(),
     ];
   }
@@ -232,17 +232,16 @@
   function pictureItems(shapes: readonly SlideShapeData[]): Item[] {
     return [
       ...clipboardItems(undefined),
-      { label: 'Replace image', sep: true, run: () => editor.runOrPrompt('setShapeImage') },
+      { label: 'Replace image', sep: true, run: () => editor.openDialog('setShapeImage') },
       ...formatClipboardItems(),
       reorderItem(),
       ...arrangeItems(),
       lockItem(shapes),
-      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.runOrPrompt('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
-      { label: 'View Alt Text...', run: () => editor.runOrPrompt('setShapeDescription'), disabled: !editor.canRun('setShapeDescription') },
-      { label: 'Crop', accel: '⇧C', run: () => editor.runOrPrompt('setShapeImageCrop'), disabled: !editor.canRun('setShapeImageCrop') },
+      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.openDialog('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
+      { label: 'View Alt Text...', run: () => editor.activeDialog = 'altText', disabled: !editor.canRun('setShapeDescription') },
+      { label: 'Crop', accel: '⇧C', run: () => editor.openDialog('setShapeImageCrop'), disabled: !editor.canRun('setShapeImageCrop') },
       { label: 'Size and Position...', run: () => editor.showShapeFormat('size') },
       { label: 'Format Picture...', accel: '⇧⌘1', sep: true, run: () => editor.showShapeFormat() },
-      { label: 'Action Settings...', sep: true, run: () => editor.runOrPrompt('setShapeClickAction'), disabled: !editor.canRun('setShapeClickAction') },
       newComment(),
     ];
   }
@@ -261,8 +260,8 @@
       reorderItem(),
       ...arrangeItems(),
       lockItem(shapes),
-      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.runOrPrompt('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
-      { label: 'View Alt Text...', run: () => editor.runOrPrompt('setShapeDescription'), disabled: !editor.canRun('setShapeDescription') },
+      { label: 'Hyperlink...', accel: '⌘K', sep: true, run: () => editor.openDialog('setShapeHyperlink'), disabled: !editor.canRun('setShapeHyperlink') },
+      { label: 'View Alt Text...', run: () => editor.activeDialog = 'altText', disabled: !editor.canRun('setShapeDescription') },
     );
     if (shapes.length) {
       list.push(
@@ -272,7 +271,6 @@
     }
     list[list.length - 1]!.sep = true;
     list.push(
-      { label: 'Action Settings...', sep: true, run: () => editor.runOrPrompt('setShapeClickAction'), disabled: !editor.canRun('setShapeClickAction') },
       newComment(),
     );
     return list;
@@ -512,7 +510,6 @@
                   </button>
                 {/each}
               </div>
-              <div class="ctx-sep" role="separator"></div>
             {/if}
             {#each rows as child (child.label)}
               <button class="ctx-item" role={child.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={child.checked} aria-label={t(child.label)} title={child.disabled && child.reason ? t(child.reason) : undefined} tabindex="-1" disabled={child.disabled} onclick={() => activate(child)}>

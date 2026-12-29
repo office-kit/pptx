@@ -45,7 +45,7 @@ test(
       await input.waitFor();
       await input.press('Escape');
       await input.waitFor({ state: 'detached' });
-      await editor.getByRole('button', { name: 'Increase Font Size', exact: true }).click();
+      await page.keyboard.press('Control+Shift+Period');
       await saved();
       assert.deepEqual(await sizes(), [24, 48]);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();

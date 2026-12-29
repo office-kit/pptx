@@ -1,5 +1,4 @@
 import { expandFormatSections } from '../helpers/format-pane.mjs';
-import { openArrange } from '../helpers/ribbon.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { chooseObjectMenu, chooseSlideMenu, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'format tabs isolate controls, retain editing state and support keyboard navigation',
@@ -95,21 +94,13 @@ test(
       await paint.press('ArrowLeft');
       assert.equal(await size.getAttribute('aria-selected'), 'true');
       await editor.getByRole('button', { name: 'Close Format Shape', exact: true }).click();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
-      assert.equal(await editor.getByRole('dialog', { name: 'Drawing', exact: true }).count(), 0);
+      await chooseSlideMenu(editor, 'Selection Pane...');
       await editor.getByRole('button', { name: 'Close Selection Pane', exact: true }).click();
       assert.equal(await tabs.isVisible(), false);
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'More Rotation Options...', exact: true }).click();
+      await chooseObjectMenu(editor, editor.locator('.hit'), 'Size and Position...');
       assert.equal(await size.getAttribute('aria-selected'), 'true');
       assert.equal(
-        await editor
-          .getByRole('spinbutton', { name: 'Rotation', exact: true })
-          .evaluate((el) => el === document.activeElement),
+        await editor.getByRole('spinbutton', { name: 'Rotation', exact: true }).isVisible(),
         true,
       );
       await setLanguage(editor, 'ja');

@@ -43,12 +43,9 @@ for (const locale of ['en', 'ja']) {
         );
         await page.goto(preview.url);
         const editor = page.frameLocator('#editor-frame');
-        const labels =
-          locale === 'en'
-            ? { view: 'View', outline: 'Outline View' }
-            : { view: '表示', outline: 'アウトライン表示' };
+        const outlineName = locale === 'en' ? 'Outline View' : 'アウトライン表示';
         await openOutline(editor);
-        const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
+        const outline = editor.getByRole('navigation', { name: outlineName, exact: true });
         const title = outline.getByRole('textbox').first();
         await title.focus();
         const detached = await title.elementHandle();
@@ -66,7 +63,7 @@ for (const locale of ['en', 'ja']) {
   );
 }
 
-test('canvas selection releases the outline ribbon range', { timeout: 60000 }, async () => {
+test('canvas selection releases the outline text range', { timeout: 60000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'office-outline-canvas-'));
   let preview, browser;
   try {
@@ -96,7 +93,7 @@ test('canvas selection releases the outline ribbon range', { timeout: 60000 }, a
     await page.mouse.click(bodyHit.x + 2, bodyHit.y + 2);
     const before = (await waitForState(preview.url, () => true)).revision;
     await editor
-      .locator('.ribbon .font-ribbon')
+      .locator('.selection-toolbar')
       .getByRole('button', { name: 'Bold', exact: true })
       .click();
     await waitForState(preview.url, (state) => state.revision !== before);

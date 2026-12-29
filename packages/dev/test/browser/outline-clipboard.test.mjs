@@ -45,7 +45,6 @@ for (const locale of ['en', 'ja'])
         await installRichTextSelection(page);
         await page.goto(preview.url);
         const editor = page.frameLocator('#editor-frame');
-        const view = locale === 'en' ? 'View' : '表示';
         const outlineName = locale === 'en' ? 'Outline View' : 'アウトライン表示';
         await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: outlineName, exact: true });

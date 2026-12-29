@@ -99,12 +99,12 @@
   onpointerdown={(event) => event.stopPropagation()}
 >
   {#if kinds.picture}
-    <button class="tool wide" disabled={locked || !editor.canRun('setShapeImage')} onclick={() => editor.runOrPrompt('setShapeImage')}><Icon name="replace" size={18} />{t('Replace')}</button>
-    {@render action('Crop', 'crop', () => editor.runOrPrompt('setShapeImageCrop'), { disabled: !editor.canRun('setShapeImageCrop') })}
-    {@render action('Alt Text', 'alt-text', () => editor.runOrPrompt('setShapeDescription'), { disabled: !editor.canRun('setShapeDescription') })}
+    <button class="tool wide" disabled={locked || !editor.canRun('setShapeImage')} onclick={() => editor.openDialog('setShapeImage')}><Icon name="replace" size={18} />{t('Replace')}</button>
+    {@render action('Crop', 'crop', () => editor.openDialog('setShapeImageCrop'), { disabled: !editor.canRun('setShapeImageCrop') })}
+    {@render action('Alt Text', 'alt-text', () => (editor.activeDialog = 'altText'), { disabled: !editor.canRun('setShapeDescription') })}
     <span class="sep"></span>
   {:else if kinds.chart}
-    <button class="tool wide" disabled={!editor.canRun('setChartSpec')} onclick={() => editor.runOrPrompt('setChartSpec')}><Icon name="chart" size={18} />{t('Edit Data')}</button>
+    <button class="tool wide" disabled={!editor.canRun('setChartSpec')} onclick={() => editor.openDialog('setChartSpec')}><Icon name="chart" size={18} />{t('Edit Data')}</button>
     <span class="sep"></span>
   {/if}
   {#if kinds.outlined}

@@ -1,4 +1,3 @@
-import { openArrange } from '../helpers/ribbon.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,7 +27,7 @@ import {
 } from '@office-kit/pptx';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { chooseObjectMenu, chooseSlideMenu, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'selection pane names, visibility, nested selection and undo persist in both languages',
@@ -93,10 +92,7 @@ test(
           )[0],
         );
       await saved();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
+      await chooseSlideMenu(editor, 'Selection Pane...');
       let pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
       assert.deepEqual(await pane.locator('.name').allTextContents(), ['Third', 'Group']);
       assert.equal(await pane.getByRole('button', { name: 'Show All', exact: true }).count(), 0);
@@ -127,23 +123,19 @@ test(
         getShapeBounds((await state()).find((shape) => getShapeName(shape) === 'Third')),
         fixed,
       );
-      await openArrange(editor);
-      assert.equal(
-        await editor.getByRole('menuitem', { name: 'Align', exact: true }).isDisabled(),
-        true,
-      );
-      assert.equal(
-        await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).isDisabled(),
-        true,
-      );
-      await page.keyboard.press('Escape');
-      const drawingMenu = editor.getByRole('dialog', { name: 'Drawing', exact: true });
-      if (await drawingMenu.isVisible()) await page.keyboard.press('Escape');
       await pane.getByRole('button', { name: 'Close Selection Pane', exact: true }).click();
       await editor.locator('.hit.selected').click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Format Shape...', exact: true }).click();
       await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
       await expandFormatSections(editor, 'Size', 'Position');
+      const arrange = editor.getByRole('region', { name: 'Arrange', exact: true });
+      for (const name of ['Align left', 'Flip Horizontal', 'Flip Vertical'])
+        assert.equal(await arrange.getByRole('button', { name, exact: true }).isDisabled(), true);
+      const selectThird = async () => {
+        await chooseSlideMenu(editor, 'Selection Pane...');
+        await pane.getByRole('button', { name: 'Third', exact: true }).click();
+        await chooseObjectMenu(editor, editor.locator('.hit.selected'), 'Size and Position...');
+      };
       for (const name of [
         'Horizontal position',
         'Vertical position',
@@ -162,10 +154,9 @@ test(
         await editor.getByRole('checkbox', { name: 'Lock aspect ratio', exact: true }).isDisabled(),
         true,
       );
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
+      // The shortcut opens the pane without dropping the selection.
+      await page.keyboard.press('Meta+Alt+KeyU');
+      await pane.waitFor();
       await hit.dblclick();
       await editor.locator('.canvas-shell [contenteditable="true"]').waitFor();
       await page.keyboard.press('Escape');
@@ -187,17 +178,15 @@ test(
         .getByRole('button', { name: 'Group', exact: true })
         .click({ modifiers: ['Shift'] });
       await pane.getByRole('button', { name: 'Close Selection Pane', exact: true }).click();
-      const reference = editor.getByRole('combobox', { name: 'Alignment reference', exact: true });
+      const reference = arrange.getByRole('combobox', { name: 'Alignment reference', exact: true });
+      const distribute = arrange.getByRole('button', {
+        name: 'Distribute horizontally',
+        exact: true,
+      });
+      await reference.selectOption('selection');
+      assert.equal(await distribute.isDisabled(), true);
       await reference.selectOption('slide');
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Align', exact: true }).click();
-      assert.equal(
-        await editor
-          .getByRole('menuitemradio', { name: 'Align to Slide' })
-          .getAttribute('aria-checked'),
-        'true',
-      );
-      await editor.getByRole('menuitem', { name: 'Distribute Horizontally', exact: true }).click();
+      await distribute.click();
       await saved();
       const distributed = new Map(
         (await state()).map((shape) => [getShapeName(shape), getShapeBounds(shape)]),
@@ -208,19 +197,8 @@ test(
       assert.ok(Math.abs(boxes[1].x - boxes[0].x - boxes[0].w - gap) <= 1);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Align', exact: true }).click();
-      await editor.getByRole('menuitemradio', { name: 'Align Selected Objects' }).click();
-      assert.equal(await reference.inputValue(), 'selection');
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
-      await pane.getByRole('button', { name: 'Third', exact: true }).click();
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Align', exact: true }).focus();
-      await page.keyboard.press('ArrowRight');
-      await editor.getByRole('menuitem', { name: 'Align Right', exact: true }).click();
+      await selectThird();
+      await arrange.getByRole('button', { name: 'Align right', exact: true }).click();
       await saved();
       assert.ok(
         getShapeBounds((await state()).find((shape) => getShapeName(shape) === 'Third')).x >
@@ -228,53 +206,40 @@ test(
       );
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'More Rotation Options...', exact: true }).click();
       const rotationInput = editor.getByRole('spinbutton', { name: 'Rotation', exact: true });
-      assert.equal(await rotationInput.evaluate((input) => input === document.activeElement), true);
       await editor
         .locator('.geometry summary')
         .filter({ hasText: /^Size$/ })
         .click();
       assert.equal(await rotationInput.isVisible(), false);
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'More Rotation Options...', exact: true }).click();
-      assert.equal(await rotationInput.evaluate((input) => input === document.activeElement), true);
+      await expandFormatSections(editor, 'Size');
       await rotationInput.fill('37');
       await rotationInput.press('Tab');
       await saved();
-      assert.equal(
-        getShapeRotation((await state()).find((shape) => getShapeName(shape) === 'Third')),
-        37,
-      );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      const thirdNow = async () => (await state()).find((shape) => getShapeName(shape) === 'Third');
+      assert.equal(getShapeRotation(await thirdNow()), 37);
+      const flipped = async () => {
+        const flip = getShapeFlip(await thirdNow());
+        return [!!flip?.horizontal, !!flip?.vertical];
+      };
+      assert.deepEqual(await flipped(), [false, false]);
+      await arrange.getByRole('button', { name: 'Flip Horizontal', exact: true }).click();
       await saved();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Rotate Right 90°', exact: true }).click();
+      assert.deepEqual(await flipped(), [true, false]);
+      await arrange.getByRole('button', { name: 'Flip Vertical', exact: true }).click();
       await saved();
-      assert.equal(
-        getShapeRotation((await state()).find((shape) => getShapeName(shape) === 'Third')),
-        90,
-      );
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Rotate', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Flip Horizontal', exact: true }).click();
+      assert.deepEqual(await flipped(), [true, true]);
+      await arrange.getByRole('button', { name: 'Flip Horizontal', exact: true }).click();
       await saved();
-      assert.equal(
-        getShapeFlip((await state()).find((shape) => getShapeName(shape) === 'Third')).horizontal,
-        true,
-      );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-      await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
-      await saved();
+      assert.deepEqual(await flipped(), [false, true]);
+      assert.equal(getShapeRotation(await thirdNow()), 37);
+      for (let step = 0; step < 4; step += 1) {
+        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await saved();
+      }
+      assert.deepEqual(await flipped(), [false, false]);
+      assert.equal(getShapeRotation(await thirdNow()), getShapeRotation(third));
+      await chooseSlideMenu(editor, 'Selection Pane...');
       await pane.getByRole('button', { name: 'Group', exact: true }).click();
       await pane.getByRole('button', { name: 'Bring Forward', exact: true }).click();
       await saved();
@@ -383,10 +348,7 @@ test(
       await pane.getByRole('button', { name: '選択ウィンドウを閉じる', exact: true }).click();
       assert.equal(await pane.count(), 0);
       await page.reload();
-      await openArrange(editor, 'ja');
-      await editor
-        .getByRole('menuitemcheckbox', { name: '選択ウィンドウ...', exact: true })
-        .click();
+      await chooseSlideMenu(editor, '選択ウィンドウ...');
       await editor
         .getByRole('region', { name: '選択ウィンドウ', exact: true })
         .getByRole('button', { name: 'Renamed', exact: true })
@@ -436,10 +398,7 @@ test(
       const editor = page.frameLocator('#editor-frame');
       const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
       await saved();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
+      await chooseSlideMenu(editor, 'Selection Pane...');
       const pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
       const list = pane.locator('.objects');
       const first = pane.getByRole('button', { name: 'Object 44', exact: true });
@@ -518,10 +477,9 @@ test(
         'Object 44',
         'Object 43',
       ]);
-      await openArrange(editor);
+      await pane.getByRole('button', { name: 'Object 44', exact: true }).focus();
       await page.keyboard.press('Meta+Shift+KeyF');
       await saved();
-      assert.equal(await editor.getByRole('menu', { name: 'Arrange', exact: true }).count(), 0);
       assert.equal(await editor.getByRole('dialog', { name: 'Find and replace' }).count(), 0);
       assert.deepEqual((await pane.locator('.name').allTextContents()).slice(0, 3), [
         'Object 44',
@@ -536,8 +494,7 @@ test(
       await saved();
       assert.equal(await pane.locator('.name').count(), count);
       await pane.getByRole('button', { name: 'Object 44', exact: true }).click();
-      await openArrange(editor);
-      await editor.getByRole('menuitem', { name: 'Regroup', exact: true }).click();
+      await chooseObjectMenu(editor, editor.locator('.hit.selected'), 'Group', 'Regroup');
       await saved();
       assert.equal(await pane.locator('.name').count(), count - 1);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
@@ -599,10 +556,7 @@ test(
           )[0],
         );
       await saved();
-      await openArrange(editor);
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
+      await chooseSlideMenu(editor, 'Selection Pane...');
       const pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
       const name = (value) => pane.getByRole('button', { name: value, exact: true });
       const selected = () => pane.locator('.name[aria-pressed=true]').allTextContents();

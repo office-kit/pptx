@@ -311,7 +311,7 @@ test(
 );
 
 test(
-  'leaving focused notes routes Home formatting to the selected slide',
+  'leaving focused notes routes toolbar formatting to the selected slide',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-notes-routing-'));
@@ -335,27 +335,23 @@ test(
       const notes = editor.getByRole('textbox', { name: 'Notes content', exact: true });
       assert.equal(await notes.evaluate((element) => element === document.activeElement), true);
       // Selecting the slide while Notes still exists must release the notes
-      // formatting target before Home receives the next command.
+      // formatting target before the toolbar receives the next command.
       await editor.locator('.hit').first().click();
       assert.equal(await editor.locator('.hit.selected').count(), 1);
       await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
-      const bar = editor.locator('.ribbon .font-ribbon');
+      const bar = editor.locator('.selection-toolbar');
       const beforeBold = await waitForState(preview.url, () => true);
       await bar.getByRole('button', { name: 'Bold', exact: true }).click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const afterBold = await waitForState(preview.url, () => true);
-      assert.notEqual(
-        afterBold.revision,
-        beforeBold.revision,
-        'Home Bold creates a slide revision',
-      );
+      assert.notEqual(afterBold.revision, beforeBold.revision, 'Bold creates a slide revision');
       const pres = await loadPresentation(
         new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
       );
       const runs = getShapeParagraphElements(getSlideShapes(getSlides(pres)[0])[0], 0).filter(
         (run) => run.kind === 'r',
       );
-      assert.equal(runs[0]?.format?.bold, true, 'Home Bold formats the selected slide shape');
+      assert.equal(runs[0]?.format?.bold, true, 'Bold formats the selected slide shape');
     } finally {
       await browser?.close();
       await preview?.close();
@@ -465,7 +461,7 @@ test(
 );
 
 test(
-  'Home ribbon formats selected speaker notes and undo restores the run XML',
+  'a shortcut formats selected speaker notes and undo restores the run XML',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-notes-format-'));
@@ -487,7 +483,7 @@ test(
       const input = editor.getByRole('textbox', { name: 'Notes content', exact: true });
       await input.selectText();
       const before = (await state()).revision;
-      await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+      await input.press('Control+b');
       await waitForState(preview.url, (s) => s.revision !== before);
       const formatted = await loadPresentation(
         new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),

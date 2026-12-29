@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { getSlides, type SlideData, isSlideHidden, setSlideHidden, getSlideLayout, getSlideLayouts, getSlideLayoutName, getSlideLayoutPartName, setSlideLayout } from '@office-kit/pptx';
+  import { getSlides, type SlideData, isSlideHidden, setSlideHidden, getSlideLayout, getSlideLayouts, getSlideLayoutName, getSlideLayoutPartName } from '@office-kit/pptx';
   import { selectedSlideIndices } from '../core/selection.ts';
+  import { changeSlideLayout } from '../core/slide-layout.ts';
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   const editor = getEditor();
@@ -19,7 +20,7 @@
   }
   function changeLayout(id: string) {
     const target = layouts.find(item => getSlideLayoutPartName(item) === id);
-    if (slide && target) apply('Slide layout', item => setSlideLayout(item, target));
+    if (slide && target) apply('Slide layout', item => changeSlideLayout(item, target));
   }
   let error = $state('');
 </script>
@@ -30,9 +31,9 @@
     {#if slides.length > 1}<span class="selection">{t('Selected slides')}: {slides.length}</span>{/if}
     <label class="check"><input type="checkbox" checked={skipped} indeterminate={mixedSkipped} onchange={event => { const hidden = event.currentTarget.checked; apply('Skip during presentation', target => setSlideHidden(target, hidden)); }} />{t('Skip during presentation')}</label>
     <button class="ok-btn" onclick={() => (editor.activeDialog = 'headerFooter')}>{t('Slide numbers, date and footer')}</button>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideNotes')}>{t(slides.length > 1 ? 'Speaker notes (current slide)' : 'Speaker notes')}</button>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideTransition')}>{t('Slide transition')}</button>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideSize')}>{t('Page setup')}</button>
+    <button class="ok-btn" onclick={() => editor.showNotes()}>{t(slides.length > 1 ? 'Speaker notes (current slide)' : 'Speaker notes')}</button>
+    <button class="ok-btn" onclick={() => editor.openDialog('setSlideTransition')}>{t('Slide transition')}</button>
+    <button class="ok-btn" onclick={() => editor.openDialog('setSlideSize')}>{t('Page setup')}</button>
     <label>{t('Slide layout')}<select class="ok-input" aria-label={t('Slide layout')} value={mixedLayout ? '__mixed__' : layoutId} onchange={event => changeLayout(event.currentTarget.value)}>
       {#if mixedLayout}<option value="__mixed__" disabled>{t('Mixed')}</option>{/if}
       {#if !layout}<option value="">{t('None')}</option>{/if}

@@ -1,5 +1,5 @@
-// The editor without its ribbon: one top bar, a toolbar by the selection, and
-// every menu behind one button.
+// The editor's one layout: a top bar, a toolbar by the selection, and what
+// belongs to the whole deck behind one menu button.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,32 +44,13 @@ test(
       };
       await saved();
 
-      // The choice is remembered.
-      await editor.getByRole('button', { name: 'Fewer tools', exact: true }).click();
-      await editor.locator('.ribbon').first().waitFor({ state: 'detached' });
-      await page.reload();
-      await saved();
-      assert.equal(await editor.locator('.ribbon').count(), 0);
-      assert.equal(await editor.getByRole('tab', { name: 'Home', exact: true }).count(), 0);
-
-      // Every menu hangs under one button.
+      // The menu holds only what has no button, panel or context menu of its own.
       await editor.locator('[data-menu="app"]').click();
       const labels = await editor
         .locator('.menu[data-depth="0"]')
         .getByRole('menuitem')
         .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')));
-      assert.deepEqual(labels, [
-        'File',
-        'Edit',
-        'View',
-        'Insert',
-        'Format',
-        'Arrange',
-        'Tools',
-        'Slide Show',
-        'Help',
-        'Language',
-      ]);
+      assert.deepEqual(labels, ['File', 'View', 'Slide Show', 'Help', 'Language']);
       await page.keyboard.press('Escape');
 
       // Typing replaces the text of a new text box.
@@ -107,8 +88,6 @@ test(
       const cells = getTableCells((await shapes()).find(isTableShape));
       assert.deepEqual([cells.length, cells[0].length], [2, 4]);
 
-      await editor.getByRole('button', { name: 'All tools', exact: true }).click();
-      await editor.getByRole('tab', { name: 'Home', exact: true }).waitFor();
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

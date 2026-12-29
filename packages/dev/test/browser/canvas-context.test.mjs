@@ -118,7 +118,6 @@ test(
         'Size and Position...',
         'Format Shape...',
         '----',
-        'Action Settings...',
         '----',
         'New Comment',
       ]);

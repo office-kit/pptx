@@ -13,6 +13,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { insertFromMore } from '../helpers/editor.mjs';
 
 const DECK = `import {Presentation,Slide,Shape} from '@office-kit/pptx-dsl';export default <Presentation><Slide><Shape preset="rect" x={1} y={1} width={6} height={1} text="Title" /></Slide></Presentation>`;
 
@@ -41,7 +42,7 @@ const PRESETS = [
 ];
 
 test(
-  'Text Art gallery matches the reference desktop app: twenty swatches in Quick Styles and Insert ▸ Text Art',
+  'Text Art gallery matches the reference desktop app: twenty swatches, inserted in the pick',
   { timeout: 180000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-text-art-gallery-'));
@@ -80,29 +81,17 @@ test(
             nodes.map((node) => [node.getAttribute('aria-label'), node.getAttribute('title')]),
           );
 
-      await page.locator('.hit').first().click();
-      await page.getByRole('tab', { name: 'Shape Format', exact: true }).click();
-      const panel = page.locator('#ribbon-panel');
-      await panel.getByRole('button', { name: 'Text Art Quick Styles', exact: true }).click();
-      const quickStyles = panel.getByRole('menu', { name: 'Text Art Quick Styles', exact: true });
-      const listed = await swatches(quickStyles);
+      await insertFromMore(page, 'Text Art');
+      const gallery = page.getByRole('menu', { name: 'Text Art', exact: true });
+      const listed = await swatches(gallery);
       assert.deepEqual(
         listed.map(([label]) => label),
         PRESETS,
       );
       for (const [label, title] of listed) assert.equal(title, label);
-      assert.equal(
-        await quickStyles.getByRole('menuitem', { name: 'Clear Text Art', exact: true }).count(),
-        1,
-      );
 
       // Arrow keys move through the 5-column grid.
-      const focused = () =>
-        page.evaluate(
-          () =>
-            document.activeElement?.getAttribute('aria-label') ??
-            document.activeElement?.textContent,
-        );
+      const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
       assert.equal(await focused(), PRESETS[0]);
       await page.keyboard.press('ArrowRight');
       assert.equal(await focused(), PRESETS[1]);
@@ -112,85 +101,50 @@ test(
       await page.keyboard.press('ArrowDown');
       assert.equal(await focused(), PRESETS[10]);
       await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-      assert.equal(await focused(), 'Clear Text Art');
-      // Down from Clear Text Art stays on it.
-      await page.keyboard.press('ArrowDown');
-      assert.equal(await focused(), 'Clear Text Art');
-      await page.keyboard.press('ArrowUp');
       assert.equal(await focused(), PRESETS[15]);
+      // Down from the last row goes to the last swatch.
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await focused(), PRESETS[19]);
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await focused(), PRESETS[14]);
       await page.keyboard.press('Home');
       assert.equal(await focused(), PRESETS[0]);
 
       await changed(() =>
-        quickStyles
-          .getByRole('menuitem', { name: 'Fill: White; Outline: Aqua, Accent color 5; Shadow' })
-          .click(),
-      );
-      const white = getShapeRunFormat((await shapes())[0], 0, 0);
-      assert.equal(white.bold, true);
-      assert.equal(white.color, '#FFFFFF');
-      assert.deepEqual(white.outline, { color: 'accent5', widthEmu: 10160 });
-      assert.equal(white.shadow.opacity, 0.3);
-
-      // A second preset replaces the first, as the reference desktop app does.
-      await panel.getByRole('button', { name: 'Text Art Quick Styles', exact: true }).click();
-      await changed(() =>
-        quickStyles
-          .getByRole('menuitem', { name: 'Fill: Black, Text color 1; Shadow', exact: true })
-          .click(),
-      );
-      const black = getShapeRunFormat((await shapes())[0], 0, 0);
-      assert.equal(black.color, undefined);
-      // The reference desktop app removes `b` rather than writing it off.
-      assert.equal(black.bold, undefined);
-      assert.deepEqual(black.outline, { widthEmu: 0 });
-      assert.equal(black.shadow.opacity, 0.4);
-
-      await changed(() => page.getByRole('button', { name: 'Undo', exact: true }).click());
-      assert.equal(getShapeRunFormat((await shapes())[0], 0, 0).color, '#FFFFFF');
-
-      // The bevels write the text body's 3-D; Clear Text Art removes it again.
-      await panel.getByRole('button', { name: 'Text Art Quick Styles', exact: true }).click();
-      await changed(() =>
-        quickStyles
+        gallery
           .getByRole('menuitem', {
-            name: 'Fill: Olive Green, Accent color 3; Sharp Bevel',
+            name: 'Fill: White; Outline: Aqua, Accent color 5; Shadow',
             exact: true,
           })
           .click(),
       );
-      const [beveled] = await shapes();
+      assert.equal(await gallery.count(), 0);
+      const count = (await shapes()).length;
+      const white = getShapeRunFormat((await shapes()).at(-1), 0, 0);
+      assert.equal(white.bold, true);
+      assert.equal(white.color, '#FFFFFF');
+      assert.deepEqual(white.outline, { color: 'accent5', widthEmu: 10160 });
+      assert.equal(white.shadow.opacity, 0.3);
+      await changed(() => page.getByRole('button', { name: 'Undo', exact: true }).click());
+      assert.equal((await shapes()).length, count - 1);
+
+      // The bevels write the text body's 3-D.
+      const insert = async (name) => {
+        await insertFromMore(page, 'Text Art');
+        await changed(() => gallery.getByRole('menuitem', { name, exact: true }).click());
+        return (await shapes()).at(-1);
+      };
+      const beveled = await insert('Fill: Olive Green, Accent color 3; Sharp Bevel');
       assert.equal(getShapeRunFormat(beveled, 0, 0).color, 'accent3');
       assert.deepEqual(getShapeText3D(beveled).bevelTop, {
         widthEmu: 63500,
         heightEmu: 12700,
         preset: 'angle',
       });
-      await panel.getByRole('button', { name: 'Text Art Quick Styles', exact: true }).click();
-      await changed(() =>
-        quickStyles.getByRole('menuitem', { name: 'Clear Text Art', exact: true }).click(),
-      );
-      assert.equal(getShapeText3D((await shapes())[0]), null);
 
-      // Insert ▸ Text Art opens the same gallery and inserts "Your text here" in the pick.
-      await page.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await panel.getByRole('button', { name: 'Text Art', exact: true }).click();
-      const insertGallery = page.getByRole('menu', { name: 'Text Art', exact: true });
-      assert.deepEqual(
-        (await swatches(insertGallery)).map(([label]) => label),
-        PRESETS,
-      );
-      assert.equal(
-        await insertGallery.getByRole('menuitem', { name: 'Clear Text Art' }).count(),
-        0,
-      );
-      await changed(() =>
-        insertGallery.getByRole('menuitem', { name: 'Gradient Fill, Gray', exact: true }).click(),
-      );
-      assert.equal(await insertGallery.count(), 0);
-      const inserted = (await shapes()).find((shape) => getShapeText(shape) === 'Your text here');
-      assert.ok(inserted);
+      // The new object holds "Your text here" in the pick.
+      const inserted = await insert('Gradient Fill, Gray');
+      assert.equal(getShapeText(inserted), 'Your text here');
       const format = getShapeRunFormat(inserted, 0, 0);
       assert.equal(format.size, 54);
       assert.equal(format.textFill.kind, 'gradient');

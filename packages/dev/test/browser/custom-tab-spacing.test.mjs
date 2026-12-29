@@ -25,12 +25,9 @@ test('custom tab alignment uses painted browser font widths', { timeout: 90000 }
     const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
     await saved();
     await editor.locator('.hit').first().click();
+    await editor.getByRole('textbox', { name: 'Edit text', exact: true }).waitFor();
     for (const alignment of ['Left', 'Center', 'Right', 'Decimal']) {
-      await editor
-        .locator('.ribbon')
-        .getByRole('button', { name: 'Line spacing', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Line Spacing Options...', exact: true }).click();
+      await page.keyboard.press('Control+Alt+KeyM');
       const paragraph = editor.getByRole('dialog', { name: 'Paragraph', exact: true });
       await paragraph.getByRole('button', { name: 'Tabs...', exact: true }).click();
       const tabs = editor.getByRole('dialog', { name: 'Tabs', exact: true });

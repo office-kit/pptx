@@ -5,7 +5,7 @@
 // the menus and their keyboard shortcuts.
 
 import { getShapeKind, getShapeText } from '@office-kit/pptx';
-import type { EditorController } from '../core/controller.svelte.ts';
+import type { DialogId, EditorController } from '../core/controller.svelte.ts';
 import { eventTarget } from '../core/dom-root.ts';
 import { NATIVE_MENUBAR, type NativeMenu } from '../core/menubar-native.ts';
 import { menuItemForKey, parseShortcut, isModifiedChord } from '../core/menubar-shortcuts.ts';
@@ -76,21 +76,10 @@ const PARAGRAPH_ALIGN: Readonly<Record<string, string>> = {
 // Items the editor can never perform: it has no counterpart, or a browser
 // page cannot do them.
 const HIDDEN = new Set([
-  'file/new-from-template',
   'file/close',
   'file/print',
-  'edit/paste-special',
   'edit/find/find-next',
   'edit/find/find-previous',
-  'edit/toggle-drawing',
-  'view/notes-page',
-  'view/ribbon',
-  'view/master/handout-master',
-  'view/master/notes-master',
-  'format/animation-painter',
-  'tools/thesaurus',
-  'help/editor-help',
-  'file/open-recent/more',
   'window/minimize',
 ]);
 
@@ -149,9 +138,9 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
   const shapeSelected = !text && doc.selection.kind === 'shape' && shapes.length > 0;
   const objectSelected = !!text || doc.selection.kind === 'cell' || shapes.length > 0;
   const locked = editor.selectionLocked();
-  const run = (command: string, args?: Record<string, unknown>): MenuCommand => ({
-    disabled: !editor.canRun(command),
-    run: () => editor.runOrPrompt(command, args),
+  const dialog = (id: DialogId): MenuCommand => ({
+    disabled: !editor.canRun(id),
+    run: () => editor.openDialog(id),
   });
   const present = (action: Parameters<EditorController['present']>[0]): MenuCommand =>
     editor.canPresent ? { run: () => editor.present(action) } : unavailable(SLIDE_SHOW_HOST);
@@ -165,7 +154,8 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
       run: () => editor.setViewMode(mode),
     };
   }
-  if (id in ORDER) return { ...run(ORDER[id]!), run: () => editor.invoke(ORDER[id]!) };
+  if (id in ORDER)
+    return { disabled: !editor.canRun(ORDER[id]!), run: () => editor.invoke(ORDER[id]!) };
   if (id in PARAGRAPH_ALIGN) {
     const value = PARAGRAPH_ALIGN[id]!;
     const enabled = canAlignParagraphs(editor);
@@ -206,9 +196,9 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
     case 'file/compress-pictures':
       return { run: () => (editor.activeDialog = 'compressPictures') };
     case 'file/page-setup':
-      return run('setSlideSize');
+      return dialog('setSlideSize');
     case 'file/properties':
-      return run('setCoreProperties');
+      return { run: () => (editor.activeDialog = 'properties') };
 
     // Edit
     case 'edit/undo':
@@ -257,7 +247,7 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
     case 'edit/find/find':
     case 'edit/find/advanced-find':
     case 'edit/find/replace':
-      return { run: () => editor.runOrPrompt('replaceTextInPresentation') };
+      return { run: () => editor.openDialog('replaceTextInPresentation') };
 
     // View
     // Without a host viewer, Reading View is the editor's own full-window mode.
@@ -308,7 +298,7 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
     case 'insert/duplicate-slide':
       return { disabled: !slide, run: () => editor.invoke('duplicateSlide') };
     case 'insert/comment':
-      return run('addSlideComment');
+      return dialog('addSlideComment');
     case 'insert/hyperlink':
       if (text) {
         if (!text.hyperlink) return unavailable(SLIDE_TEXT);
@@ -316,7 +306,7 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
           ? { run: text.hyperlink }
           : unavailable('Select the text to link first.');
       }
-      return run('setShapeHyperlink');
+      return dialog('setShapeHyperlink');
 
     // Format
     case 'format/font':
@@ -339,7 +329,7 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
     case 'format/crop':
       // The command also accepts picture-filled shapes; Crop is for pictures.
       return shapeSelected && shapes.every((shape) => getShapeKind(shape) === 'picture')
-        ? run('setShapeImageCrop')
+        ? dialog('setShapeImageCrop')
         : { disabled: true };
     case 'format/format-object':
       return { disabled: !objectSelected, run: () => editor.showShapeFormat() };

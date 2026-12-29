@@ -15,7 +15,7 @@
 {#if chart}
   <section aria-label={t('Chart options')}>
     <strong>{t('Chart options')}</strong>
-    <button class="ok-btn" onclick={() => editor.runOrPrompt('setChartSpec')}>{t('Edit chart')}</button>
+    <button class="ok-btn" onclick={() => editor.openDialog('setChartSpec')}>{t('Edit chart')}</button>
   </section>
 {/if}
 

@@ -3,7 +3,7 @@
 // It owns the document, runs commands through the registry, and holds the
 // transient UI state that several components share (which command dialog is
 // open, the toast queue). Toolbars, panels,
-// context menus and shortcuts all funnel through `invoke` / `runOrPrompt`,
+// context menus and shortcuts all funnel through `invoke` / `openDialog`,
 // so there is exactly one path from "user intent" to "library call".
 
 import type { GalleryShape } from './shape-gallery.ts';
@@ -185,6 +185,29 @@ export interface EditorControllerOptions {
   feedbackUrl?: string;
 }
 
+/** What can be open over the slide. Those that act on the selection carry the id of their command. */
+export type DialogId =
+  | 'addSlideChart'
+  | 'addSlideComment'
+  | 'altText'
+  | 'compressPictures'
+  | 'font'
+  | 'gridOptions'
+  | 'headerFooter'
+  | 'paragraph'
+  | 'properties'
+  | 'reorderObjects'
+  | 'replaceTextInPresentation'
+  | 'setChartSpec'
+  | 'setShapeHyperlink'
+  | 'setShapeImage'
+  | 'setShapeImageCrop'
+  | 'setSlideSize'
+  | 'setSlideTransition'
+  | 'setTableCellClickAction'
+  | 'showProperties'
+  | 'zoom';
+
 export class EditorController {
   readonly hostFrame: boolean;
   readonly feedbackUrl: string | undefined;
@@ -299,10 +322,6 @@ export class EditorController {
     this.textEditRequest++;
   }
 
-  /** Open the Custom Shows manager. The actual sequence edits still flow
-   * through EditorDocument.transact so save/undo treats each gesture as one
-   * desktop-app-style document edit. */
-  /** Slide times from Rehearse Timings, waiting for the user to keep or discard them. */
   /** Title bar AutoSave: the editor saves through the host while it is on. */
   autoSave = $state(true);
   /** A proposed version that collided with the user's edits, awaiting their choice. */
@@ -329,15 +348,21 @@ export class EditorController {
     this.notesFocusRequest++;
   }
 
+  /** The format panel is beside the slide, the outline and the template, not the sorter. */
+  #leaveSorter(): void {
+    this.contextMenu = null;
+    if (this.viewMode === 'sorter') this.setViewMode('normal');
+  }
+
   showBackgroundFormat(): void {
-    this.setViewMode('normal');
+    this.#leaveSorter();
     this.selectionPaneVisible = false;
     this.propertiesPaneVisible = true;
     this.propertiesPaneMode = 'background';
   }
 
   showShapeFormat(tab: 'paint' | 'effects' | 'size' | 'video' = 'paint'): void {
-    this.setViewMode('normal');
+    this.#leaveSorter();
     this.selectionPaneVisible = false;
     this.propertiesPaneVisible = true;
     this.propertiesPaneMode = 'selection';
@@ -433,7 +458,7 @@ export class EditorController {
   }
 
   /** Command whose argument dialog is currently open (null = none). */
-  activeDialog = $state<string | null>(null);
+  activeDialog = $state<DialogId | null>(null);
   /** Initial tab for the shared Font dialog. */
   fontDialogTab = $state<'font' | 'character'>('font');
   /** Where focus goes back when the Font or Paragraph dialog closes. */
@@ -525,7 +550,7 @@ export class EditorController {
     }
     if (!cmd.canRun(this.ctx)) {
       const cap = capabilityById.get(id);
-      this.toast('error', `${cap?.labelEn ?? id}: select a ${cap?.operand ?? 'target'} first.`);
+      this.toast('error', `${cap?.label ?? id}: select a ${cap?.operand ?? 'target'} first.`);
       return undefined;
     }
     try {
@@ -536,30 +561,9 @@ export class EditorController {
     }
   }
 
-  /**
-   * Run a command, but if it still needs user-supplied required arguments,
-   * open its argument dialog instead. `presetArgs` can pre-fill some params
-   * (a chart kind chosen in a menu).
-   */
-  runOrPrompt(id: string, presetArgs: Record<string, unknown> = {}): void {
-    if (id === 'setSlideShowProperties' && presetArgs.settings === undefined) {
-      this.activeDialog = 'showProperties';
-      return;
-    }
-    if (id === 'setSlideNotes' && presetArgs.value === undefined) {
-      this.showNotes();
-      return;
-    }
-    const cmd = getCommand(id);
-    if (!cmd) return;
+  openDialog(id: DialogId): void {
     if (id === 'addSlideComment') this.#leaveTemplate();
-    const needs = cmd.params.filter((p) => !p.optional && presetArgs[p.name] === undefined);
-    if (needs.length === 0) {
-      this.invoke(id, presetArgs);
-    } else {
-      this.pendingPreset = presetArgs;
-      this.activeDialog = id;
-    }
+    this.activeDialog = id;
   }
 
   /** Place decoded image bytes as one undoable edit, or replace one selected picture. */
@@ -610,9 +614,6 @@ export class EditorController {
     }
   }
 
-  /** Args seeded into a dialog opened via runOrPrompt. */
-  pendingPreset: Record<string, unknown> = {};
-
   closeDialog(): void {
     const returnFocus =
       this.activeDialog === 'font' || this.activeDialog === 'paragraph'
@@ -622,7 +623,6 @@ export class EditorController {
     this.activeDialog = null;
     this.linkTextRange = null;
     this.linkTableCell = null;
-    this.pendingPreset = {};
     if (returnFocus?.isConnected) queueMicrotask(() => returnFocus.focus());
   }
 
@@ -944,7 +944,7 @@ export class EditorController {
   }
 
   /** Asks the preview page to present: full screen, in the window, or with presenter view. */
-  present(action: 'start' | 'current' | 'reading' | 'presenter' | 'rehearse'): void {
+  present(action: 'start' | 'current' | 'reading' | 'presenter'): void {
     if (!this.canPresent) return;
     window.parent.postMessage(
       { type: 'editor-command', action, slide: this.doc.selection.slideIndex },

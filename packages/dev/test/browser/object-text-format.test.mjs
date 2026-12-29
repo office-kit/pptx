@@ -61,7 +61,7 @@ test(
         .click({ button: 'right', position: { x: 2, y: 2 } });
       await editor.getByRole('menuitem', { name: 'Size and Position...', exact: true }).click();
       await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
-      const bar = editor.locator('.ribbon .font-ribbon');
+      const bar = editor.locator('.selection-toolbar');
       await bar.getByRole('button', { name: 'Bold', exact: true }).click();
       await saved();
       await editor
@@ -142,7 +142,10 @@ test(
         [true, true],
       );
       assert.deepEqual(expected[2], original[2]);
-      await bar.getByRole('button', { name: '文字の書式を解除', exact: true }).click();
+      await editor
+        .getByRole('group', { name: '選択したオブジェクトの書式', exact: true })
+        .getByRole('button', { name: '文字の書式を解除', exact: true })
+        .click();
       await saved();
       const cleared = await read();
       assert.deepEqual(
@@ -208,7 +211,7 @@ test('blank shapes retain their chosen text format before typing', { timeout: 60
       .click({ button: 'right', position: { x: 2, y: 2 } });
     await editor.getByRole('menuitem', { name: 'Size and Position...', exact: true }).click();
     await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
-    const bar = editor.locator('.ribbon .font-ribbon');
+    const bar = editor.locator('.selection-toolbar');
     await bar.getByRole('button', { name: 'Bold', exact: true }).click();
     await saved();
     assert.equal(getShapeText(await read()), '');
@@ -284,30 +287,23 @@ test(
           align: getShapeText(shape) ? getParagraphPropertiesEffective(deck, shape, 0).align : null,
         }));
       };
+      // The toolbar's button names the alignment it applies next: left, center, right.
+      const offers = (next) =>
+        editor
+          .locator('.selection-toolbar')
+          .getByRole('button', { name: `Paragraph alignment: ${next}`, exact: true });
       await saved();
       const before = await read();
       await editor
         .locator('.hit')
         .nth(1)
         .click({ position: { x: 2, y: 2 } });
-      assert.equal(
-        await editor
-          .locator('.paragraph-alignment')
-          .getByRole('button', { name: 'Align Left', exact: true })
-          .getAttribute('aria-pressed'),
-        'true',
-      );
+      await offers('Center').waitFor();
       await editor
         .locator('.hit')
         .nth(0)
         .click({ position: { x: 2, y: 2 } });
-      assert.equal(
-        await editor
-          .locator('.paragraph-alignment')
-          .getByRole('button', { name: 'Align Left', exact: true })
-          .getAttribute('aria-pressed'),
-        'true',
-      );
+      await offers('Center').waitFor();
       await editor
         .locator('.hit')
         .nth(0)
@@ -315,10 +311,8 @@ test(
       await editor.getByRole('menuitem', { name: 'Size and Position...', exact: true }).click();
       await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
       const panel = editor.locator('.bespoke');
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: 'Align Right', exact: true })
-        .click();
+      await offers('Center').click();
+      await offers('Align Right').click();
       await saved();
       await editor
         .locator('.hit')
@@ -330,18 +324,10 @@ test(
           .inputValue(),
         '',
       );
-      assert.equal(await editor.locator('.paragraph-alignment [aria-pressed=true]').count(), 0);
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: 'Center', exact: true })
-        .click();
-      assert.equal(
-        await editor
-          .locator('.paragraph-alignment')
-          .getByRole('button', { name: 'Center', exact: true })
-          .getAttribute('aria-pressed'),
-        'true',
-      );
+      // Mixed alignments start the cycle over.
+      await offers('Align Left').click();
+      await offers('Center').click();
+      await offers('Align Right').waitFor();
       await saved();
       assert.equal(
         await panel

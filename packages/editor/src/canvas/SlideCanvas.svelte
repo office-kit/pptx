@@ -539,7 +539,7 @@
   function startEditing(box: Box, cell?: { row: number; col: number }) {
     if (getShapeKind(box.shape) === 'picture') {
       doc.selectShape(doc.selection.slideIndex, box.id);
-      editor.runOrPrompt('setShapeImageCrop');
+      editor.openDialog('setShapeImageCrop');
       return;
     }
     if (isTableShape(box.shape)) {
@@ -1374,7 +1374,7 @@
     doc.selectShape(doc.selection.slideIndex, id);
     editor.linkTextRange = range;
     editor.linkTableCell = cell;
-    editor.runOrPrompt('setShapeHyperlink');
+    editor.openDialog('setShapeHyperlink');
   }
   function onTextFocusOut(event: FocusEvent) {
     const target = event.relatedTarget;

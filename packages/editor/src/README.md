@@ -1,6 +1,6 @@
 # @office-kit/pptx-editor — architecture
 
-A ribbon-style presentation editing UI built **entirely on the `@office-kit/pptx` public
+A compact presentation editing UI built **entirely on the `@office-kit/pptx` public
 API**, in Svelte 5. Hosts embed it with `mountEditor` (`index.ts`; see the
 [package README](../README.md)); the docs site serves it that way at `/editor`.
 `@office-kit/pptx-dev` mounts it the same way in its local development preview
@@ -16,20 +16,23 @@ must go through `core/dom-root.ts` and `EditorController.shell` so it sees the
 nodes inside that root; window-level shortcuts check `EditorController.ownsEvent`
 so they leave the host page and other editors alone.
 
-The design goal is _familiar desktop-style operation covering every pptx expression the
-library can author_. Generated registry checks track API dispatch coverage;
+The design goal is _the smallest interface that still does what people actually
+change in a deck_, next to an agent that can call every capability of the
+library (`tools()` and `run()`). Each thing has one place: do not add a second
+control for something the editor already does, and leave out what hardly anyone
+uses. What a file holds and the editor cannot edit is kept as it is. Generated registry checks track API dispatch coverage;
 browser tests must separately establish usable editing workflows.
 
 ## What loads when
 
-`mountEditor` shows the editor with the Home tab, the canvas and the thumbnails.
+`mountEditor` shows the editor with the top bar, the canvas and the thumbnails.
 `ui/panes.ts` (the right pane, the outline and the context menu) starts loading
-at the same time, but the slide does not wait for it. `ui/dialogs.ts`, `ui/views.ts` and
-`ribbon/tabs.ts` each group components that are not on screen yet, and are loaded with
+at the same time, but the slide does not wait for it. `ui/dialogs.ts` and
+`ui/views.ts` each group components that are not on screen yet, and are loaded with
 `import()` when the browser is idle, or at once when the user gets there first
 (`core/lazy.svelte.ts`). The Japanese texts (`i18n/ja.ts`) load before the first
 render when that is the language in use, and the agent tool schemas on the first
-`tools()` or `run()`. Import a new dialog, tab or view through its group;
+`tools()` or `run()`. Import a new dialog or view through its group;
 `test/bundle.test.mjs` guards the split.
 
 ## API dispatch coverage
@@ -66,21 +69,19 @@ editor and saved PPTX content.
 
 ## How a capability reaches the user
 
-Every capability is reachable by at least one path, in increasing ergonomics:
+Every capability is a command an agent can run (`core/agent-tools.ts`). The
+interface offers the ones people reach for, each in one place:
 
-- **Command palette** (`⌘?`, Help ▸ Editor Help, or the title bar's Search) —
-  searchable list of every capability, always available. The guaranteed floor.
-- **Properties panel** — auto-generated from the manifest: given the current
-  selection it lists _every_ capability that can act on it, grouped by category.
-  Exhaustive by construction.
-- **Menu bar** (`ui/MenuBar.svelte`) — the reference desktop app's (Mac) File … Help menus in the
-  title bar, generated from a native capture (`core/menubar-native.ts`); each item
-  runs an existing command (`ui/menubar-commands.ts`) and its keyboard shortcut from the reference desktop app's
-  shortcut runs the same command (`core/menubar-shortcuts.ts`).
-- **Ribbon** (`ribbon/config.ts`) — a desktop-app-style tab/group layout over the
-  common commands, with contextual tabs (Shape Format, Table) that appear with
-  the matching selection. Ergonomics for the common path, not the coverage
-  surface.
+- **Top bar** (`ui/TopBar.svelte`) — undo, what to insert (`ui/InsertBar.svelte`),
+  find and replace, comments, the format panel, presenting and saving.
+- **Selection toolbar** (`canvas/SelectionToolbar.svelte`) — the changes made most
+  often to the selected object or text, beside it.
+- **Format panel** (`panels/PropertiesPanel.svelte`) — the rest of the selection's
+  formatting; the slide's or the template's when nothing is selected.
+- **Menu button** (`ui/MenuBar.svelte`) — what concerns the whole deck: file, view,
+  show and language. The table behind it (`core/menubar-native.ts`) also holds the
+  reference desktop app's shortcuts for commands that live elsewhere
+  (`core/menubar-shortcuts.ts`, `ui/menubar-commands.ts`).
 - **Direct manipulation** (`canvas/SlideCanvas.svelte`) — the shape moves for
   real on every frame (`applyLive` re-renders the slide via the preview renderer,
   ~6ms; the whole gesture is one undo step committed on release), with:
@@ -98,28 +99,13 @@ Every capability is reachable by at least one path, in increasing ergonomics:
   - a **right-click context menu** (`ui/ContextMenu.svelte`).
 
   These all funnel through the controller's actions and the same undoable
-  command path, so direct manipulation and the ribbon never diverge.
+  command path, so direct manipulation and the panel never diverge.
 
-## Argument collection
+## Dialogs
 
-Commands that need arguments open a dialog (`ui/CommandDialog.svelte`) built from
-the parameter schema by `ui/ParamField.svelte`, which renders a control per
-kind (string / number / EMU-with-units / color / boolean / enum) and **recurses
-into nested object and array schemas** (see the Gradient / Transition dialogs).
-Capabilities whose options are enriched with a schema get a field-based form;
-the rest fall back to a structured-JSON editor, so the long tail stays usable
-while remaining reachable. Enriched schemas come from two places, merged in
-`manifest/overrides.ts` (hand wins per id):
-
-- **`manifest/overrides.generated.ts`** — schemas produced by a one-off pass
-  that read the library's option types (exact enum members, nested object/array
-  fields for `TextFormat`, `TableCellBorders`, `ArrowOptions`, …). Rebuild with
-  `manifest/build-generated-overrides.mjs`, which **validates that each
-  override's top-level parameter names match the generated capability** — a
-  mismatch would make the registry pass the wrong positional args, so it is
-  rejected rather than emitted.
-- **hand entries in `overrides.ts`** — flagship dialogs (gradient, shadow,
-  transition, …) and label/ribbon tuning.
+A command that needs more than a click has a dialog of its own, listed in
+`DialogId` (`core/controller.svelte.ts`) and opened with `openDialog`. A dialog
+shows the current values, not empty fields.
 
 ## State & undo
 

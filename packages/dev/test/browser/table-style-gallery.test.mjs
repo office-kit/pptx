@@ -15,7 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 const DECK = `import { Presentation, Slide, Table } from '@office-kit/pptx-dsl';
 export default (
@@ -25,11 +25,10 @@ export default (
 );
 `;
 
-// Table Design ▸ Table Styles offers the reference desktop app's 74 built-in styles: a strip
-// showing the current style's row, and › opening the whole gallery under the
-// four headings the reference desktop app uses, then Clear Table.
+// The format pane's Table style button opens the reference desktop app's 74
+// built-in styles under the four headings it uses, then Clear Table.
 test(
-  'Table Design offers every built-in table style, named as the reference desktop app names them',
+  'the table style gallery offers every built-in style, named as the reference desktop app names them',
   { timeout: 180000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-table-styles-'));
@@ -42,7 +41,6 @@ test(
       const page = await browser.newPage({ viewport: { width: 1512, height: 900 } });
       await page.goto(preview.url + '/editor');
       await page.getByText('Saved to this project', { exact: true }).waitFor();
-      const panel = page.locator('#ribbon-panel');
       const changed = async (action) => {
         const before = await (await fetch(preview.url + '/editor/state')).json();
         await action();
@@ -60,48 +58,46 @@ test(
         return getSlideShapes(getSlides(pres)[0]).find(isTableShape);
       };
       await page.locator('.hit').nth(0).click();
-      await page.getByRole('tab', { name: 'Table Design', exact: true }).click();
+      await openSlideFormat(page);
+      const panel = page.getByRole('region', { name: 'Table options', exact: true });
+      const button = panel.getByRole('button', { name: 'Table style', exact: true });
+      const gallery = page.getByRole('menu', { name: 'Table Styles', exact: true });
+      const swatch = (name) =>
+        gallery
+          .getByRole('menuitemradio', { name, exact: true })
+          .locator('img')
+          .getAttribute('src');
 
-      // The strip shows the row holding the table's style (Medium Style 2).
-      const strip = panel.locator('.table-strip button');
-      await strip.first().waitFor();
-      assert.deepEqual(await strip.evaluateAll((items) => items.map((item) => item.title)), [
-        'Medium Style 2',
-        'Medium Style 2 - Accent 1',
-        'Medium Style 2 - Accent 2',
-        'Medium Style 2 - Accent 3',
-        'Medium Style 2 - Accent 4',
-        'Medium Style 2 - Accent 5',
-        'Medium Style 2 - Accent 6',
-      ]);
-      assert.equal(
-        await panel
-          .getByRole('button', { name: 'Medium Style 2 - Accent 1', exact: true })
-          .getAttribute('aria-pressed'),
-        'true',
+      // The button names the table's style, and the gallery marks it.
+      assert.match(await button.textContent(), /^Medium Style 2 - Accent 1\b/);
+      await button.click();
+      assert.deepEqual(
+        await gallery
+          .locator('[aria-checked="true"]')
+          .evaluateAll((items) => items.map((item) => item.title)),
+        ['Medium Style 2 - Accent 1'],
       );
       // Swatches are the preview renderer's pictures of a styled table.
-      const swatch = await strip.nth(1).locator('img').getAttribute('src');
       assert.match(
-        decodeURIComponent(swatch),
+        decodeURIComponent(await swatch('Medium Style 2 - Accent 1')),
         /^data:image\/svg\+xml,<svg[\s\S]*data-pptx-cell="0,0"/,
       );
+      const before = await swatch('Medium Style 2 - Accent 2');
+      await page.keyboard.press('Escape');
+      assert.equal(await gallery.count(), 0, 'Escape closes the gallery');
 
       // The style options redraw the swatches with the new flags.
-      const before = await strip.nth(2).locator('img').getAttribute('src');
       await changed(() =>
         panel.getByRole('checkbox', { name: 'First Column', exact: true }).check(),
       );
       assert.equal(getTableStyleFlags(await saved()).firstCol, true);
-      assert.ok(
-        (await strip.nth(2).locator('img').getAttribute('src')) !== before,
+      await button.click();
+      assert.notEqual(
+        await swatch('Medium Style 2 - Accent 2'),
+        before,
         'the swatches show the first column',
       );
 
-      // › opens the whole gallery under the reference desktop app's headings.
-      const more = panel.getByRole('button', { name: 'Next Table Styles gallery', exact: true });
-      await more.click();
-      const gallery = page.getByRole('menu', { name: 'Table Styles', exact: true });
       assert.deepEqual(await gallery.locator('.heading').allTextContents(), [
         'Best Match for Document',
         'Light',
@@ -143,14 +139,10 @@ test(
       );
       assert.equal(await gallery.count(), 0, 'the gallery closes after a pick');
       assert.equal(getTableStyleId(await saved()), '{91EBBBCC-DAD2-459C-BE2E-F6DE35CF9A28}');
-      assert.equal(
-        await strip.first().getAttribute('title'),
-        'Dark Style 2',
-        'the strip follows the new style’s row',
-      );
+      assert.match(await button.textContent(), /^Dark Style 2 - Accent 3\/Accent 4\b/);
 
       // Clear Table: No Style, No Grid, and no cell formatting of its own.
-      await more.click();
+      await button.click();
       await changed(() =>
         gallery.getByRole('menuitem', { name: 'Clear Table', exact: true }).click(),
       );
@@ -160,9 +152,10 @@ test(
 
       // Japanese names follow the reference desktop app's.
       await setLanguage(page, 'ja');
-      await page.locator('.hit').nth(0).click();
-      await page.getByRole('tab', { name: 'テーブル デザイン', exact: true }).click();
-      await panel.getByRole('button', { name: '次の表のスタイル ギャラリー', exact: true }).click();
+      await page
+        .getByRole('region', { name: '表の設定', exact: true })
+        .getByRole('button', { name: '表のスタイル', exact: true })
+        .click();
       const ja = page.getByRole('menu', { name: '表のスタイル', exact: true });
       assert.deepEqual(await ja.locator('.heading').allTextContents(), [
         'ドキュメントに最適なスタイル',

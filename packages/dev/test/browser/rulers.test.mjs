@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { chooseSlideMenu, openNormal } from '../helpers/editor.mjs';
 
 test(
   'rulers follow slide coordinates through zoom, scrolling and viewport resizing',
@@ -25,9 +26,7 @@ test(
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       const revision = (await waitForState(preview.url, () => true)).revision;
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      const panel = editor.getByRole('tabpanel', { name: 'View', exact: true });
-      await panel.getByRole('checkbox', { name: 'Ruler', exact: true }).check();
+      await chooseSlideMenu(editor, 'Ruler');
       const verifyAlignment = async () => {
         await editor.locator('.rulers').evaluate(async (node) => {
           await new Promise((resolve) =>
@@ -89,20 +88,20 @@ test(
       await verifyAlignment();
       await page.setViewportSize({ width: 1100, height: 800 });
       await verifyAlignment();
-      await panel.getByRole('checkbox', { name: 'Gridlines', exact: true }).check();
-      await editor.getByRole('menuitem', { name: 'View', exact: true }).click();
+      await editor.getByTitle('Fit (Ctrl+0)', { exact: true }).click();
+      await verifyAlignment();
+      await chooseSlideMenu(editor, 'Grid and Guides', 'Gridlines');
+      await editor.locator('.grid-dots').waitFor();
+      await editor.locator('.stage').click({ button: 'right', position: { x: 3, y: 3 } });
       const menuRuler = editor.getByRole('menuitemcheckbox', { name: 'Ruler', exact: true });
       assert.equal(await menuRuler.getAttribute('aria-checked'), 'true');
       await menuRuler.click();
       await editor.locator('.rulers').waitFor({ state: 'detached' });
-      await panel.getByRole('checkbox', { name: 'Ruler', exact: true }).check();
-      await panel.getByRole('button', { name: 'Slide Sorter', exact: true }).click();
-      assert.equal(
-        await panel.getByRole('checkbox', { name: 'Ruler', exact: true }).isEnabled(),
-        false,
-      );
+      await chooseSlideMenu(editor, 'Ruler');
+      await editor.locator('.rulers').waitFor();
+      await editor.getByRole('button', { name: 'Slide Sorter', exact: true }).click();
       await editor.locator('.rulers').waitFor({ state: 'detached' });
-      await panel.getByRole('button', { name: 'Normal', exact: true }).click();
+      await openNormal(editor);
       await editor.locator('.rulers').waitFor();
       await verifyAlignment();
       await page.reload();

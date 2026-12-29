@@ -5,14 +5,11 @@
 //
 // Left out: the application menu (named after the app: About, Settings, Services,
 // Hide, Quit), which belongs to the browser here, and lists that name things
-// on the capture machine (Open Recent's documents, the subtitle languages and
-// microphones). Japanese items carry the id of their English counterpart, so
-// commands bind once; the reference desktop app orders the Japanese Window and Slide Show
-// menus differently and has no Rehearse with Coach in Japanese.
+// on the capture machine. Japanese items carry the id of their English counterpart, so
+// commands bind once.
 //
-// The one deliberate departure: items whose label names the product (its
-// Add-ins and Help items) carry neutral labels and ids, because the editor
-// must not show a third-party trademark as its own UI.
+// Copying formatting is ⇧⌘C in Japanese too (⌥⌘C in the reference desktop app),
+// so the context menu names one shortcut.
 
 export interface NativeMenuItem {
   readonly id: string;
@@ -37,13 +34,7 @@ export const NATIVE_MENUBAR: {
       label: 'File',
       items: [
         { id: 'file/new-presentation', label: 'New Presentation', shortcut: '⌘N' },
-        { id: 'file/new-from-template', label: 'New from Template...', shortcut: '⇧⌘P' },
         { id: 'file/open', label: 'Open...', shortcut: '⌘O' },
-        {
-          id: 'file/open-recent',
-          label: 'Open Recent',
-          children: [{ id: 'file/open-recent/more', label: 'More...', shortcut: '⇧⌘O' }],
-        },
         '-',
         { id: 'file/close', label: 'Close', shortcut: '⌘W' },
         { id: 'file/save', label: 'Save', shortcut: '⌘S' },
@@ -68,7 +59,6 @@ export const NATIVE_MENUBAR: {
         { id: 'edit/copy', label: 'Copy', shortcut: '⌘C' },
         '-',
         { id: 'edit/paste', label: 'Paste', shortcut: '⌘V' },
-        { id: 'edit/paste-special', label: 'Paste Special...', shortcut: '⌃⌘V' },
         {
           id: 'edit/paste-and-match-formatting',
           label: 'Paste and Match Formatting',
@@ -90,8 +80,6 @@ export const NATIVE_MENUBAR: {
             { id: 'edit/find/replace', label: 'Replace...', shortcut: '⌃H' },
           ],
         },
-        '-',
-        { id: 'edit/toggle-drawing', label: 'Toggle Drawing', shortcut: '⌃⌘Z' },
       ],
     },
     {
@@ -100,7 +88,6 @@ export const NATIVE_MENUBAR: {
       items: [
         { id: 'view/normal', label: 'Normal', shortcut: '⌘1' },
         { id: 'view/slide-sorter', label: 'Slide Sorter', shortcut: '⌘2' },
-        { id: 'view/notes-page', label: 'Notes Page', shortcut: '⌘3' },
         { id: 'view/outline-view', label: 'Outline View', shortcut: '⌘4' },
         { id: 'view/reading-view', label: 'Reading View', shortcut: '⌘5' },
         { id: 'view/presenter-view', label: 'Presenter View', shortcut: '⌥↩' },
@@ -111,14 +98,8 @@ export const NATIVE_MENUBAR: {
         {
           id: 'view/master',
           label: 'Master',
-          children: [
-            { id: 'view/master/slide-master', label: 'Slide Master', shortcut: '⌥⌘1' },
-            { id: 'view/master/handout-master', label: 'Handout Master', shortcut: '⌥⌘2' },
-            { id: 'view/master/notes-master', label: 'Notes Master', shortcut: '⌥⌘3' },
-          ],
+          children: [{ id: 'view/master/slide-master', label: 'Slide Master', shortcut: '⌥⌘1' }],
         },
-        '-',
-        { id: 'view/ribbon', label: 'Ribbon', shortcut: '⌥⌘R' },
         '-',
         {
           id: 'view/grid-and-guides',
@@ -171,7 +152,6 @@ export const NATIVE_MENUBAR: {
         '-',
         { id: 'format/pick-up-object-style', label: 'Pick Up Object Style', shortcut: '⇧⌘C' },
         { id: 'format/apply-object-style', label: 'Apply Object Style', shortcut: '⇧⌘V' },
-        { id: 'format/animation-painter', label: 'Animation Painter', shortcut: '⌥⇧⌘C' },
         '-',
         { id: 'format/slide-background', label: 'Slide Background...', shortcut: '⇧⌘2' },
         '-',
@@ -197,11 +177,6 @@ export const NATIVE_MENUBAR: {
       ],
     },
     {
-      id: 'tools',
-      label: 'Tools',
-      items: [{ id: 'tools/thesaurus', label: 'Thesaurus...', shortcut: '⌃⌥⌘R' }],
-    },
-    {
       id: 'slide-show',
       label: 'Slide Show',
       items: [
@@ -225,11 +200,7 @@ export const NATIVE_MENUBAR: {
     {
       id: 'help',
       label: 'Help',
-      items: [
-        { id: 'help/editor-help', label: 'Editor Help', shortcut: '⌘?' },
-        '-',
-        { id: 'help/feedback', label: 'Feedback' },
-      ],
+      items: [{ id: 'help/feedback', label: 'Feedback' }],
     },
   ],
   ja: [
@@ -238,13 +209,7 @@ export const NATIVE_MENUBAR: {
       label: 'ファイル',
       items: [
         { id: 'file/new-presentation', label: '新規作成', shortcut: '⌘N' },
-        { id: 'file/new-from-template', label: 'テンプレートから新規作成...', shortcut: '⇧⌘P' },
         { id: 'file/open', label: '開く...', shortcut: '⌘O' },
-        {
-          id: 'file/open-recent',
-          label: '最近使ったファイル',
-          children: [{ id: 'file/open-recent/more', label: 'その他...', shortcut: '⇧⌘O' }],
-        },
         '-',
         { id: 'file/close', label: '閉じる', shortcut: '⌘W' },
         { id: 'file/save', label: '保存', shortcut: '⌘S' },
@@ -269,7 +234,6 @@ export const NATIVE_MENUBAR: {
         { id: 'edit/copy', label: 'コピー', shortcut: '⌘C' },
         '-',
         { id: 'edit/paste', label: 'ペースト', shortcut: '⌘V' },
-        { id: 'edit/paste-special', label: '形式を選択してペースト...', shortcut: '⌃⌘V' },
         {
           id: 'edit/paste-and-match-formatting',
           label: 'ペーストしてスタイルを合わせる',
@@ -291,8 +255,6 @@ export const NATIVE_MENUBAR: {
             { id: 'edit/find/replace', label: '置換...', shortcut: '⌃H' },
           ],
         },
-        '-',
-        { id: 'edit/toggle-drawing', label: '描画の切り替え', shortcut: '⌃⌘Z' },
       ],
     },
     {
@@ -301,25 +263,20 @@ export const NATIVE_MENUBAR: {
       items: [
         { id: 'view/normal', label: '標準', shortcut: '⌘1' },
         { id: 'view/slide-sorter', label: 'スライド一覧', shortcut: '⌘2' },
-        { id: 'view/notes-page', label: 'ノート', shortcut: '⌘3' },
         { id: 'view/outline-view', label: 'アウトライン表示', shortcut: '⌘4' },
         { id: 'view/reading-view', label: '閲覧表示', shortcut: '⌘5' },
         { id: 'view/presenter-view', label: '発表者ツール', shortcut: '⌥↩' },
         { id: 'view/slide-show', label: 'スライド ショー', shortcut: '⇧⌘↩' },
         '-',
-        { id: 'view/show-slides', label: 'アウトラインの表示', shortcut: '⌃⇧⇥' },
+        { id: 'view/show-slides', label: 'サムネイルの表示', shortcut: '⌃⇧⇥' },
         '-',
         {
           id: 'view/master',
           label: 'マスター',
           children: [
             { id: 'view/master/slide-master', label: 'スライド マスター', shortcut: '⌥⌘1' },
-            { id: 'view/master/handout-master', label: '配布資料マスター', shortcut: '⌥⌘2' },
-            { id: 'view/master/notes-master', label: 'ノート マスター', shortcut: '⌥⌘3' },
           ],
         },
-        '-',
-        { id: 'view/ribbon', label: 'リボン', shortcut: '⌥⌘R' },
         '-',
         {
           id: 'view/grid-and-guides',
@@ -373,14 +330,9 @@ export const NATIVE_MENUBAR: {
         {
           id: 'format/pick-up-object-style',
           label: 'オブジェクト スタイルのコピー',
-          shortcut: '⌥⌘C',
+          shortcut: '⇧⌘C',
         },
         { id: 'format/apply-object-style', label: 'オブジェクト スタイルの適用', shortcut: '⇧⌘V' },
-        {
-          id: 'format/animation-painter',
-          label: 'アニメーションのコピー/貼り付け',
-          shortcut: '⌥⇧⌘C',
-        },
         '-',
         { id: 'format/slide-background', label: 'スライドの背景...', shortcut: '⇧⌘2' },
         '-',
@@ -406,11 +358,6 @@ export const NATIVE_MENUBAR: {
       ],
     },
     {
-      id: 'tools',
-      label: 'ツール',
-      items: [{ id: 'tools/thesaurus', label: '類義語辞典...', shortcut: '⌃⌥⌘R' }],
-    },
-    {
       id: 'slide-show',
       label: 'スライド ショー',
       items: [
@@ -434,11 +381,7 @@ export const NATIVE_MENUBAR: {
     {
       id: 'help',
       label: 'ヘルプ',
-      items: [
-        { id: 'help/editor-help', label: 'エディター ヘルプ', shortcut: '⌘?' },
-        '-',
-        { id: 'help/feedback', label: 'フィードバック' },
-      ],
+      items: [{ id: 'help/feedback', label: 'フィードバック' }],
     },
   ],
 };

@@ -19,7 +19,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { chooseObjectMenu, setLanguage } from '../helpers/editor.mjs';
 
 // Exercise an incremental edit, not textarea.fill's select-all replacement.
 async function fillPreservingText(input, value) {
@@ -47,6 +47,38 @@ async function fillPreservingText(input, value) {
 
 async function commitInlineEditing(input) {
   await input.press('Control+Enter');
+}
+
+/** Opens the text's own context menu without moving its caret or selection. */
+async function chooseTextMenu(editor, input, ...names) {
+  await input.dispatchEvent('contextmenu', { button: 2, clientX: 200, clientY: 200 });
+  for (const name of names)
+    await editor
+      .locator('.ctx')
+      .getByRole(/\d/.test(name) ? 'menuitemradio' : 'menuitem', { name, exact: true })
+      .click();
+}
+
+/** Opens the Paragraph dialog on the paragraphs of the text selection. */
+async function openParagraphDialog(editor, input) {
+  await input.press('Control+Alt+KeyM');
+  const dialog = editor.locator('.paragraph-dialog');
+  await dialog.waitFor();
+  return dialog;
+}
+
+async function closeDialog(dialog, name) {
+  await dialog.getByRole('button', { name, exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+}
+
+/** Waits until the saved deck satisfies `check`, which reads it afresh. */
+async function eventually(check) {
+  const deadline = Date.now() + 10000;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error('The saved deck did not reach the expected state');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 test(
@@ -107,13 +139,9 @@ test(
           { start, end },
         );
       };
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      const bar = editor.locator('details.floating-text-format-bar[open] .text-format-bar');
+      const bar = editor.locator('.selection-toolbar');
       await select(9);
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: 'Center', exact: true })
-        .click();
+      await input.press('Control+e');
       await saved();
       assert.equal(getParagraphAlignment(await shape(), 1), 'ctr');
       assert.deepEqual(
@@ -124,29 +152,31 @@ test(
       );
       assert.notEqual(getParagraphAlignment(await shape(), 0), 'ctr');
       assert.notEqual(getParagraphAlignment(await shape(), 2), 'ctr');
-      await bar.getByLabel('List level', { exact: true }).selectOption({ value: '8' });
-      await saved();
+      for (let level = 0; level < 8; level++) await input.press('Control+BracketRight');
+      await eventually(async () => (await levels())[1] === 8);
       assert.deepEqual((await levels()).slice(0, 3), [0, 8, 0]);
       await select(0, 8);
-      await bar.getByLabel('List style', { exact: true }).selectOption('bullet');
+      await bar.getByRole('button', { name: 'Bullets', exact: true }).click();
       await saved();
       assert.equal(getParagraphBullet(await shape(), 0), 'bullet');
       assert.notEqual(getParagraphBullet(await shape(), 1), 'bullet');
       await fillPreservingText(input, 'Prefix\nEnglish\n日本語\nThird paragraph');
       await select(16);
+      // The button names what it does next, so a centred paragraph offers Align Right.
+      await bar
+        .getByRole('button', { name: 'Paragraph alignment: Align Right', exact: true })
+        .waitFor();
+      let paragraph = await openParagraphDialog(editor, input);
       assert.equal(
-        await bar.getByLabel('Paragraph alignment', { exact: true }).inputValue(),
+        await paragraph.getByLabel('Alignment:', { exact: true }).inputValue(),
         'center',
       );
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '8');
+      await closeDialog(paragraph, 'Cancel');
       assert.equal(getShapeText(await shape()), 'English\n日本語\nThird paragraph');
       await fillPreservingText(input, 'English\n日本語\nThird paragraph');
       await fillPreservingText(input, 'English\n日本語\nThird paragraph\nNew paragraph');
       await select(30);
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: 'Align Right', exact: true })
-        .click();
+      await input.press('Control+r');
       await saved();
       assert.equal(getParagraphAlignment(await shape(), 3), 'r');
       assert.notEqual(getParagraphAlignment(await shape(), 2), 'r');
@@ -161,34 +191,29 @@ test(
       await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.locator('.hit').first().dblclick();
-      await editor.locator('details.floating-text-format-bar > summary').click();
       await fillPreservingText(input, '\n日本語\nThird paragraph\nNew paragraph');
       await select(2);
-      assert.equal(await bar.getByLabel('段落の配置', { exact: true }).inputValue(), 'center');
-      assert.equal(await bar.getByLabel('リストの階層', { exact: true }).inputValue(), '8');
+      paragraph = await openParagraphDialog(editor, input);
+      assert.equal(await paragraph.getByLabel('配置:', { exact: true }).inputValue(), 'center');
+      await closeDialog(paragraph, 'キャンセル');
       await fillPreservingText(input, 'English\n日本語\nThird paragraph\nNew paragraph');
       await select(8, 28);
-      assert.equal(await bar.getByLabel('リストの階層', { exact: true }).inputValue(), '');
-      await bar.getByLabel('リストの階層', { exact: true }).selectOption({ value: '2' });
+      // Each selected paragraph moves a level from its own; the deepest one stays.
+      await input.press('Control+BracketRight');
       await saved();
-      assert.deepEqual(await levels(), [0, 2, 2, 0]);
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: '両端揃え', exact: true })
-        .click();
-      await saved();
-      assert.equal(getParagraphAlignment(await shape(), 1), 'just');
-      assert.equal(getParagraphAlignment(await shape(), 2), 'just');
-      assert.equal(getParagraphAlignment(await shape(), 3), 'r');
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: '均等割り付け', exact: true })
-        .click();
-      await saved();
-      assert.equal(await bar.getByLabel('段落の配置', { exact: true }).inputValue(), 'distribute');
-      assert.equal(getParagraphAlignment(await shape(), 1), 'dist');
-      assert.equal(getParagraphAlignment(await shape(), 2), 'dist');
-      assert.equal(getParagraphAlignment(await shape(), 3), 'r');
+      assert.deepEqual(await levels(), [0, 8, 1, 0]);
+      for (const [value, stored] of [
+        ['justify', 'just'],
+        ['distribute', 'dist'],
+      ]) {
+        paragraph = await openParagraphDialog(editor, input);
+        await paragraph.getByLabel('配置:', { exact: true }).selectOption(value);
+        await closeDialog(paragraph, 'OK');
+        await saved();
+        assert.equal(getParagraphAlignment(await shape(), 1), stored);
+        assert.equal(getParagraphAlignment(await shape(), 2), stored);
+        assert.equal(getParagraphAlignment(await shape(), 3), 'r');
+      }
       assert.equal(
         await input
           .locator('[data-text-paragraph]')
@@ -213,7 +238,7 @@ test(
       await saved();
       assert.equal(getParagraphAlignment(await shape(), 1), 'just');
       assert.equal(getParagraphBullet(await shape(), 0), 'bullet');
-      assert.deepEqual(await levels(), [0, 2, 2, 0]);
+      assert.deepEqual(await levels(), [0, 8, 1, 0]);
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();
@@ -268,41 +293,38 @@ test(
         window.selectEditorText(node, 8, 8);
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      const bar = editor.getByRole('group', { name: 'Selected text formatting', exact: true });
-      await editor
-        .locator('.paragraph-alignment')
-        .getByRole('button', { name: 'Align Right', exact: true })
-        .click();
-      await bar.getByLabel('List style', { exact: true }).selectOption('number');
+      const levelIs = (expected) =>
+        eventually(async () => {
+          const pres = await loadPresentation(
+            new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
+          );
+          const cell = getTableCells(getSlideShapes(getSlides(pres)[0])[0])[0][0];
+          return getParagraphPropertiesEffective(pres, cell, 1).level === expected;
+        });
+      const bar = editor.locator('.selection-toolbar');
+      for (const next of ['Center', 'Align Right'])
+        await bar
+          .getByRole('button', { name: `Paragraph alignment: ${next}`, exact: true })
+          .click();
+      await chooseTextMenu(editor, input, 'Numbering', '1. 2. 3.');
       await saved();
-      await bar.getByLabel('List level', { exact: true }).selectOption({ value: '3' });
-      await saved();
-      await input.focus();
+      for (let level = 0; level < 3; level++) await input.press('Control+BracketRight');
+      await levelIs(3);
       await input.press('Control+BracketLeft');
-      await saved();
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '2');
+      await levelIs(2);
       assert.equal(await input.textContent(), 'First\nSecond');
       await input.press('Control+BracketRight');
       await saved();
+      await levelIs(3);
       await input.press('Control+z');
-      await bar
-        .getByLabel('List level', { exact: true })
-        .locator('option:checked[value="2"]')
-        .waitFor({ state: 'attached' });
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '2');
+      await levelIs(2);
       assert.equal(await input.textContent(), 'First\nSecond');
       await input.press('Control+y');
-      await bar
-        .getByLabel('List level', { exact: true })
-        .locator('option:checked[value="3"]')
-        .waitFor({ state: 'attached' });
-      await editor.getByRole('button', { name: 'Line spacing', exact: true }).click();
-      await editor.getByRole('menuitemradio', { name: '2.0', exact: true }).click();
+      await levelIs(3);
+      let paragraph = await openParagraphDialog(editor, input);
+      await paragraph.getByLabel('Line spacing:', { exact: true }).selectOption('double');
+      await closeDialog(paragraph, 'OK');
       await saved();
-      assert.equal(await bar.getByLabel('List style', { exact: true }).inputValue(), 'number');
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '3');
-      assert.equal(await bar.getByLabel('Line spacing value', { exact: true }).inputValue(), '2');
       let cells = getTableCells(await shape());
       assert.equal(getParagraphAlignment(cells[0][0], 1), 'r');
       assert.equal(getParagraphBullet(cells[0][0], 1), 'number');
@@ -331,22 +353,24 @@ test(
         window.selectEditorText(node, 15, 15);
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
+      paragraph = await openParagraphDialog(editor, input);
+      assert.equal(await paragraph.getByLabel('Alignment:', { exact: true }).inputValue(), 'right');
       assert.equal(
-        await bar.getByLabel('Paragraph alignment', { exact: true }).inputValue(),
-        'right',
+        await paragraph.getByLabel('Line spacing:', { exact: true }).inputValue(),
+        'double',
       );
-      assert.equal(await bar.getByLabel('List style', { exact: true }).inputValue(), 'number');
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '3');
-      assert.equal(await bar.getByLabel('Line spacing value', { exact: true }).inputValue(), '2');
+      await closeDialog(paragraph, 'Cancel');
       await fillPreservingText(input, 'First\nSecond');
       await input.focus();
       await input.evaluate((node) => {
         window.selectEditorText(node, 6, 12);
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
-      await bar.getByRole('button', { name: 'Strikethrough', exact: true }).click();
-      await saved();
-      await bar.getByRole('button', { name: 'Superscript', exact: true }).click();
+      await input.press('Control+t');
+      const font = editor.getByRole('dialog', { name: 'Font', exact: true });
+      await font.getByRole('checkbox', { name: 'Strikethrough', exact: true }).check();
+      await font.getByRole('checkbox', { name: 'Superscript', exact: true }).check();
+      await closeDialog(font, 'OK');
       await saved();
       await commitInlineEditing(input);
       await page.reload();
@@ -364,7 +388,7 @@ test(
         window.selectEditorText(node, 6, 9);
         node.dispatchEvent(new Event('select', { bubbles: true }));
       });
-      await bar.getByRole('button', { name: 'Clear text formatting', exact: true }).click();
+      await input.press('Control+Backslash');
       await saved();
       cells = getTableCells(await shape());
       assert.deepEqual(getTableCellParagraphs(cells[0][0])[1].elements[0].format ?? {}, {});
@@ -445,8 +469,6 @@ test(
       await saved();
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      const bar = editor.locator('details.floating-text-format-bar[open] .text-format-bar');
       const select = async (start, end = start) => {
         await input.focus();
         await input.evaluate(
@@ -459,22 +481,16 @@ test(
       };
 
       await select(9);
-      await bar.getByLabel('Line spacing mode', { exact: true }).selectOption('pct');
-      const change = async (name, value) => {
-        const control = bar.getByLabel(name, { exact: true });
-        await control.fill(value);
-        await control.press('Tab');
-        await saved();
-      };
-      await change('Line spacing value', '1.5');
-      await change('Before paragraph (pt)', '6');
-      await change('After paragraph (pt)', '12');
+      let paragraph = await openParagraphDialog(editor, input);
+      await paragraph.getByLabel('Line spacing:', { exact: true }).selectOption('oneHalf');
+      await paragraph.getByLabel('Before:', { exact: true }).fill('6');
+      await paragraph.getByLabel('After:', { exact: true }).fill('12');
+      await closeDialog(paragraph, 'OK');
       await saved();
       let props = await properties();
       assert.deepEqual(props[1].lineSpacing, { kind: 'pct', value: 1.5 });
       assert.equal(props[1].spcBefPts, 6);
       assert.equal(props[1].spcAftPts, 12);
-      await editor.locator('details.floating-text-format-bar > summary').click();
       const spacing = await input
         .locator('[data-text-paragraph]')
         .nth(1)
@@ -496,11 +512,17 @@ test(
       assert.notDeepEqual(props[0].lineSpacing, props[1].lineSpacing);
       assert.notEqual(props[2].spcAftPts, 12);
       await select(0, 12);
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      assert.equal(await bar.getByLabel('Line spacing mode', { exact: true }).inputValue(), '');
-      assert.equal(await bar.getByLabel('Before paragraph (pt)', { exact: true }).inputValue(), '');
-      await bar.getByLabel('Line spacing mode', { exact: true }).selectOption('pts');
-      await change('Line spacing value', '24');
+      paragraph = await openParagraphDialog(editor, input);
+      assert.equal(
+        await paragraph
+          .getByLabel('Line spacing:', { exact: true })
+          .evaluate((node) => node.selectedOptions[0].textContent),
+        'Mixed',
+      );
+      assert.equal(await paragraph.getByLabel('Before:', { exact: true }).inputValue(), '');
+      await paragraph.getByLabel('Line spacing:', { exact: true }).selectOption('exact');
+      await paragraph.getByLabel('At:', { exact: true }).fill('24');
+      await closeDialog(paragraph, 'OK');
       await saved();
       props = await properties();
       assert.deepEqual(props[0].lineSpacing, { kind: 'pts', value: 24 });
@@ -509,15 +531,24 @@ test(
       await commitInlineEditing(input);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
-      assert.deepEqual((await properties())[0].lineSpacing, { kind: 'pts', value: 18 });
+      props = await properties();
+      assert.notDeepEqual(props[0].lineSpacing, { kind: 'pts', value: 24 });
+      assert.deepEqual(props[1].lineSpacing, { kind: 'pct', value: 1.5 });
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       await setLanguage(editor, 'ja');
       locale = 'ja';
-      await editor.locator('.hit').first().dblclick();
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      await select(9);
-      await bar.getByLabel('行間の指定方法', { exact: true }).selectOption('inherit');
+      // The format pane drops a paragraph's own spacing, so it follows the layout again.
+      await chooseObjectMenu(editor, editor.locator('.hit').first(), 'サイズと位置...');
+      const pane = editor.locator('.paragraphs');
+      const change = async (name, value) => {
+        const control = pane.getByLabel(name, { exact: true });
+        await control.fill(value);
+        await control.press('Tab');
+        await saved();
+      };
+      await pane.getByLabel('対象の段落', { exact: true }).selectOption('1');
+      await pane.getByLabel('行間の指定方法', { exact: true }).selectOption('inherit');
       await change('段落前（pt）', '');
       await change('段落後（pt）', '0');
       await saved();
@@ -584,35 +615,22 @@ for (const control of ['keyboard', 'toolbar'])
           window.selectEditorText(node, 7, 14);
           node.dispatchEvent(new Event('select', { bubbles: true }));
         });
-        await editor.locator('details.floating-text-format-bar > summary').click();
-        const bar = editor.locator('.ribbon .font-ribbon:visible');
-        if (control === 'toolbar') {
-          assert.equal(
-            await editor
-              .locator('.canvas-shell > .text-format-bar')
-              .getByRole('button', { name: 'Bold', exact: true })
-              .count(),
-            0,
-          );
-          await editor.getByRole('tab', { name: 'View', exact: true }).click();
-          assert.equal(await input.isVisible(), true);
-          assert.equal(await editor.locator('.ribbon .font-ribbon').count(), 0);
-          await editor.locator('.ribbon .font-ribbon').waitFor();
-          await page.screenshot({ path: '/tmp/pptx-home-font-ribbon.png' });
-        }
+        const bar = editor.locator('.selection-toolbar');
         const toggle = async (key, label) => {
           if (control === 'keyboard') await input.press(key);
-          else
-            await editor
-              .locator('.ribbon .font-ribbon:visible')
-              .getByRole('button', { name: label, exact: true })
-              .click();
+          else await bar.getByRole('button', { name: label, exact: true }).click();
+        };
+        // The toolbar leaves out what the Font dialog and the shortcuts cover.
+        const fontEffects = async (dialogName, edits) => {
+          await input.press('Control+t');
+          const dialog = editor.getByRole('dialog', { name: dialogName, exact: true });
+          for (const [name, checked] of edits)
+            await dialog.getByRole('checkbox', { name, exact: true }).setChecked(checked);
+          await closeDialog(dialog, 'OK');
+          await saved();
         };
         assert.equal(
-          await editor
-            .locator('.ribbon .font-ribbon:visible')
-            .getByRole('button', { name: 'Bold', exact: true })
-            .getAttribute('aria-pressed'),
+          await bar.getByRole('button', { name: 'Bold', exact: true }).getAttribute('aria-pressed'),
           'true',
         );
         assert.equal(getShapeText(await shape()), 'English\n日本語\nThird paragraph');
@@ -632,32 +650,14 @@ for (const control of ['keyboard', 'toolbar'])
         await saved();
         assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.italic, false);
         if (control === 'toolbar') {
-          await bar.getByLabel('Highlight color options', { exact: true }).click();
-          await bar.getByRole('button', { name: 'Apply highlight', exact: true }).click();
-          await bar.getByLabel('Highlight color options', { exact: true }).click();
-          await saved();
-          assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.highlight, '#FFFF00');
-          await bar.getByLabel('Highlight color', { exact: true }).evaluate((node) => {
-            node.value = '#ffcc00';
-            node.dispatchEvent(new Event('change', { bubbles: true }));
-          });
-          await saved();
-          assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.highlight, '#FFCC00');
-          await bar.getByRole('button', { name: 'Strikethrough', exact: true }).click();
-          await saved();
+          await fontEffects('Font', [
+            ['Strikethrough', true],
+            ['Superscript', true],
+          ]);
           assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.strike, true);
-          await bar.getByRole('button', { name: 'Superscript', exact: true }).click();
-          await saved();
           assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.baseline, 0.3);
-          await bar.getByRole('button', { name: 'Subscript', exact: true }).click();
-          await saved();
+          await fontEffects('Font', [['Subscript', true]]);
           assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.baseline, -0.25);
-          assert.equal(
-            await bar
-              .getByRole('button', { name: 'Superscript', exact: true })
-              .getAttribute('aria-pressed'),
-            'false',
-          );
         }
         await toggle('Meta+u', 'Underline');
         await saved();
@@ -671,7 +671,6 @@ for (const control of ['keyboard', 'toolbar'])
         await setLanguage(editor, 'ja');
         locale = 'ja';
         await editor.locator('.hit').first().dblclick();
-        await editor.locator('details.floating-text-format-bar > summary').click();
         await input.focus();
         await input.evaluate((node) => {
           window.selectEditorText(node, 7, 14);
@@ -684,20 +683,15 @@ for (const control of ['keyboard', 'toolbar'])
           'false',
         );
         if (control === 'toolbar') {
-          await bar.getByLabel('蛍光ペンの色のオプション', { exact: true }).click();
-          await bar.getByRole('button', { name: 'ハイライトを解除', exact: true }).click();
-          await bar.getByLabel('蛍光ペンの色のオプション', { exact: true }).click();
-          await saved();
-          await bar.getByRole('button', { name: '取り消し線', exact: true }).click();
-          await saved();
-          await bar.getByRole('button', { name: '下付き', exact: true }).click();
-          await saved();
+          await fontEffects('フォント', [
+            ['取り消し線', false],
+            ['下付き', false],
+          ]);
         }
         await page.reload();
         await saved();
         text = await shape();
         if (control === 'toolbar') {
-          assert.equal(getShapeParagraphElements(text, 1)[0].format.highlight, undefined);
           assert.equal(getShapeParagraphElements(text, 1)[0].format.strike, false);
           assert.equal(getShapeParagraphElements(text, 1)[0].format.baseline, 0);
           assert.equal(getShapeParagraphElements(text, 2)[0].format.baseline, undefined);
@@ -712,7 +706,7 @@ for (const control of ['keyboard', 'toolbar'])
           window.selectEditorText(node, 7, 14);
           node.dispatchEvent(new Event('select', { bubbles: true }));
         });
-        await toggle('Control+Backslash', '文字の書式を解除');
+        await input.press('Control+Backslash');
         await saved();
         assert.deepEqual(getShapeParagraphElements(await shape(), 1)[0].format ?? {}, {});
         await commitInlineEditing(input);
@@ -730,7 +724,7 @@ for (const control of ['keyboard', 'toolbar'])
           window.selectEditorText(node, 15, 20);
           node.dispatchEvent(new Event('select', { bubbles: true }));
         });
-        await toggle('Meta+Backslash', 'Clear text formatting');
+        await input.press('Meta+Backslash');
         await saved();
         await page.reload();
         await saved();
@@ -767,8 +761,14 @@ test(
       const editor = page.frameLocator('#editor-frame');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
-      await editor.locator('details.floating-text-format-bar > summary').click();
-      const bar = editor.locator('details.floating-text-format-bar[open] .text-format-bar');
+      const levelIs = (index, expected) =>
+        eventually(async () => {
+          const pres = await loadPresentation(
+            new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
+          );
+          const shape = getSlideShapes(getSlides(pres)[0])[0];
+          return getParagraphPropertiesEffective(pres, shape, index).level === expected;
+        });
       const select = async (start, end = start) => {
         await input.focus();
         await input.evaluate(
@@ -792,7 +792,7 @@ test(
         assert.deepEqual(await labels(), expected);
       };
       await select(0, 17);
-      await bar.getByLabel('List style', { exact: true }).selectOption('number');
+      await chooseTextMenu(editor, input, 'Numbering', '1. 2. 3.');
       await expectLabels(['1.', '2.', '3.']);
       await select(8);
       await input.press('Tab');
@@ -802,13 +802,11 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor.locator('.hit').first().dblclick();
-      await editor.locator('details.floating-text-format-bar > summary').click();
       await expectLabels(['1.', '2.', '3.']);
       await commitInlineEditing(input);
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor.locator('.hit').first().dblclick();
-      await editor.locator('details.floating-text-format-bar > summary').click();
       await expectLabels(['1.', '1.', '2.']);
       await select(8, 17);
       await input.press('Control+BracketRight');
@@ -816,12 +814,13 @@ test(
       await input.press('Shift+Tab');
       await expectLabels(['1.', '1.', '2.']);
       await select(8);
-      await bar.getByLabel('List level', { exact: true }).selectOption({ value: '8' });
-      await input.focus();
+      for (let level = 1; level < 8; level++) await input.press('Control+BracketRight');
+      await levelIs(1, 8);
       await input.press('Tab');
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '8');
-      await bar.getByLabel('List level', { exact: true }).selectOption({ value: '1' });
-      await input.focus();
+      assert.equal(await input.evaluate((n) => n === document.activeElement), true);
+      await levelIs(1, 8);
+      for (let level = 8; level > 1; level--) await input.press('Control+BracketLeft');
+      await levelIs(1, 1);
       await input.evaluate((n) =>
         n.dispatchEvent(
           new KeyboardEvent('keydown', {
@@ -832,7 +831,8 @@ test(
           }),
         ),
       );
-      assert.equal(await bar.getByLabel('List level', { exact: true }).inputValue(), '1');
+      await editor.getByText('Saved to this project', { exact: true }).waitFor();
+      await levelIs(1, 1);
       assert.equal(await input.textContent(), 'English\n日本語\nThird');
       const marker = await input
         .locator('[data-text-paragraph]')
@@ -865,14 +865,16 @@ test(
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await setLanguage(editor, 'ja');
       await editor.locator('.hit').first().dblclick();
-      await editor.locator('details.floating-text-format-bar > summary').click();
       await expectLabels(['1.', '1.', '2.', '2.']);
       await select(0, 7);
-      await bar.getByLabel('リストの種類', { exact: true }).selectOption('bullet');
+      await editor
+        .locator('.selection-toolbar')
+        .getByRole('button', { name: '箇条書き', exact: true })
+        .click();
       await expectLabels(['•', '1.', '2.', '1.']);
       await input.focus();
       await input.press('Shift+Tab');
-      assert.equal(await bar.getByLabel('リストの階層', { exact: true }).inputValue(), '0');
+      await levelIs(0, 0);
       assert.equal(await input.evaluate((n) => n === document.activeElement), true);
       await select(8);
       await input.press('Meta+BracketLeft');

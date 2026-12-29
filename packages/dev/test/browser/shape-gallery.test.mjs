@@ -52,10 +52,10 @@ test(
         }
         throw new Error('The edit was not saved');
       };
-      const panel = page.locator('#ribbon-panel');
+      const shapesButton = page.locator('[data-tool="shapes"]');
       const gallery = page.getByRole('menu', { name: 'Shapes', exact: true });
 
-      await panel.getByRole('button', { name: 'Shapes', exact: true }).click();
+      await shapesButton.click();
       assert.deepEqual(await gallery.locator('.heading').allTextContents(), [
         'Lines',
         'Rectangles',
@@ -99,7 +99,7 @@ test(
       assert.match(getShapeXmlString(typed), /<a:r>(?:<a:rPr[^>]*\/>)?<a:t>Hello<\/a:t><\/a:r>/);
 
       // Brackets and braces are outlines in the reference desktop app's line style.
-      await panel.getByRole('button', { name: 'Shapes', exact: true }).click();
+      await shapesButton.click();
       await gallery.getByRole('menuitem', { name: 'Left Bracket', exact: true }).click();
       await changed(() => page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.7));
       ({ pres, shapes: drawn } = await shapes());
@@ -111,7 +111,7 @@ test(
       );
 
       // A click drops a one-inch shape; a line is drawn as a connector.
-      await panel.getByRole('button', { name: 'Shapes', exact: true }).click();
+      await shapesButton.click();
       await gallery.getByRole('menuitem', { name: 'Line', exact: true }).click();
       await changed(async () => {
         await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6);

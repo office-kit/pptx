@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import { getShapeChartSpec, getShapeFillEffective, getShapeKind, getShapeMedia } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import Icon from '../ui/Icon.svelte';
@@ -62,15 +61,7 @@
       ['shape', 'connector', 'group'].includes(getShapeKind(shape)),
     ));
   });
-  // Like the reference desktop app's Format pane, it follows the selection: an object shows
-  // its format, the slide shows Format Background.
   const objectSelected = $derived(doc.selection.kind === 'shape' || doc.selection.kind === 'cell');
-  let lastObjectSelected = untrack(() => objectSelected);
-  $effect(() => {
-    if (objectSelected === lastObjectSelected) return;
-    lastObjectSelected = objectSelected;
-    untrack(() => { editor.propertiesPaneMode = objectSelected ? 'selection' : 'background'; });
-  });
   $effect(() => {
     if (isShape && !formatTabs.some((tab) => tab.id === editor.formatPaneTab)) editor.formatPaneTab = 'paint';
   });

@@ -179,7 +179,7 @@ test(
       await presenter.getByRole('button', { name: 'Exit presentation', exact: true }).click();
       await page.waitForFunction(() => !presenting);
       await page.getByRole('button', { name: 'Normal', exact: true }).click();
-      await page.frameLocator('#editor-frame').locator('.lang select').selectOption('ja');
+      await setLanguage(page.frameLocator('#editor-frame'), 'ja');
       await presenter.getByRole('heading', { name: '発表者ビュー', exact: true }).waitFor();
       const editor = page.frameLocator('#editor-frame');
       await editor.locator('.thumb-row').first().click({ button: 'right' });

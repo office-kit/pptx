@@ -61,7 +61,7 @@ for (const kind of ['shape', 'cell'])
           .first()
           .dblclick({ position: { x: 30, y: 20 } });
         const input = editor.locator('.canvas-shell .inline-edit');
-        const bar = editor.getByRole('group', { name: 'Selected text formatting', exact: true });
+        const bar = editor.getByRole('toolbar', { name: 'Selection', exact: true });
         const select = async (start, end = start) => {
           await input.focus();
           await input.evaluate(
@@ -137,9 +137,7 @@ for (const kind of ['shape', 'cell'])
           .first()
           .dblclick({ position: { x: 30, y: 20 } });
         await select(4);
-        const jaBar = editor.getByRole('group', { name: '選択した文字の書式', exact: true });
-        await jaBar.getByRole('button', { name: '文字の書式を解除', exact: true }).click();
-        await input.focus();
+        await input.press('Control+Backslash');
         await page.keyboard.insertText('日本語');
         await input.press('ControlOrMeta+Enter');
         await saved();

@@ -160,12 +160,11 @@ test(
       await undo();
       for (const slide of (await slides()).slice(0, 2))
         assert.deepEqual(Buffer.from(getSlideBackgroundImageBytes(slide)), bytes);
-      await editor.getByRole('tab', { name: '画面切り替え', exact: true }).click();
-      // The gallery applies the transition to every selected slide at once.
-      await editor
-        .getByRole('tabpanel', { name: '画面切り替え', exact: true })
-        .getByRole('radio', { name: 'フェード', exact: true })
-        .click();
+      // The dialog applies the transition to every selected slide at once.
+      await editor.getByRole('button', { name: 'スライドの画面切り替え', exact: true }).click();
+      const transition = editor.getByRole('dialog', { name: 'スライドの画面切り替え' });
+      await transition.getByLabel('切り替え効果', { exact: true }).selectOption('fade');
+      await transition.getByRole('button', { name: '適用', exact: true }).click();
       await saved();
       assert.deepEqual(
         (await slides()).map((slide) => getSlideTransition(slide)?.effect ?? null),

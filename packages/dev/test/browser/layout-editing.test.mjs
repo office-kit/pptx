@@ -1,6 +1,6 @@
-// Editing the layout behind the slide — Google Slides' theme builder, in the
-// properties pane. The point of the feature is that the edit is shared, so the
-// assertions are made on the saved deck's layout part, not on one slide.
+// Renaming and repainting the layout behind the slide, in the template view's
+// pane. The point of the feature is that the edit is shared, so the assertions
+// are made on the saved deck's layout part, not on one slide.
 
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -16,7 +16,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: (key) => key,
@@ -24,21 +24,19 @@ const WORDS = {
     ({
       'Saved to this project': 'このプロジェクトに保存済み',
       Layout: 'レイアウト',
-      'Layout name': 'レイアウト名',
-      'Layout background color': 'レイアウトの背景色',
-      'Reset layout background': 'レイアウトの背景をリセット',
-      'Slides using this layout': 'このレイアウトを使うスライド',
-      Design: 'デザイン',
-      'Background Styles': '背景のスタイル',
-      'Format Background...': '背景の書式設定...',
+      Name: '名前',
+      Background: '背景',
+      'Background color': '背景色',
+      'Reset background': '背景をリセット',
+      'Slides that follow this': '使用しているスライド',
+      'Edit template': 'テンプレートを編集',
     })[key],
 };
 
-// The layout section lives in the Format Background pane, which starts closed.
-const openFormatBackground = async (editor, word) => {
-  await editor.getByRole('tab', { name: word('Design'), exact: true }).click();
-  await editor.getByRole('button', { name: word('Background Styles'), exact: true }).click();
-  await editor.getByRole('menuitem', { name: word('Format Background...'), exact: true }).click();
+// The slide's pane, which starts closed, leads to the template view.
+const openTemplate = async (editor, word) => {
+  await openSlideFormat(editor);
+  await editor.getByRole('button', { name: word('Edit template'), exact: true }).click();
 };
 
 const deck = async (dir) => {
@@ -80,23 +78,24 @@ for (const language of ['en', 'ja']) {
         await saved();
       }
 
-      await openFormatBackground(editor, word);
+      await openTemplate(editor, word);
       const pane = editor.getByRole('region', { name: word('Layout'), exact: true });
       // Both slides share the layout, which is what makes the edit deck-wide.
-      await pane.getByText(`${word('Slides using this layout')}: 2`, { exact: true }).waitFor();
+      await pane.getByText(`${word('Slides that follow this')}: 2`, { exact: true }).waitFor();
 
-      await pane.getByLabel(word('Layout name'), { exact: true }).fill('Brand base');
-      await pane.getByLabel(word('Layout name'), { exact: true }).press('Tab');
+      await pane.getByLabel(word('Name'), { exact: true }).fill('Brand base');
+      await pane.getByLabel(word('Name'), { exact: true }).press('Tab');
       await saved();
       assert.equal(getSlideLayoutName(await savedLayout(preview)), 'Brand base');
 
-      const color = pane.getByRole('button', {
-        name: word('Layout background color'),
+      const background = editor.getByRole('region', { name: word('Background'), exact: true });
+      const color = background.getByRole('button', {
+        name: word('Background color'),
         exact: true,
       });
       await color.click();
       const palette = editor.getByRole('menu', {
-        name: word('Layout background color'),
+        name: word('Background color'),
         exact: true,
       });
       await palette
@@ -113,7 +112,7 @@ for (const language of ['en', 'ja']) {
 
       await page.reload();
       await saved();
-      await openFormatBackground(editor, word);
+      await openTemplate(editor, word);
       await color.click();
       assert.equal(
         await palette
@@ -128,9 +127,7 @@ for (const language of ['en', 'ja']) {
         await page.screenshot({ path: '/tmp/pptx-background-palette.png', fullPage: true });
       await palette.press('Escape');
 
-      await pane
-        .getByRole('button', { name: word('Reset layout background'), exact: true })
-        .click();
+      await background.getByRole('button', { name: word('Reset background'), exact: true }).click();
       await saved();
       assert.deepEqual(getSlideLayoutBackground(await savedLayout(preview)), { kind: 'inherit' });
 
@@ -156,10 +153,10 @@ test('a layout edit is one undo step', { timeout: 60000 }, async () => {
     await saved();
     const before = getSlideLayoutName(await savedLayout(preview));
 
-    await openFormatBackground(editor, WORDS.en);
+    await openTemplate(editor, WORDS.en);
     const pane = editor.getByRole('region', { name: 'Layout', exact: true });
-    await pane.getByLabel('Layout name', { exact: true }).fill('Temporary');
-    await pane.getByLabel('Layout name', { exact: true }).press('Tab');
+    await pane.getByLabel('Name', { exact: true }).fill('Temporary');
+    await pane.getByLabel('Name', { exact: true }).press('Tab');
     await saved();
     assert.equal(getSlideLayoutName(await savedLayout(preview)), 'Temporary');
 

@@ -381,8 +381,7 @@ test('group and ungroup bind the live selection in stacking order and restore se
     editor.command('groupShapes').params.some((p) => p.name === 'shapes'),
     false,
   );
-  editor.runOrPrompt('groupShapes');
-  assert.equal(editor.activeDialog, null);
+  editor.invoke('groupShapes');
   const group = editor.selectedShapes()[0];
   assert.equal(getShapeKind(group), 'group');
   editor.selectAllShapes();

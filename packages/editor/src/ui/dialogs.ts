@@ -1,5 +1,6 @@
 // Loaded together after the editor is shown; see `core/lazy.svelte.ts`.
-export { default as CommandDialog } from './CommandDialog.svelte';
+export { default as AltTextDialog } from './AltTextDialog.svelte';
+export { default as PropertiesDialog } from './PropertiesDialog.svelte';
 export { default as ReorderObjectsDialog } from './ReorderObjectsDialog.svelte';
 export { default as ZoomDialog } from './ZoomDialog.svelte';
 export { default as GridOptionsDialog } from './GridOptionsDialog.svelte';

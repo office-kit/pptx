@@ -18,7 +18,7 @@
   const commentsOpen = $derived(editor.activeDialog === 'addSlideComment');
   function toggleComments() {
     if (commentsOpen) editor.activeDialog = null;
-    else editor.runOrPrompt('addSlideComment');
+    else editor.openDialog('addSlideComment');
   }
   function toggleFormat() {
     if (editor.propertiesPaneVisible) editor.propertiesPaneVisible = false;
@@ -90,7 +90,7 @@
   </div>
   <div class="middle"><InsertBar /></div>
   <div class="cluster end">
-    <button class="tool" title={t('Find and Replace')} aria-label={t('Find and Replace')} disabled={!doc.currentSlide} onclick={() => editor.runOrPrompt('replaceTextInPresentation')}><Icon name="search" size={18} /></button>
+    <button class="tool" title={t('Find and replace')} aria-label={t('Find and replace')} disabled={!doc.currentSlide} onclick={() => editor.openDialog('replaceTextInPresentation')}><Icon name="search" size={18} /></button>
     <button class="tool" title={t('Comments')} aria-label={t('Comments')} aria-pressed={commentsOpen} disabled={!doc.currentSlide} onclick={toggleComments}><Icon name="comment" size={18} /></button>
     <button class="tool" title={t('Format')} aria-label={t('Format')} aria-pressed={editor.propertiesPaneVisible} onclick={toggleFormat}><Icon name="panel" size={18} /></button>
     <AgentsButton />
@@ -140,8 +140,8 @@
   .wide.primary { border-color: var(--ok-accent); background: var(--ok-accent); color: #fff; }
   .wide.primary:hover { filter: brightness(1.08); }
   .tool:focus-visible, .wide:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: 2px; }
-  .topbar.compact { min-height: 32px; padding: 2px 8px; overflow-x: auto; }
-  .topbar:has(:global(.conflict)) { flex-wrap: wrap; overflow-x: hidden; }
+  .topbar.compact { padding: 2px 8px; }
+  .topbar:has(:global(.conflict)) { flex-wrap: wrap; }
   .autosave { display: flex; align-items: center; gap: 6px; margin-right: 6px; font-size: 12px; white-space: nowrap; cursor: pointer; }
   .autosave input { appearance: none; position: relative; width: 28px; height: 16px; margin: 0; border-radius: 8px; background: var(--ok-border-strong); cursor: pointer; transition: background 0.15s; }
   .autosave input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.15s; }

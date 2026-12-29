@@ -38,7 +38,7 @@
   function editCellLinks() {
     if (!tableState) return;
     if (doc.selection.kind !== 'cell') select(tableState.row, tableState.col, false);
-    editor.runOrPrompt('setTableCellClickAction');
+    editor.openDialog('setTableCellClickAction');
   }
   const EMU_PER_POINT = 12700;
   // OOXML cell margins use signed 32-bit EMU coordinates.

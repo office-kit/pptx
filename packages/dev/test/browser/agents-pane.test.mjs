@@ -50,14 +50,12 @@ process.stdin.on('data', () => {});
       assert.equal(await page.locator('#chat').isVisible(), false);
       assert.equal((await page.locator('#editor-frame').boundingBox()).width, 1400);
 
-      const agents = editor
-        .locator('.tab-row')
-        .getByRole('button', { name: 'Agents', exact: true });
+      const agents = editor.locator('.topbar').getByRole('button', { name: 'Agents', exact: true });
       await agents.waitFor();
-      await editor.locator('.tab-row .agents[aria-pressed="false"]').waitFor();
+      await editor.locator('.topbar .agents[aria-pressed="false"]').waitFor();
       await agents.click();
       await page.locator('#chat').waitFor({ state: 'visible' });
-      await editor.locator('.tab-row .agents[aria-pressed="true"]').waitFor();
+      await editor.locator('.topbar .agents[aria-pressed="true"]').waitFor();
       assert.equal(await page.locator('#agents-title').textContent(), 'Agents');
       assert.ok((await page.locator('#editor-frame').boundingBox()).width < 1400);
 
@@ -114,18 +112,17 @@ process.stdin.on('data', () => {});
         RED.dark,
       );
 
-      // × closes the pane and hands focus back to the title-row button.
+      // × closes the pane and hands focus back to the top bar's button.
       await page.getByRole('button', { name: 'Close Agents', exact: true }).click();
       await page.locator('#chat').waitFor({ state: 'hidden' });
-      await editor.locator('.tab-row .agents[aria-pressed="false"]').waitFor();
+      await editor.locator('.topbar .agents[aria-pressed="false"]').waitFor();
       await page.waitForFunction(() => document.activeElement?.id === 'editor-frame');
-      await editor.locator('.tab-row .agents:focus').waitFor();
+      await editor.locator('.topbar .agents:focus').waitFor();
       assert.equal((await page.locator('#editor-frame').boundingBox()).width, 1400);
 
-      // View ▸ Reading View shows the rendered viewer; Normal returns.
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
+      // Reading View shows the rendered viewer; Normal returns.
       await editor
-        .locator('#ribbon-panel')
+        .locator('.statusbar')
         .getByRole('button', { name: 'Reading View', exact: true })
         .click();
       await page.locator('#stage').waitFor({ state: 'visible' });
@@ -141,7 +138,7 @@ process.stdin.on('data', () => {});
       await page.reload();
       await page.locator('#chat').waitFor({ state: 'visible' });
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.tab-row .agents[aria-pressed="true"]').waitFor();
+      await editor.locator('.topbar .agents[aria-pressed="true"]').waitFor();
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

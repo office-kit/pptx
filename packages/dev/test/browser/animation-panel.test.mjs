@@ -21,7 +21,7 @@ import {
   setShapeAnimation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'animations are added, changed, reordered, removed and played from the panel',
@@ -73,13 +73,8 @@ test(
         editor.getByRole('region', { name: label('Animations', 'アニメーション') });
       const add = () =>
         pane().getByRole('button', { name: label('Add animation', 'アニメーションを追加') });
-      /** Opens the Format pane the way the reference desktop app does, from the Animations tab. */
-      const openPane = async () => {
-        await editor.getByRole('tab', { name: 'Animations', exact: true }).click();
-        await editor.getByRole('button', { name: 'Animation Pane', exact: true }).click();
-      };
       await saved();
-      await openPane();
+      await openSlideFormat(editor);
       assert.deepEqual(await stored(), []);
 
       // --- Adding, by name ------------------------------------------------
@@ -166,7 +161,7 @@ test(
       assert.equal((await stored()).length, 4);
       await page.reload();
       await saved();
-      await openPane();
+      await openSlideFormat(editor);
       assert.equal((await stored()).length, 4);
 
       // --- Removing --------------------------------------------------------
@@ -258,7 +253,7 @@ test(
       await page.keyboard.press('Control+k');
       await page.waitForTimeout(150);
       await assert.doesNotReject(dialog.waitFor());
-      assert.equal(await editor.locator('.palette').count(), 0, 'no command palette behind it');
+      assert.equal(await editor.getByRole('dialog').count(), 1, 'no other dialog behind it');
 
       // The arrows drive the show: the dialog takes the focus itself rather
       // than leaving it on a control that would swallow them.
@@ -380,13 +375,8 @@ test(
           )[index],
         );
       const pane = () => editor.getByRole('region', { name: 'Animations' });
-      /** Opens the Format pane the way the reference desktop app does, from the Animations tab. */
-      const openPane = async () => {
-        await editor.getByRole('tab', { name: 'Animations', exact: true }).click();
-        await editor.getByRole('button', { name: 'Animation Pane', exact: true }).click();
-      };
       await saved();
-      await openPane();
+      await openSlideFormat(editor);
 
       // --- What it cannot change, it keeps and explains --------------------
       const first = await stored(0);
@@ -532,13 +522,8 @@ test(
         }
         assert.deepEqual(last, expected);
       };
-      /** Opens the Format pane the way the reference desktop app does, from the Animations tab. */
-      const openPane = async () => {
-        await editor.getByRole('tab', { name: 'Animations', exact: true }).click();
-        await editor.getByRole('button', { name: 'Animation Pane', exact: true }).click();
-      };
       await saved();
-      await openPane();
+      await openSlideFormat(editor);
 
       // --- Adding a fly ----------------------------------------------------
       // The edge is only offered once the effect that uses it is picked.
@@ -584,7 +569,7 @@ test(
       await assert.doesNotReject(pane().waitFor());
       assert.deepEqual(
         (await direction().locator('option').allTextContents()).map((text) => text.trim()),
-        // Fly's eight, in the order of the ribbon's Effect Options.
+        // Fly's eight, in the reference desktop app's order.
         ['下辺', '左下の角', '左辺', '左上の角', '上辺', '右上の角', '右辺', '右下の角'],
       );
       await direction().selectOption('right');

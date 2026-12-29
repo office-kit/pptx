@@ -1,4 +1,3 @@
-import { openArrange } from '../helpers/ribbon.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -18,6 +17,7 @@ import {
   inches,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { chooseObjectMenu, chooseSlideMenu } from '../helpers/editor.mjs';
 
 test(
   'layer preview stages keyboard and drag changes, cancels, commits and undoes saved order',
@@ -64,24 +64,22 @@ test(
           )[0],
         ).map(getShapeName);
       await saved();
-      await openArrange(editor);
+      await chooseSlideMenu(editor, 'Selection Pane...');
+      const pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
+      await pane.getByRole('button', { name: 'C', exact: true }).click();
+      // One object has nothing to be reordered with.
+      const top = editor.locator('.hit.selected').last();
+      await top.click({ button: 'right' });
       assert.equal(
         await editor
           .getByRole('menuitem', { name: 'Reorder Overlapping Objects', exact: true })
           .isDisabled(),
         true,
       );
-      await editor
-        .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })
-        .click();
-      const pane = editor.getByRole('region', { name: 'Selection Pane', exact: true });
-      await pane.getByRole('button', { name: 'C', exact: true }).click();
+      await page.keyboard.press('Escape');
       await pane.getByRole('button', { name: 'A', exact: true }).click({ modifiers: ['Shift'] });
       async function open() {
-        await openArrange(editor);
-        await editor
-          .getByRole('menuitem', { name: 'Reorder Overlapping Objects', exact: true })
-          .click();
+        await chooseObjectMenu(editor, top, 'Reorder Overlapping Objects');
         await editor.getByRole('dialog').waitFor();
       }
       await open();

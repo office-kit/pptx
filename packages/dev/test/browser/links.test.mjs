@@ -20,7 +20,19 @@ import {
 } from '@office-kit/pptx';
 import { compile, Presentation, Slide, Text } from '@office-kit/pptx-dsl';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { insertImage, setLanguage } from '../helpers/editor.mjs';
+
+// An object's edge, which selects it without starting to edit its text.
+const EDGE = { position: { x: 5, y: 5 } };
+
+/** Opens the link dialog for the selected objects from their context menu. */
+async function openLinkDialog(editor) {
+  await editor
+    .locator('.hit.selected')
+    .first()
+    .click({ button: 'right', ...EDGE });
+  await editor.getByRole('menuitem', { name: /^(Hyperlink|ハイパーリンク)\.\.\.$/ }).click();
+}
 
 test(
   'link dialog adds, edits, cancels and removes links with bilingual batch undo and reload',
@@ -56,12 +68,11 @@ test(
           )[0],
         );
       const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— setShapeHyperlink"]').click();
+        await openLinkDialog(editor);
         return editor.getByRole('dialog', { name: ja ? 'リンクを編集' : 'Edit link', exact: true });
       };
       await saved();
-      await editor.locator('.hit').nth(0).click();
+      await editor.locator('.hit').nth(0).click(EDGE);
       let dialog = await open();
       await dialog.getByLabel('Link address', { exact: true }).fill('https://example.com/first');
       await dialog.getByLabel('Link description', { exact: true }).fill('First destination');
@@ -110,7 +121,7 @@ test(
       await saved();
       assert.deepEqual((await read()).map(getShapeHyperlinkTooltip), ['共通の資料', '共通の資料']);
       assert.equal(getShapeParagraphElements((await read())[0], 0)[0].format.bold, true);
-      await editor.locator('.hit').nth(0).click();
+      await editor.locator('.hit').nth(0).click(EDGE);
       await editor
         .locator('.hit')
         .nth(1)
@@ -167,9 +178,8 @@ test(
         return getShapeClickAction(getSlideShapes(getSlides(await loadPresentation(bytes))[0])[0]);
       };
       await saved();
-      await editor.locator('.hit').nth(0).click();
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('button[title$="— setShapeHyperlink"]').click();
+      await editor.locator('.hit').nth(0).click(EDGE);
+      await openLinkDialog(editor);
       const dialog = editor.getByRole('dialog', { name: 'Edit link', exact: true });
       await dialog.getByLabel('Link destination', { exact: true }).selectOption('customShow');
       await dialog.getByLabel('Custom show', { exact: true }).selectOption('7');
@@ -179,9 +189,8 @@ test(
       assert.deepEqual(await readAction(), { kind: 'customShow', id: 7, returnToShow: true });
       await page.reload();
       await saved();
-      await editor.locator('.hit').nth(0).click();
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('button[title$="— setShapeHyperlink"]').click();
+      await editor.locator('.hit').nth(0).click(EDGE);
+      await openLinkDialog(editor);
       const reloaded = editor.getByRole('dialog', { name: 'Edit link', exact: true });
       assert.equal(
         await reloaded.getByLabel('Link destination', { exact: true }).inputValue(),
@@ -237,15 +246,10 @@ test(
           new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
         );
       const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— setShapeHyperlink"]').click();
+        await openLinkDialog(editor);
         return editor.getByRole('dialog', { name: ja ? 'リンクを編集' : 'Edit link', exact: true });
       };
       await saved();
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="pictures"]').click();
-      await editor.getByTitle(/— addSlideImage$/).click();
-      let dialog = editor.getByRole('dialog');
       const png = Buffer.from(
         await page.evaluate(() => {
           const canvas = document.createElement('canvas');
@@ -258,12 +262,9 @@ test(
         }),
         'base64',
       );
-      await dialog
-        .getByLabel('Image file', { exact: true })
-        .setInputFiles({ name: 'link.png', mimeType: 'image/png', buffer: png });
-      await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
+      await insertImage(page, editor, { name: 'link.png', mimeType: 'image/png', buffer: png });
       await saved();
-      dialog = await open();
+      let dialog = await open();
       await dialog.getByLabel('Link address', { exact: true }).fill('https://example.com/image');
       await dialog.getByLabel('Link description', { exact: true }).fill('Image reference');
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
@@ -316,7 +317,7 @@ test(
       await saved();
       await page.reload();
       await saved();
-      await editor.locator('.hit').nth(1).click();
+      await editor.locator('.hit').nth(1).click(EDGE);
       dialog = await open();
       assert.equal(
         await dialog.getByLabel('リンク先の種類', { exact: true }).inputValue(),
@@ -455,10 +456,13 @@ for (const target of ['shape', 'cell'])
           });
           if (keyboard) await input.press('Control+k');
           else {
-            const formatting = editor.locator('.floating-text-format-bar');
-            await formatting.locator('summary').click();
-            await formatting
-              .getByRole('button', { name: ja ? 'リンクを編集' : 'Edit link', exact: true })
+            // Dispatched on the text so the selection stays as it is.
+            await input.dispatchEvent('contextmenu', { button: 2, clientX: 200, clientY: 200 });
+            await editor
+              .getByRole('menuitem', {
+                name: ja ? 'ハイパーリンク...' : 'Hyperlink...',
+                exact: true,
+              })
               .click();
           }
           return editor.getByRole('dialog', {
@@ -636,10 +640,15 @@ test(
       };
       const cell = (c) =>
         editor.getByRole('button', { name: `${ja ? 'セル' : 'Cell'} 1, ${c}`, exact: true });
-      const open = async (ribbon = false) => {
-        if (ribbon) {
-          await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-          await editor.locator('button[title$="— setShapeHyperlink"]').click();
+      const open = async (menu = false) => {
+        if (menu) {
+          // The menu of a selected cell keeps the whole cell range.
+          const table = editor.locator('.hit').first();
+          const { width, height } = await table.boundingBox();
+          await table.click({ button: 'right', position: { x: width / 2, y: height / 2 } });
+          await editor
+            .getByRole('menuitem', { name: ja ? 'ハイパーリンク...' : 'Hyperlink...', exact: true })
+            .click();
         } else
           await editor
             .getByRole('button', { name: ja ? 'リンクを編集' : 'Edit link', exact: true })
@@ -774,9 +783,8 @@ test(
         );
       await setLanguage(editor, 'ja');
       await saved();
-      await editor.locator('.hit').first().click();
-      await editor.getByRole('tab', { name: '挿入', exact: true }).click();
-      await editor.locator('button[title$="— setShapeHyperlink"]').click();
+      await editor.locator('.hit').first().click(EDGE);
+      await openLinkDialog(editor);
       const dialog = editor.getByRole('dialog');
       await dialog.getByLabel('リンク先の種類', { exact: true }).selectOption('slide');
       await dialog.getByLabel('移動先のスライド', { exact: true }).selectOption('1');

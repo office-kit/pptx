@@ -39,6 +39,7 @@ import {
   setShapeRotation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 /** How far a screen reading may drift before it stops meaning what it says. */
 const SCREEN_SLACK = 4;
@@ -197,11 +198,7 @@ const openEditor = async (dir, pres, language) => {
   const word = WORDS[language];
   const reopen = async () => {
     const frame = page.frameLocator('#editor-frame');
-    // The chosen language outlives a reload, so this asks for it only when the
-    // editor is not already speaking it.
-    const picker = frame.locator('.lang select');
-    await picker.waitFor();
-    if ((await picker.inputValue()) !== language) await picker.selectOption(language);
+    await setLanguage(frame, language);
     await frame.getByText(word('Saved to this project'), { exact: true }).waitFor();
     return frame;
   };

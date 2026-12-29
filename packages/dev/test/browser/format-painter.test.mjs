@@ -107,7 +107,7 @@ for (const language of ['en', 'ja']) {
           .first()
           .click({ position: { x: 2, y: 2 } });
         // Format ▸ Pick Up Object Style: ⇧⌘C in the English build, ⌥⌘C in the Japanese one.
-        await page.keyboard.press(language === 'ja' ? 'Control+Alt+KeyC' : 'Control+Shift+KeyC');
+        await page.keyboard.press('Control+Shift+KeyC');
         await editor
           .locator('.hit')
           .nth(1)

@@ -48,12 +48,10 @@ for (const locale of ['en', 'ja'])
         const editor = page.frameLocator('#editor-frame');
         const labels =
           locale === 'en'
-            ? { view: 'View', outline: 'Outline View', title: 'Outline title', normal: 'Normal' }
+            ? { outline: 'Outline View', title: 'Outline title' }
             : {
-                view: '表示',
                 outline: 'アウトライン表示',
                 title: 'アウトラインのタイトル',
-                normal: '標準',
               };
         await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
@@ -264,7 +262,7 @@ for (const locale of ['en', 'ja'])
           await title.press('Meta+1');
           await outline.waitFor({ state: 'detached' });
         });
-        await editor.getByRole('menuitem', { name: labels.view, exact: true }).focus();
+        await editor.locator('[data-menu="app"]').focus();
         await page.keyboard.press('Meta+4');
         await outline.waitFor();
         let pres = await read();
@@ -470,14 +468,11 @@ for (const locale of ['en', 'ja'])
           getShapeText(getSlideShapes(getSlides(await read())[0])[0]),
           'Saved when leaving outline',
         );
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        const openOutline = () => openOutline(editor);
-        await openOutline();
+        await openOutline(editor);
         await change(() => slideIcon.dblclick());
         await page.reload();
         await editor.locator('.slide-workspace').waitFor();
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await openOutline();
+        await openOutline(editor);
         assert.equal(await slideIcon.getAttribute('aria-expanded'), 'false');
         assert.equal(await outline.getByRole('textbox').count(), 1);
         await change(() => slideIcon.dblclick());

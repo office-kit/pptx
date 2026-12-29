@@ -406,7 +406,7 @@
         doc.selectShape(slideIndex, shapeId);
         editor.linkTextRange = linked;
         editor.linkTableCell = null;
-        editor.runOrPrompt('setShapeHyperlink');
+        editor.openDialog('setShapeHyperlink');
       },
     } });
   }

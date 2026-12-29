@@ -54,8 +54,7 @@ test(
       assert.equal(await input.evaluate((node) => node === node.ownerDocument.activeElement), true);
       const beforeTyping = (await waitForState(preview.url, () => true)).revision;
       await page.keyboard.type('X');
-      await editor.locator('.floating-text-format-bar summary').click();
-      await editor.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.keyboard.press('Control+Enter');
       await waitForState(preview.url, (state) => state.revision !== beforeTyping);
       await saved();
       assert.equal(await read(), 'Before X After');
@@ -75,8 +74,7 @@ test(
       assert.equal(await input.evaluate((node) => node === node.ownerDocument.activeElement), true);
       const beforeAppliedTyping = (await waitForState(preview.url, () => true)).revision;
       await page.keyboard.insertText('X');
-      await editor.locator('.floating-text-format-bar summary').click();
-      await editor.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.keyboard.press('Control+Enter');
       await waitForState(preview.url, (state) => state.revision !== beforeAppliedTyping);
       await saved();
       assert.equal(await read(), 'Before X After');

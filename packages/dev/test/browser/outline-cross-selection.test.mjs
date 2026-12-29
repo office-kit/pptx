@@ -26,7 +26,7 @@ async function writeOutlineDeck(dir, title = 'Heading', extra = false) {
   );
 }
 
-async function openOutline(dir) {
+async function openDeckInOutline(dir) {
   const preview = await startPreview(join(dir, 'deck.tsx'));
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -146,7 +146,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await extendForward(page, title);
       const before = (await waitForState(preview.url, () => true)).revision;
@@ -191,14 +191,14 @@ test(
 );
 
 test(
-  'outline replacement does not reclaim focus from the ribbon before caret restoration',
+  'outline replacement does not reclaim focus from another control before caret restoration',
   { timeout: 60000 },
   async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'office-outline-ribbon-focus-'));
+    const dir = await mkdtemp(join(tmpdir(), 'office-outline-control-focus-'));
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const editor = page.frameLocator('#editor-frame');
       await page.evaluate(() => {
         const frame = document.querySelector('#editor-frame');
@@ -225,10 +225,10 @@ test(
         ),
       );
 
-      const ribbonControl = editor.getByRole('button', { name: 'Font options', exact: true });
-      await ribbonControl.focus();
+      const control = editor.locator('[data-tool="text"]');
+      await control.focus();
       assert.equal(
-        await ribbonControl.evaluate((node) => node === node.ownerDocument.activeElement),
+        await control.evaluate((node) => node === node.ownerDocument.activeElement),
         true,
       );
 
@@ -240,7 +240,7 @@ test(
         win.requestAnimationFrame = state.native;
       });
       assert.equal(
-        await ribbonControl.evaluate((node) => node === node.ownerDocument.activeElement),
+        await control.evaluate((node) => node === node.ownerDocument.activeElement),
         true,
       );
     } finally {
@@ -259,7 +259,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await extendForward(page, title);
       const before = (await waitForState(preview.url, () => true)).revision;
@@ -293,7 +293,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const nextTitle = outline.getByRole('textbox').nth(2);
       await nextTitle.focus();
       await nextTitle.evaluate((input) => window.selectEditorText(input, 0, 0));
@@ -327,7 +327,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       const body = outline.getByRole('textbox').nth(1);
       await title.focus();
@@ -373,7 +373,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await extendForward(page, title);
       const before = (await waitForState(preview.url, () => true)).revision;
@@ -410,7 +410,7 @@ test('outline cross-field selection handles committed IME text', { timeout: 6000
   let preview, browser, page, outline;
   try {
     await writeOutlineDeck(dir);
-    ({ preview, browser, page, outline } = await openOutline(dir));
+    ({ preview, browser, page, outline } = await openDeckInOutline(dir));
     const title = outline.getByRole('textbox').nth(0);
     await extendForward(page, title);
     const cdp = await page.context().newCDPSession(page);
@@ -455,7 +455,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const title = outline.getByRole('textbox').nth(0);
       await extendForward(page, title);
       const leftBefore = (await waitForState(preview.url, () => true)).revision;
@@ -475,7 +475,7 @@ test(
       browser = undefined;
       preview = undefined;
 
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const rightTitle = outline.getByRole('textbox').nth(0);
       await extendForward(page, rightTitle);
       const rightBefore = (await waitForState(preview.url, () => true)).revision;
@@ -503,7 +503,7 @@ test('outline right-click preserves a cross-field range for copy', { timeout: 60
   let preview, browser, page, outline;
   try {
     await writeOutlineDeck(dir);
-    ({ preview, browser, page, outline } = await openOutline(dir));
+    ({ preview, browser, page, outline } = await openDeckInOutline(dir));
     const title = outline.getByRole('textbox').nth(0);
     const body = outline.getByRole('textbox').nth(1);
     await extendForward(page, title);
@@ -531,7 +531,7 @@ test(
     let preview, browser, page, outline;
     try {
       await writeOutlineDeck(dir);
-      ({ preview, browser, page, outline } = await openOutline(dir));
+      ({ preview, browser, page, outline } = await openDeckInOutline(dir));
       const nextTitle = outline.getByRole('textbox').nth(2);
       await nextTitle.focus();
       await nextTitle.evaluate((input) => window.selectEditorText(input, input.textContent.length));
@@ -577,7 +577,7 @@ for (const title of ['Heading', 'First\nSecond'])
       let preview, browser, page, outline;
       try {
         await writeOutlineDeck(dir, title);
-        ({ preview, browser, page, outline } = await openOutline(dir));
+        ({ preview, browser, page, outline } = await openDeckInOutline(dir));
         const body = outline.getByRole('textbox').nth(1);
         await body.focus();
         await body.evaluate((input) => window.selectEditorText(input, 2));
@@ -623,7 +623,7 @@ for (const action of ['cut', 'type', 'beforeinput', 'ime', 'ime-cancel'])
       let preview, browser, page, outline;
       try {
         await writeOutlineDeck(dir);
-        ({ preview, browser, page, outline } = await openOutline(dir));
+        ({ preview, browser, page, outline } = await openDeckInOutline(dir));
         const body = outline.getByRole('textbox').nth(1);
         await body.focus();
         await body.evaluate((input) => window.selectEditorText(input, 2));
@@ -709,7 +709,7 @@ for (const action of ['paste', 'multiline', 'rich'])
       let preview, browser, page, outline;
       try {
         await writeOutlineDeck(dir);
-        ({ preview, browser, page, outline } = await openOutline(dir));
+        ({ preview, browser, page, outline } = await openDeckInOutline(dir));
         const body = outline.getByRole('textbox').nth(1);
         await body.focus();
         await body.evaluate((input) => window.selectEditorText(input, 2));
@@ -774,7 +774,7 @@ for (const action of ['Backspace', 'Z']) {
       let preview, browser, page, outline;
       try {
         await writeOutlineDeck(dir, 'Heading', true);
-        ({ preview, browser, page, outline } = await openOutline(dir));
+        ({ preview, browser, page, outline } = await openDeckInOutline(dir));
         const title = outline.getByRole('textbox').nth(0);
         const editor = page.frameLocator('#editor-frame');
         const dialog = editor.getByRole('dialog', { name: 'Delete', exact: true });
@@ -814,7 +814,7 @@ test('outline merge confirmation applies pending text drafts', { timeout: 60000 
   let preview, browser;
   try {
     await writeOutlineDeck(dir, 'Heading', true);
-    const opened = await openOutline(dir);
+    const opened = await openDeckInOutline(dir);
     ({ preview, browser } = opened);
     const { page, outline } = opened;
     const title = outline.getByRole('textbox').nth(0);
