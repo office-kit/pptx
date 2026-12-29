@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "fidelity": "tsx fidelity/run.ts"
+    "fidelity": "tsx fidelity/run.ts",
+    "fidelity:fuzz": "node fidelity/fuzz/generate.ts",
+    "fidelity:fuzz:compare": "node fidelity/fuzz/compare.ts"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
@@ -29,6 +31,7 @@
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.19.5",
+    "fflate": "^0.8.4",
     "mdsvex": "^0.12.8",
     "pagefind": "^1.6.0",
     "shiki": "^4.6.1",
