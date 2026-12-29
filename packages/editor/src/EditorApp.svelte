@@ -7,49 +7,18 @@
   import { EditorController } from './core/controller.svelte.ts';
   import { setEditor } from './core/context.ts';
   import { eventTarget } from './core/dom-root.ts';
+  import { lazyModule, whenIdle } from './core/lazy.svelte.ts';
   import TopBar from './ui/TopBar.svelte';
   import Ribbon from './ribbon/Ribbon.svelte';
-  import SlideNavigator from './ui/SlideNavigator.svelte';
   import ThumbnailPane from './ui/ThumbnailPane.svelte';
   import SlideCanvas from './canvas/SlideCanvas.svelte';
-  import PropertiesPanel from './panels/PropertiesPanel.svelte';
-  import SelectionPane from './panels/SelectionPane.svelte';
   import StatusBar from './ui/StatusBar.svelte';
-  import CommandPalette from './ui/CommandPalette.svelte';
-  import CommandDialog from './ui/CommandDialog.svelte';
-  import ReorderObjectsDialog from './ui/ReorderObjectsDialog.svelte';
-  import ZoomDialog from './ui/ZoomDialog.svelte';
-  import GridOptionsDialog from './ui/GridOptionsDialog.svelte';
-  import CompressPicturesDialog from './ui/CompressPicturesDialog.svelte';
-  import CropDialog from './ui/CropDialog.svelte';
-  import ImageDialog from './ui/ImageDialog.svelte';
-  import ChartDialog from './ui/ChartDialog.svelte';
-  import FindReplaceDialog from './ui/FindReplaceDialog.svelte';
-  import LinkDialog from './ui/LinkDialog.svelte';
-  import CommentsDialog from './ui/CommentsDialog.svelte';
-  import NewSlideDialog from './ui/NewSlideDialog.svelte';
   import NotesPane from './ui/NotesPane.svelte';
-  import TransitionDialog from './ui/TransitionDialog.svelte';
-  import ShowPropertiesDialog from './ui/ShowPropertiesDialog.svelte';
-  import SlideSizeDialog from './ui/SlideSizeDialog.svelte';
-  import HeaderFooterDialog from './ui/HeaderFooterDialog.svelte';
   import SymbolPicker from './ui/SymbolPicker.svelte';
   import ShapeGallery from './ui/ShapeGallery.svelte';
-  import TextArtGallery from './ui/TextArtGallery.svelte';
   import { insertTextArt } from './core/insert-objects.ts';
-  import NotesPageView from './ui/NotesPageView.svelte';
-  import SlideMasterPane from './ui/SlideMasterPane.svelte';
-  import MasterCanvas from './canvas/MasterCanvas.svelte';
-  import PageMasterView from './ui/PageMasterView.svelte';
-  import ReadingView from './ui/ReadingView.svelte';
   import { isSlideEditingView } from './core/view-modes.ts';
-  import RehearsalDialog from './ui/RehearsalDialog.svelte';
-  import TableDialog from './ui/TableDialog.svelte';
-  import CustomShowsDialog from './ui/CustomShowsDialog.svelte';
-  import FontDialog from './ui/FontDialog.svelte';
-  import ParagraphDialog from './ui/ParagraphDialog.svelte';
   import { editTargetParagraphs, targetParagraphProperties } from './core/paragraph-targets.ts';
-  import ContextMenu from './ui/ContextMenu.svelte';
   import ToastStack from './ui/ToastStack.svelte';
 
   let { editor: initialEditor = new EditorController(), onsave, status, compactHost = false, autoSave = false, embedded = false }: {
@@ -66,6 +35,20 @@
   } = $props();
   const editor = untrack(() => initialEditor);
   setEditor(editor);
+
+  function loadFailed(error: unknown) {
+    editor.toast('error', `${t('Part of the editor could not be loaded')}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const dialogs = lazyModule(() => import('./ui/dialogs.ts'), (error) => {
+    editor.closeDialog();
+    editor.togglePalette(false);
+    editor.textArtGallery = null;
+    loadFailed(error);
+  });
+  const views = lazyModule(() => import('./ui/views.ts'), loadFailed);
+  // Part of the first screen, but the slide does not wait for them.
+  const panes = lazyModule(() => import('./ui/panes.ts'), loadFailed);
+  $effect(() => whenIdle(() => { dialogs.preload(); views.preload(); }));
   // Long enough that a burst of quick edits saves once.
   const AUTO_SAVE_DELAY = 700;
   $effect(() => {
@@ -249,73 +232,83 @@
   <TopBar {onsave} {status} {autoSave} compact={compactHost} />
   <div>{#if editor.ribbonVisible}<Ribbon />{/if}</div>
   <div class="ok-body" class:sorter={!slideEditing && editor.viewMode !== 'slideMaster'} class:master={editor.viewMode === 'slideMaster'} class:thumbnails-hidden={slideEditing && !editor.thumbnailsVisible} class:panel-hidden={!commentsOpen && !editor.selectionPaneVisible && !editor.propertiesPaneVisible}>
-    {#if editor.viewMode === 'notesPage'}<NotesPageView />
-    {:else if editor.viewMode === 'sorter'}<SlideNavigator mode="sorter" />
-    {:else if editor.viewMode === 'slideMaster'}<SlideMasterPane /><MasterCanvas />
-    {:else if editor.viewMode === 'handoutMaster' || editor.viewMode === 'notesMaster'}{#key editor.viewMode}<PageMasterView kind={editor.viewMode} />{/key}
+    {#if !slideEditing}
+      {@const v = views.current}
+      {#if !v}<!-- Loading. -->
+      {:else if editor.viewMode === 'notesPage'}<v.NotesPageView />
+      {:else if editor.viewMode === 'sorter'}<v.SlideNavigator mode="sorter" />
+      {:else if editor.viewMode === 'slideMaster'}<v.SlideMasterPane /><v.MasterCanvas />
+      {:else if editor.viewMode === 'handoutMaster' || editor.viewMode === 'notesMaster'}{#key editor.viewMode}<v.PageMasterView kind={editor.viewMode} />{/key}
+      {/if}
     {:else}
-      {#if editor.thumbnailsVisible}<ThumbnailPane outline={editor.viewMode === 'outline'} />{/if}
-      <div class="slide-workspace"><SlideCanvas />{#if editor.notesVisible && doc.currentSlide}{#key doc.currentSlide}<NotesPane />{/key}{/if}</div>{#if commentsOpen}<CommentsDialog />{:else if editor.selectionPaneVisible}{#key doc.currentSlide}<SelectionPane />{/key}{:else}<PropertiesPanel />{/if}
+      {@const p = panes.current}
+      {#if editor.thumbnailsVisible}<ThumbnailPane Outline={editor.viewMode === 'outline' ? p?.OutlinePane : undefined} outline={editor.viewMode === 'outline'} />{/if}
+      <div class="slide-workspace"><SlideCanvas />{#if editor.notesVisible && doc.currentSlide}{#key doc.currentSlide}<NotesPane />{/key}{/if}</div>{#if p}{#if commentsOpen}<p.CommentsDialog />{:else if editor.selectionPaneVisible}{#key doc.currentSlide}<p.SelectionPane />{/key}{:else}<p.PropertiesPanel />{/if}{/if}
     {/if}
   </div>
   <StatusBar />
 
   {#if editor.paletteOpen}
-    <CommandPalette />
+    {@const d = dialogs.current}
+    {#if d}<d.CommandPalette />{/if}
   {/if}
-  {#if editor.activeDialog}
-    {#if editor.activeDialog === 'reorderObjects'}
-      <ReorderObjectsDialog />
+  {#if commentsOpen}
+    <!-- Docked in the right pane; views without one float it instead. -->
+    {#if !slideEditing}{@const p = panes.current}{#if p}<p.CommentsDialog floating />{/if}{/if}
+  {:else if editor.activeDialog}
+    {@const d = dialogs.current}
+    {#if !d}<!-- Loading. -->
+    {:else if editor.activeDialog === 'reorderObjects'}
+      <d.ReorderObjectsDialog />
     {:else if editor.activeDialog === 'zoom'}
-      <ZoomDialog />
+      <d.ZoomDialog />
     {:else if editor.activeDialog === 'gridOptions'}
-      <GridOptionsDialog />
+      <d.GridOptionsDialog />
     {:else if editor.activeDialog === 'compressPictures'}
-      <CompressPicturesDialog />
+      <d.CompressPicturesDialog />
     {:else if editor.activeDialog === 'addSlideImage' || editor.activeDialog === 'setShapeImage'}
-      {#key editor.activeDialog}<ImageDialog replace={editor.activeDialog === 'setShapeImage'} />{/key}
+      {#key editor.activeDialog}<d.ImageDialog replace={editor.activeDialog === 'setShapeImage'} />{/key}
     {:else if editor.activeDialog === 'setShapeImageCrop'}
-      <CropDialog />
+      <d.CropDialog />
     {:else if editor.activeDialog === 'addSlideChart' || editor.activeDialog === 'setChartSpec'}
-      {#key editor.activeDialog}<ChartDialog edit={editor.activeDialog === 'setChartSpec'} />{/key}
+      {#key editor.activeDialog}<d.ChartDialog edit={editor.activeDialog === 'setChartSpec'} />{/key}
     {:else if editor.activeDialog === 'replaceTextInPresentation'}
-      <FindReplaceDialog />
+      <d.FindReplaceDialog />
     {:else if editor.activeDialog === 'setShapeHyperlink' || editor.activeDialog === 'setTableCellClickAction'}
-      <LinkDialog />
-    {:else if commentsOpen}
-      <!-- Docked in the right pane; views without one float it instead. -->
-      {#if !slideEditing}<CommentsDialog floating />{/if}
+      <d.LinkDialog />
     {:else if editor.activeDialog === 'addSlide'}
-      <NewSlideDialog />
+      <d.NewSlideDialog />
     {:else if editor.activeDialog === 'setSlideTransition'}
-      <TransitionDialog />
+      <d.TransitionDialog />
     {:else if editor.activeDialog === 'showProperties'}
-      <ShowPropertiesDialog />
+      <d.ShowPropertiesDialog />
     {:else if editor.activeDialog === 'setSlideSize'}
-      <SlideSizeDialog />
+      <d.SlideSizeDialog />
     {:else if editor.activeDialog === 'rehearsal'}
-      <RehearsalDialog />
+      <d.RehearsalDialog />
     {:else if editor.activeDialog === 'headerFooter'}
-      <HeaderFooterDialog />
+      <d.HeaderFooterDialog />
     {:else if editor.activeDialog === 'addSlideTable'}
-      <TableDialog />
+      <d.TableDialog />
     {:else if editor.activeDialog === 'customShows'}
-      <CustomShowsDialog />
+      <d.CustomShowsDialog />
     {:else if editor.activeDialog === 'font'}
-      <FontDialog />
+      <d.FontDialog />
     {:else if editor.activeDialog === 'paragraph'}
-      <ParagraphDialog properties={targetParagraphProperties(editor)} apply={(edit) => editTargetParagraphs(editor, edit)} onclose={() => editor.closeDialog()} />
+      <d.ParagraphDialog properties={targetParagraphProperties(editor)} apply={(edit) => editTargetParagraphs(editor, edit)} onclose={() => editor.closeDialog()} />
     {:else}
-      <CommandDialog id={editor.activeDialog} />
+      <d.CommandDialog id={editor.activeDialog} />
     {/if}
   {/if}
   {#if editor.contextMenu}
-    <ContextMenu />
+    {@const p = panes.current}
+    {#if p}<p.ContextMenu />{/if}
   {/if}
   <SymbolPicker />
   <ShapeGallery />
   {#if editor.textArtGallery}
-    <TextArtGallery
+    {@const d = dialogs.current}
+    {#if d}<d.TextArtGallery
       label={t('Text Art')}
       anchor={editor.textArtGallery}
       close={() => (editor.textArtGallery = null)}
@@ -323,9 +316,9 @@
         editor.textArtGallery = null;
         insertTextArt(editor, t('Text Art'), t('Your text here'), preset);
       }}
-    />
+    />{/if}
   {/if}
-  {#if editor.readingView}<ReadingView />{/if}
+  {#if editor.readingView}{@const v = views.current}{#if v}<v.ReadingView />{/if}{/if}
   <ToastStack />
 </div>
 

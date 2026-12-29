@@ -56,6 +56,7 @@ test(
           await editor.locator('.hit').first().click();
           await editor.getByRole('tab', { name: 'Shape Format', exact: true }).click();
           const inlineGallery = editor.locator('.inline-gallery');
+          await inlineGallery.waitFor();
           assert.equal(await inlineGallery.locator('.inline-item').count(), 3);
           assert.equal(
             await inlineGallery

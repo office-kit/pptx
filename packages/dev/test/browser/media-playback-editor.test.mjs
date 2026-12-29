@@ -387,6 +387,7 @@ test(
       await editor.locator('.hit').first().click();
       await editor.getByRole('tab', { name: 'Playback', exact: true }).click();
       const background = editor.getByRole('button', { name: 'Play in Background', exact: true });
+      await background.waitFor();
       assert.equal(await background.count(), 1);
       const volume = editor.getByLabel('Volume', { exact: true });
       await volume.click();
@@ -447,6 +448,7 @@ test(
 
       await editor.locator('.lang select').selectOption('ja');
       const acrossJapanese = editor.getByLabel('スライド切り替え後も再生', { exact: true });
+      await acrossJapanese.waitFor();
       assert.equal(await acrossJapanese.count(), 1);
       assert.equal(await acrossJapanese.isChecked(), true);
       assert.equal(
