@@ -8,6 +8,8 @@
     findSlidesByLayoutPartName,
     getSlideLayoutName,
     getSlideLayoutPartName,
+    getSlideMasterPartNames,
+    getSlideMasterUsageCounts,
     getSlideSize,
     getTemplateSlide,
     type SlideLayoutData,
@@ -41,6 +43,11 @@
     if (selectedIndex === -1 && cells[0]) select(cells[0].master, null);
   });
 
+  // An added master or layout can land below the fold.
+  $effect(() => {
+    if (selectedIndex >= 0) pane?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  });
+
   function select(master: string, layout: string | null) {
     editor.selectMasterCell(master, layout);
   }
@@ -48,19 +55,34 @@
   const openLayout = $derived(openGroup?.layouts.findIndex((layout) => getSlideLayoutPartName(layout) === doc.layoutTarget?.partName) ?? -1);
   const removeBlocked = $derived.by(() => {
     doc.version;
-    const layout = openGroup?.layouts[openLayout];
-    if (!openGroup || !layout) return t('Select a layout to change it.');
+    if (!openGroup) return t('Select a master or layout.');
+    const layout = openGroup.layouts[openLayout];
+    if (!layout) {
+      if (groups.length < 2) return t('A presentation needs at least one slide master.');
+      return (getSlideMasterUsageCounts(doc.pres)[openGroup.partName] ?? 0) > 0 ? t('Slides use this master.') : null;
+    }
     if (findSlidesByLayoutPartName(doc.pres, getSlideLayoutPartName(layout)).length > 0) return t('Slides use this layout.');
     return openGroup.layouts.length < 2 ? t('A slide master needs at least one layout.') : null;
   });
+  const removeLabel = $derived(t(openLayout < 0 ? 'Delete master' : 'Delete layout'));
   function addLayout() {
     if (!openGroup) return;
     const index = openLayout < 0 ? openGroup.layouts.length : openLayout + 1;
     const added = editor.invoke('addSlideLayout', { options: { index } }) as SlideLayoutData | undefined;
     if (added) select(openGroup.partName, getSlideLayoutPartName(added));
   }
-  function removeLayout() {
+  function addMaster() {
+    const added = editor.invoke('addSlideMaster');
+    if (typeof added === 'string') select(added, null);
+  }
+  function remove() {
     if (!openGroup || removeBlocked !== null) return;
+    if (openLayout < 0) {
+      const index = groups.indexOf(openGroup);
+      editor.invoke('removeSlideMaster');
+      select(getSlideMasterPartNames(doc.pres)[Math.max(0, index - 1)]!, null);
+      return;
+    }
     const next = openGroup.layouts[openLayout - 1];
     const master = openGroup.partName;
     editor.invoke('removeSlideLayout');
@@ -79,8 +101,9 @@
 
 <div class="template-nav">
 <div class="tools">
-  <button class="ok-btn" disabled={!openGroup} onclick={addLayout}><span aria-hidden="true">＋</span>{t('New layout')}</button>
-  <button class="ok-btn" aria-label={t('Delete layout')} title={removeBlocked ?? t('Delete layout')} disabled={removeBlocked !== null} onclick={removeLayout}><Icon name="trash" size={14} /></button>
+  <button class="ok-btn" aria-label={t('New layout')} title={t('New layout')} disabled={!openGroup} onclick={addLayout}><span aria-hidden="true">＋</span>{t('Layout')}</button>
+  <button class="ok-btn" aria-label={t('New master')} title={t('New master')} onclick={addMaster}><span aria-hidden="true">＋</span>{t('Master')}</button>
+  <button class="ok-btn" aria-label={removeLabel} title={removeBlocked ?? removeLabel} disabled={removeBlocked !== null} onclick={remove}><Icon name="trash" size={14} /></button>
 </div>
 <nav class="master-pane ok-scroll" bind:this={pane} aria-label={t('Slide Master Pane')}>
   {#each groups as group, m (group.partName)}
@@ -106,7 +129,8 @@
 <style>
   .template-nav { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-right: 1px solid var(--ok-border); background: var(--ok-panel-2); }
   .tools { display: flex; gap: 6px; padding: 8px 12px 4px; }
-  .tools .ok-btn { display: flex; align-items: center; gap: 5px; }
+  .tools .ok-btn { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .tools .ok-btn:last-child { margin-left: auto; }
   .image :global(svg) { display: block; width: 100%; height: 100%; }
   .master-pane { box-sizing: border-box; width: 100%; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--ok-panel-2); }
   /* Cells grow with the slide's aspect ratio; at 16:9 they are 119 and 75 pt. */

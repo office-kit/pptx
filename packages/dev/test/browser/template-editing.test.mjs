@@ -11,6 +11,7 @@ import {
   getShapeRunFormatEffective,
   getSlideLayout,
   getSlideLayoutPartName,
+  getSlideMasterPartNames,
   getSlideShapes,
   getSlides,
   getTemplateSlide,
@@ -93,6 +94,23 @@ test(
         ['title', 'ctrTitle'].includes(getShapePlaceholderType(s)),
       );
       assert.equal(getShapeRunFormatEffective(pres, heading, 0, 0).bold, true);
+
+      await page.keyboard.press('Escape');
+      pres = await changed(() =>
+        page.getByLabel('Add a placeholder', { exact: true }).selectOption('picture'),
+      );
+      assert.equal(getShapePlaceholderType(template(pres).at(-1)), 'pic');
+      assert.equal(await page.locator('.hit.selected').count(), 1);
+
+      const masters = getSlideMasterPartNames(pres).length;
+      pres = await changed(() =>
+        page.getByRole('button', { name: 'New master', exact: true }).click(),
+      );
+      assert.equal(getSlideMasterPartNames(pres).length, masters + 1);
+      pres = await changed(() =>
+        page.getByRole('button', { name: 'Delete master', exact: true }).click(),
+      );
+      assert.equal(getSlideMasterPartNames(pres).length, masters);
 
       await page.getByRole('button', { name: 'Back to slides', exact: true }).click();
       assert.equal(await toolbar.count(), 0);

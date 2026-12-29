@@ -15,9 +15,13 @@
     getSlideLayout,
     getSlideLayoutPartName,
     getSlideMasterPartName,
+    getSlideShapes,
+    getSlideSize,
+    getShapeId,
     isSlideLayoutBackgroundGraphicsHidden,
     setPresentationFonts,
     setPresentationTheme,
+    type LayoutPlaceholderKind,
     type PresentationTheme,
   } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
@@ -34,6 +38,13 @@
   const MASTER_PLACEHOLDERS = [
     ['title', 'Title'], ['body', 'Text'], ['dt', 'Date'], ['ftr', 'Footer'], ['sldNum', 'Slide number'],
   ] as const;
+
+  const PLACEHOLDER_KINDS: ReadonlyArray<readonly [LayoutPlaceholderKind, string]> = [
+    ['content', 'Content'], ['text', 'Text'], ['verticalText', 'Text (Vertical)'],
+    ['picture', 'Picture'], ['chart', 'Chart'], ['table', 'Table'], ['media', 'Media'],
+  ];
+  /** A new placeholder's share of the slide, centered, to move and size on the canvas. */
+  const PLACEHOLDER_SHARE = 0.4;
 
   const editor = getEditor();
   const doc = editor.doc;
@@ -65,6 +76,15 @@
     if (value.trim() === '') return;
     if (layout) editor.invoke('setSlideLayoutName', { name: value });
     else editor.invoke('setSlideMasterName', { name: value });
+  }
+  function addPlaceholder(kind: string) {
+    const size = getSlideSize(doc.pres);
+    if (!size) return;
+    const w = Math.round(size.width * PLACEHOLDER_SHARE);
+    const h = Math.round(size.height * PLACEHOLDER_SHARE);
+    const added = editor.invoke('addSlideLayoutPlaceholder', { kind, bounds: { x: Math.round((size.width - w) / 2), y: Math.round((size.height - h) / 2), w, h } });
+    const shape = doc.templateSlide && getSlideShapes(doc.templateSlide).at(-1);
+    if (added !== undefined && shape) doc.selectShape(doc.selection.slideIndex, getShapeId(shape));
   }
   function applyTheme(index: number) {
     const preset = THEMES[index];
@@ -98,6 +118,14 @@
       <label class="check"><input type="checkbox" checked={types.has(type)} onchange={(event) => editor.invoke('setSlideMasterPlaceholderIncluded', { type, included: event.currentTarget.checked })} />{t(label)}</label>
     {/each}
   {/if}
+  {#if layout}
+    <label>{t('Add a placeholder')}
+      <select class="ok-input" aria-label={t('Add a placeholder')} value="" onchange={(event) => { const kind = event.currentTarget.value; event.currentTarget.value = ''; addPlaceholder(kind); }}>
+        <option value="" disabled>{t('Choose what it holds')}</option>
+        {#each PLACEHOLDER_KINDS as [kind, label] (kind)}<option value={kind}>{t(label)}</option>{/each}
+      </select>
+    </label>
+  {/if}
   <button class="ok-btn" onclick={() => (editor.activeDialog = 'headerFooter')}>{t('Header and Footer')}…</button>
 </section>
 
@@ -111,7 +139,7 @@
   <section aria-label={t('Theme')}>
     <strong>{t('Theme')}</strong>
     <label>{t('Start from')}
-      <select class="ok-input" value="" onchange={(event) => { applyTheme(Number(event.currentTarget.value)); event.currentTarget.value = ''; }}>
+      <select class="ok-input" aria-label={t('Start from')} value="" onchange={(event) => { applyTheme(Number(event.currentTarget.value)); event.currentTarget.value = ''; }}>
         <option value="" disabled>{t('Choose a theme')}</option>
         {#each THEMES as preset, i (preset.name)}<option value={i}>{t(preset.name)}</option>{/each}
       </select>

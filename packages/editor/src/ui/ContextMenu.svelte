@@ -327,10 +327,12 @@
       { label: 'Copy', accel: '⌘C', disabled: true, run: noop },
       { label: 'Paste', accel: '⌘V', run: () => editor.paste(), disabled: !editor.hasClipboard() },
       { label: 'Paste Special...', accel: '⌃⌘V', sep: true, disabled: true, reason: 'Paste Special needs the system clipboard formats, which the browser does not expose.', run: noop },
-      { label: 'New Slide', accel: '⇧⌘N', run: () => editor.addNewSlide() },
-      { label: 'Duplicate Slide', accel: '⇧⌘D', disabled: !slide, run: () => editor.invoke('duplicateSlide') },
-      { label: 'Delete Slide', sep: true, disabled: !slide, run: () => editor.invoke('removeSlide') },
-      { label: 'Hide Slide', checked: hidden, sep: true, disabled: !slide, run: () => doc.transact(t('Hide Slide'), () => setSlideHidden(slide!, !hidden)) },
+      ...(doc.layoutTarget ? [] : [
+        { label: 'New Slide', accel: '⇧⌘N', run: () => editor.addNewSlide() },
+        { label: 'Duplicate Slide', accel: '⇧⌘D', disabled: !slide, run: () => editor.invoke('duplicateSlide') },
+        { label: 'Delete Slide', sep: true, disabled: !slide, run: () => editor.invoke('removeSlide') },
+        { label: 'Hide Slide', checked: hidden, sep: true, disabled: !slide, run: () => doc.transact(t('Hide Slide'), () => setSlideHidden(slide!, !hidden)) },
+      ]),
       { label: 'Ruler', checked: editor.view.ruler, run: () => editor.view.save({ ruler: !editor.view.ruler }) },
       {
         label: 'Grid and Guides',
