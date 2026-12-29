@@ -72,10 +72,8 @@ test(
         assert.equal((await slides()).length, action.startsWith('Undo') ? 2 : 3);
       }
       await thumbs.nth(1).click();
-      await editor
-        .locator('.hit')
-        .first()
-        .dblclick({ position: { x: 30, y: 20 } });
+      // An empty placeholder says what goes in it, and one click starts typing.
+      await editor.getByText('Click to add title', { exact: true }).click();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.fill('新しいスライド / New slide');
       await input.press('Control+Enter');

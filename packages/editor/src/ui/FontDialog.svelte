@@ -39,9 +39,10 @@
   let patch = $state<TextFormat>({});
   const OFFSET_MIN = -100;
   const OFFSET_MAX = 100;
+  const editedText = $derived(editor.inlineTextFormat ?? editor.notesInlineTextFormat);
   const formats = $derived.by(() => {
     doc.version;
-    if (editor.inlineTextFormat) return editor.inlineTextFormat.formats;
+    if (editedText) return editedText.formats;
     const selection = doc.selection;
     if (selection.kind === 'cell') {
       const table = doc.shapeById(selection.slideIndex, selection.shapeId);
@@ -165,7 +166,7 @@
       return;
     }
     if (Object.keys(patch).length) {
-      if (editor.inlineTextFormat) editor.inlineTextFormat.apply(patch);
+      if (editedText) editedText.apply(patch);
       else if (doc.selection.kind === 'cell') {
         const table = doc.shapeById(doc.selection.slideIndex, doc.selection.shapeId);
         if (table) {

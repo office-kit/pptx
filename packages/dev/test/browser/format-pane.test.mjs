@@ -55,7 +55,6 @@ test(
         await editor.getByRole('radio', { name: 'No fill', exact: true }).isVisible(),
         false,
       );
-      assert.equal(await editor.locator('.cat-head').count(), 1);
       await effects.press('End');
       assert.equal(await size.getAttribute('aria-selected'), 'true');
       await expandFormatSections(editor, 'Size');

@@ -175,8 +175,9 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
       ...update,
     });
   const sorter = editor.viewMode === 'sorter';
+  const editedText = text ?? editor.notesInlineTextFormat;
   const hasText =
-    !!text ||
+    !!editedText ||
     doc.selection.kind === 'cell' ||
     shapes.some((shape) => getShapeKind(shape) === 'shape' && getShapeText(shape).length > 0);
   const paragraphs = targetParagraphProperties(editor).length > 0 && !locked;
@@ -312,7 +313,7 @@ export function menuCommand(editor: EditorController, host: MenuHost, id: string
     case 'format/font':
       return {
         disabled: !hasText,
-        run: () => editor.openFontDialog('font', text?.element?.()),
+        run: () => editor.openFontDialog('font', editedText?.element?.()),
       };
     case 'format/paragraph':
       return { disabled: !paragraphs, run: () => editor.openParagraphDialog(text?.element?.()) };
@@ -439,7 +440,10 @@ export function runMenuKey(
   const typing =
     !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
   if (inText && TEXT_KEYS.has(item.id)) return false;
-  if (typing && !inText && !DOCUMENT_SCOPE.some((scope) => item.id.startsWith(scope))) return false;
+  const notesFont =
+    item.id === 'format/font' && !!target?.isContentEditable && !!editor.notesInlineTextFormat;
+  if (typing && !inText && !notesFont && !DOCUMENT_SCOPE.some((scope) => item.id.startsWith(scope)))
+    return false;
   const chord = parseShortcut(item.shortcut!)!;
   const command = menuCommand(editor, host, item.id);
   if (command.disabled || !command.run) {

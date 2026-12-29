@@ -62,6 +62,7 @@
     getShapeId,
     getShapeKind,
     isShapeHidden,
+    isShapePlaceholder,
     isShapeAspectRatioLocked,
     getShapeParagraphCount,
     getShapeParagraphElements,
@@ -110,6 +111,7 @@
   const MAC_ZOOM_SCALE = 72 / 96;
   // Fit to Window leaves 22 pt around the slide, as the reference desktop app (Mac) does.
   const FIT_MARGIN = 22;
+  const RULER_SIZE = 22;
   const canvasScale = $derived(editor.zoom * MAC_ZOOM_SCALE);
   const stageW = $derived(slidePx.w * canvasScale);
   const stageH = $derived(slidePx.h * canvasScale);
@@ -297,6 +299,7 @@
   // ---- Selection + gesture start ----------------------------------------
   function beginMove(e: PointerEvent, box: Box) {
     if (e.button !== 0 || cancelling) return;
+    pressedAt = { x: e.clientX, y: e.clientY };
     const selection = doc.selection;
     gestureSelection = selection;
     if (selection.kind === 'cell' && selection.shapeId === box.id) {
@@ -595,10 +598,7 @@
       if (selected.length) {
         doc.transact(t(direction > 0 ? 'Increase Font Size' : 'Decrease Font Size'), () => {
           for (const box of selected) {
-            if (getShapeKind(box.shape) === 'shape') {
-              const text = getShapeText(box.shape);
-              stepShapeFontSize(doc.pres, box.shape, direction, box.shape, { start: 0, end: text.length });
-            }
+            if (getShapeKind(box.shape) === 'shape') stepShapeFontSize(doc.pres, box.shape, direction);
           }
         });
       }
@@ -920,6 +920,24 @@
     const x = (flip?.horizontal ? -1 : 1) * (dx * Math.cos(angle) + dy * Math.sin(angle)) / (box.width / 100 * stage.width) * 100 + 50;
     const y = (flip?.vertical ? -1 : 1) * (-dx * Math.sin(angle) + dy * Math.cos(angle)) / (box.height / 100 * stage.height) * 100 + 50;
     return tableCellBoxes(box.shape).find(c => x >= c.left && x <= c.left + c.width && y >= c.top && y <= c.top + c.height);
+  }
+
+  // The slide shows nothing for an empty placeholder, so the canvas says what goes there.
+  function placeholderPrompt(box: Box): string | null {
+    if (doc.layoutTarget || editing?.id === box.id || !isShapePlaceholder(box.shape)) return null;
+    if (getShapeKind(box.shape) !== 'shape' || getShapeText(box.shape) !== '') return null;
+    const type = getShapePlaceholderType(box.shape);
+    if (type === 'title' || type === 'ctrTitle') return 'Click to add title';
+    if (type === 'subTitle') return 'Click to add subtitle';
+    return type === null || type === 'body' || type === 'obj' ? 'Click to add text' : null;
+  }
+  const PROMPT_SIZE = 24;
+  const CLICK_SLOP = 4;
+  let pressedAt = { x: 0, y: 0 };
+  function clickPrompt(event: MouseEvent, box: Box) {
+    const moved = Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > CLICK_SLOP;
+    if (moved || event.shiftKey || lockedIds.has(box.id) || !placeholderPrompt(box)) return;
+    void editAtPointer(event, box);
   }
 
   async function editAtPointer(event: MouseEvent, box: Box) {
@@ -1470,7 +1488,7 @@
   </div>
 {/if}
 <div class="canvas-viewport" class:with-rulers={editor.view.ruler} bind:this={viewportEl} bind:clientWidth={viewport.width} bind:clientHeight={viewport.height}>
-{#if toolbarTarget}<SelectionToolbar target={toolbarTarget} container={viewport} />{/if}
+{#if toolbarTarget}<SelectionToolbar target={toolbarTarget} container={viewport} inset={editor.view.ruler ? RULER_SIZE : 0} />{/if}
 {#if editor.view.ruler && areaEl && stageEl}<SlideRulers area={areaEl} stage={stageEl} zoom={canvasScale} text={rulerText} onindent={applyRulerIndent} ontabs={applyRulerTabs} onpreview={change => rulerPreview = change} />{/if}
 <div class="canvas-area" bind:this={areaEl} role="presentation" onscroll={() => scrolled++}>
   <div
@@ -1508,6 +1526,9 @@
       <div class="overlay" style={scopeStyle}>
         {#each boxes as box (box.id)}
           {@const isSel = selectedIds.has(box.id)}
+          {@const prompt = placeholderPrompt(box)}
+          <!-- The keyboard edits through the canvas (Enter or F2 on the selected object). -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             class="hit"
             class:selected={isSel}
@@ -1516,11 +1537,13 @@
             tabindex="-1"
             onpointerdown={(e) => beginMove(e, box)}
             oncontextmenu={e => onContext(e, box)}
+            onclick={(e) => clickPrompt(e, box)}
             ondblclick={(e) => {
               e.stopPropagation();
               editAtPointer(e, box);
             }}
           >
+            {#if prompt}<span class="prompt" style:font-size="{PROMPT_SIZE * canvasScale}px">{t(prompt)}</span>{/if}
             {#if isSel && selectedIds.size === 1}
               {@const inlineMedia = getShapeMedia(box.shape)}
               {@const inlinePlayback = getShapeMediaPlayback(box.shape)}
@@ -1693,6 +1716,16 @@
     pointer-events: auto;
     cursor: move;
     transform-origin: center;
+  }
+  .prompt {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px dashed var(--ok-border-strong);
+    color: var(--ok-text-3);
+    cursor: text;
   }
   .hit:hover:not(.selected) {
     outline: 1px solid rgba(43, 108, 176, 0.5);

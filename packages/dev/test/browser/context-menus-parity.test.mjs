@@ -109,7 +109,6 @@ const PICTURE_MENU = [
   'Size and Position...',
   'Format Picture... ⇧⌘1',
   '----',
-  '----',
   'New Comment ⇧⌘M',
 ];
 

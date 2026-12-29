@@ -12,7 +12,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { setLanguage, settledBox } from '../helpers/editor.mjs';
 
 test(
   'multiple objects rotate around their own centres, with bilingual history and cancellation',
@@ -64,7 +64,7 @@ test(
           });
       assert.equal(await handle().count(), 1, 'each selected object has its own rotation handle');
       const beginTurn = async (degrees, single = false) => {
-        const frame = await editor.locator('.hit.selected').first().boundingBox();
+        const frame = await settledBox(editor.locator('.hit.selected').first());
         const button = await (
           single ? editor.getByRole('button', { name: '回転', exact: true }) : handle()
         ).boundingBox();

@@ -12,7 +12,6 @@ import {
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'font dialog requires a percent sign for superscript and subscript offset',
@@ -153,7 +152,7 @@ for (const discardInvalid of [false, true])
           await invalidDialog.getByRole('button', { name: 'Discard Change', exact: true }).click();
         }
         assert.equal(await offset.inputValue(), '');
-        await setLanguage(dialog, 'true:false');
+        await dialog.getByLabel('Font style', { exact: true }).selectOption('true:false');
         await dialog.getByRole('button', { name: 'OK', exact: true }).click();
         await saved();
         const pres = await loadPresentation(

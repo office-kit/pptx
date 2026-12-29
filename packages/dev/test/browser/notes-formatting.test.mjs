@@ -16,7 +16,7 @@ import {
   getSlides,
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
-import { openNotes } from '../helpers/notes.mjs';
+import { openNotes, setNotesFont } from '../helpers/notes.mjs';
 
 test(
   'editing notes preserves untouched formatted runs across disjoint edits and undo',
@@ -177,7 +177,7 @@ test('setSlideNotesFormat applies run formatting to a selected notes range', () 
 });
 
 test(
-  'notes script buttons use proportional baselines and toggle off',
+  'notes superscript and subscript use proportional baselines and toggle off',
   { timeout: 60000 },
   async () => {
     const dir = await mkdtemp(join(tmpdir(), 'office-notes-script-'));
@@ -204,7 +204,9 @@ test(
         ['Subscript', 0],
       ]) {
         const before = (await waitForState(preview.url, () => true)).revision;
-        await editor.getByRole('button', { name: button, exact: true }).click();
+        await setNotesFont(editor, input, (dialog) =>
+          dialog.getByLabel(button, { exact: true }).click(),
+        );
         await waitForState(preview.url, (state) => state.revision !== before);
         const saved = await loadPresentation(
           new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),

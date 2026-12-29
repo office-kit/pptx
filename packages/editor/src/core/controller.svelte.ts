@@ -280,6 +280,8 @@ export class EditorController {
     displayFormats?: TextFormat[];
     apply: (format: TextFormat, reset?: boolean) => void;
     toggle: (property: TextFormatToggle) => void;
+    /** The notes editor, so dialogs return focus to it. */
+    element: () => HTMLElement | undefined;
   } | null>(null);
   /** Whether the host's Agents pane is open; null in an editor without one. */
   agentsOpen = $state<boolean | null>(null);

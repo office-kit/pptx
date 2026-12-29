@@ -70,3 +70,37 @@ export async function insertTable(editor, columns, rows) {
     .nth((rows - 1) * width + columns - 1)
     .click();
 }
+
+/** Opens the review comments from the top bar, whose button also closes them. */
+export async function openComments(editor) {
+  const dialog = editor.getByRole('dialog', { name: /^(Comments|コメント)$/ });
+  if (!(await dialog.isVisible()))
+    await editor
+      .locator('.topbar')
+      .getByRole('button', { name: /^(Comments|コメント)$/ })
+      .click();
+  return dialog;
+}
+
+/**
+ * Waits until an object stops moving on screen. The canvas refits a frame or
+ * more after a bar above it opens, so a position read before that is stale.
+ */
+export async function settledBox(target) {
+  const sample = () =>
+    target.evaluate(async (node) => {
+      const read = () => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return JSON.stringify([x, y, width, height]);
+      };
+      let last = read();
+      for (let still = 0; still < 10;) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const next = read();
+        still = next === last ? still + 1 : 0;
+        last = next;
+      }
+    });
+  await sample();
+  return target.boundingBox();
+}

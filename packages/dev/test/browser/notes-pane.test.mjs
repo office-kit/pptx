@@ -36,7 +36,7 @@ test('caret formatting is inherited by subsequent notes typing', { timeout: 6000
     const input = editor.getByRole('textbox', { name: 'Notes content', exact: true });
     const beforeTyping = (await waitForState(preview.url, () => true)).revision;
     await input.press('End');
-    await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+    await input.press('Control+b');
     await input.pressSequentially('Ab');
     await input.press('Tab');
     await waitForState(preview.url, (state) => state.revision !== beforeTyping);
@@ -89,11 +89,11 @@ test(
       await input.press('End');
       assert.equal(await input.evaluate((element) => element === document.activeElement), true);
       let before = (await state()).revision;
-      await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+      await input.press('Control+b');
       await page.waitForTimeout(1000);
       await waitRevision(before);
       before = (await state()).revision;
-      await editor.getByRole('button', { name: 'Italic', exact: true }).click();
+      await input.press('Control+i');
       await waitRevision(before);
       before = (await state()).revision;
       await input.pressSequentially('Ab');
@@ -176,7 +176,7 @@ test(
           ),
         )[0];
       await input.press('End');
-      await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+      await input.press('Control+b');
       let before = (await state()).revision;
       await input.pressSequentially('X');
       await waitForState(preview.url, (s) => s.revision !== before);
@@ -224,7 +224,7 @@ test(
       await input.pressSequentially('A');
       await input.press('Enter');
       await input.press('ArrowDown');
-      await editor.getByRole('button', { name: 'Bold', exact: true }).click();
+      await input.press('Control+b');
       await input.pressSequentially('X');
       await input.press('Tab');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();

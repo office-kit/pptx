@@ -27,7 +27,7 @@ import {
   getShapeXmlString,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'reset placeholder positions applies to selected slides with bilingual history and persistence',
@@ -403,8 +403,8 @@ test(
       await setLanguage(editor, 'ja');
       ja = true;
       await thumbs.nth(2).click();
-      // Home ▸ Reset is the reference desktop app's one-click layout reset.
-      await editor.getByRole('button', { name: 'リセット', exact: true }).click();
+      await openSlideFormat(editor);
+      await editor.getByRole('button', { name: 'レイアウトをリセット', exact: true }).click();
       await saved();
       assert.deepEqual((await state()).bounds, expected);
       await page.screenshot({ path: '/tmp/pptx-reset-all-ja.png', fullPage: true });

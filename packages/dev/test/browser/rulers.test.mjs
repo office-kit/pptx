@@ -90,6 +90,8 @@ test(
       await verifyAlignment();
       await editor.getByTitle('Fit (Ctrl+0)', { exact: true }).click();
       await verifyAlignment();
+      // The selection toolbar can lie over the slide's corner.
+      await page.keyboard.press('Escape');
       await chooseSlideMenu(editor, 'Grid and Guides', 'Gridlines');
       await editor.locator('.grid-dots').waitFor();
       await editor.locator('.stage').click({ button: 'right', position: { x: 3, y: 3 } });

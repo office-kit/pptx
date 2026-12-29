@@ -171,7 +171,10 @@ test('an edit keeps what the editor has no controls for', { timeout: 60000 }, as
   assert.deepEqual(expected.recolor, [true, { firstColor: '#FF0000', secondColor: '#0000FF' }]);
 
   await withEditor(source, async ({ editor, changed }) => {
-    await editor.locator('.hit').first().click();
+    await editor
+      .locator('.hit')
+      .first()
+      .click({ position: { x: 2, y: 2 } });
     const saved = await changed(() =>
       editor
         .getByRole('toolbar', { name: 'Selection', exact: true })

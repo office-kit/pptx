@@ -13,7 +13,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { chooseMenu, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'slide clipboard preserves content, insertion order and history in English and Japanese',
@@ -101,8 +101,7 @@ test(
       // The captured slide also survives replacing the entire document.
       await editor.locator('.thumb-row').nth(1).click();
       await editor.locator('.thumb-row').nth(1).press('Control+c');
-      await editor.getByRole('button', { name: 'その他のコマンド', exact: true }).click();
-      await editor.getByTitle('新規', { exact: true }).click();
+      await chooseMenu(editor, 'file', 'file/new-presentation');
       await saved();
       await editor.locator('.thumb-row').first().click();
       await editor.locator('.thumb-row').first().press('Control+v');

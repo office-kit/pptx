@@ -245,7 +245,7 @@ test(
         .dblclick({ position: { x: 30, y: 20 } });
       const input = editor.locator('.canvas-shell .inline-edit');
       const checkStyle = async () => {
-        const bar = editor.getByRole('group', { name: 'Selected text formatting', exact: true });
+        const bar = editor.getByRole('toolbar', { name: 'Selection', exact: true });
         assert.equal(
           await bar.getByLabel('Font size', { exact: true }).inputValue(),
           String(expected.size),

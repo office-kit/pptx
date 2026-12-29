@@ -358,6 +358,15 @@
   function toggleNoteFormat(property: TextFormatToggle) {
     applyNoteFormat(toggleTextFormat([noteFormat], property));
   }
+  // The browser puts the caret at the start when a dialog returns the focus.
+  let dialogRange: { start: number; end: number } | undefined;
+  function focusNotes() {
+    editor.inlineTextFormat = null;
+    focused = true;
+    if (!dialogRange) return;
+    input.setSelectionRange(dialogRange.start, dialogRange.end);
+    dialogRange = undefined;
+  }
   function pasteNotes(event: ClipboardEvent) {
     const data = event.clipboardData;
     if (!data) return;
@@ -390,6 +399,7 @@
       displayFormats: [displayNoteFormat],
       apply: applyNoteFormat,
       toggle: toggleNoteFormat,
+      element: () => input?.getElement(),
     };
     if (focused) editor.notesInlineTextFormat = api;
     return () => { if (editor.notesInlineTextFormat === api) editor.notesInlineTextFormat = null; };
@@ -459,7 +469,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="resize" role="separator" tabindex="0" aria-label={t('Notes pane height')} aria-orientation="horizontal" aria-valuemin={NOTES_MIN_HEIGHT} aria-valuemax={maxHeight} aria-valuenow={editor.notesHeight} onpointerdown={resizeStart} onpointermove={resizeMove} onpointerup={() => drag = null} onpointercancel={() => drag = null} onlostpointercapture={() => drag = null} onkeydown={resizeKeys}></div>
   <RichTextInput bind:this={input} {value} html={noteHtml} label={t('Notes content')} autofocus={false} style="position:static; width:100%; height:100%; min-height:20px; box-sizing:border-box;" textZoom={1}
-    onfocus={() => { editor.inlineTextFormat = null; focused = true; }} onblur={() => { commit(); setTimeout(() => { const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
+    onfocus={focusNotes} onblur={() => { commit(); setTimeout(() => { if (editor.activeDialog === 'font') { dialogRange = { ...range }; return; } const element = input?.getElement?.(); if (!element || activeElementOf(element) !== element) focused = false; }, 0); }}
     onselect={(next) => { const paragraph = paragraphIndexAt(next.start); const pendingEmptyParagraph = next.start === next.end && typingFormat && pendingParagraphs.has(paragraph) && paragraphIsEmptyAt(next.start); if ((next.start !== range.start || next.end !== range.end) && !pendingEmptyParagraph) { typingFormat = undefined; } range = next; formatForRange(next); }} onbeforeinput={(next) => { range = next; formatForRange(next); }} oninput={changed} onkeydown={keys}
     onnewline={(kind) => {
       // A newly-created paragraph is empty until its first character is

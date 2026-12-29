@@ -6,7 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlideShowProperties, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { chooseMenu, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'Set Up Show preserves Cancel, saves one transaction, supports Undo and bilingual validation',
@@ -45,12 +45,8 @@ test(
       };
       const open = async (locale = 'en') => {
         const japanese = locale === 'ja';
-        const show = japanese ? 'スライド ショー' : 'Slide Show';
         const setup = japanese ? 'スライド ショーの設定' : 'Set Up Show';
-        await editor.getByRole('tab', { name: show, exact: true }).click();
-        await editor
-          .getByRole('button', { name: japanese ? setup : 'Set Up Slide Show', exact: true })
-          .click();
+        await chooseMenu(editor, 'slide-show', 'slide-show/set-up-show');
         return editor.getByRole('dialog', { name: setup, exact: true });
       };
       await saved();

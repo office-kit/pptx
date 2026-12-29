@@ -29,7 +29,7 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openComments, setLanguage } from '../helpers/editor.mjs';
 
 const AUTHOR = '{A0000000-0000-0000-0000-000000000001}';
 const OPEN_THREAD = '{1D1EC5A0-0000-0000-0000-000000000001}';
@@ -146,11 +146,7 @@ test('a thread is resolved, hidden, brought back and reopened', { timeout: 12000
     const { preview, editor, errors } = session;
     let ja = false;
     const word = (en, jp) => (ja ? jp : en);
-    const open = async () => {
-      await editor.getByRole('tab', { name: word('Insert', '挿入'), exact: true }).click();
-      await editor.locator('button[title$="— addSlideComment"]').click();
-      return editor.getByRole('dialog', { name: word('Comments', 'コメント'), exact: true });
-    };
+    const open = () => openComments(editor);
     const apply = (dialog) =>
       dialog.getByRole('button', { name: word('Apply', '適用'), exact: true });
 
@@ -267,13 +263,7 @@ test(
     try {
       session = await openEditor(dir, ['Check the second slide too.']);
       const { preview, editor, errors } = session;
-      const open = async () => {
-        await editor
-          .locator('.topbar')
-          .getByRole('button', { name: 'Comments', exact: true })
-          .click();
-        return editor.getByRole('dialog', { name: 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
 
       const before = [
         [

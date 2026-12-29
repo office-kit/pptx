@@ -624,6 +624,9 @@ export const ja: Record<string, string> = {
   'The slide changed. Reopen this dialog.':
     'スライドが変更されました。この画面を開き直してください。',
   Notes: 'ノート',
+  'Click to add title': 'クリックしてタイトルを入力',
+  'Click to add subtitle': 'クリックしてサブタイトルを入力',
+  'Click to add text': 'クリックしてテキストを入力',
   'Click to add notes': 'クリックしてノートを入力',
   'Notes pane height': 'ノート ペインの高さ',
   'Notes content': 'ノートの内容',

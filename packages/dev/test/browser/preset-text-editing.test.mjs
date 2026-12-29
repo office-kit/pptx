@@ -89,6 +89,12 @@ for (const { preset, grouped = false, collapsed = false } of [
           );
         };
         await select(9);
+        // The toolbar's one alignment button names the alignment it sets next.
+        const alignment = (name) =>
+          editor
+            .getByRole('toolbar', { name: /^(Selection|選択範囲)$/ })
+            .getByRole('button', { name, exact: true })
+            .waitFor();
         const layout = await input.evaluate((node) => {
           const box = node.getBoundingClientRect(),
             style = getComputedStyle(node);
@@ -119,12 +125,7 @@ for (const { preset, grouped = false, collapsed = false } of [
         // The editor's default must track the renderer's, not just a literal.
         assert.equal(layout.align, layout.renderedAlign);
         assert.equal(layout.align, 'left');
-        assert.equal(
-          await editor
-            .locator('.paragraph-alignment button[aria-label="Align Left"]')
-            .getAttribute('aria-pressed'),
-          'true',
-        );
+        await alignment('Paragraph alignment: Center');
         await input.fill('編集済み Edited');
         await page.keyboard.press('ControlOrMeta+Enter');
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
@@ -135,17 +136,11 @@ for (const { preset, grouped = false, collapsed = false } of [
         await editor.locator('.hit').first().dblclick();
         await select(9);
         assert.equal(await input.innerText(), '編集済み Edited');
-        assert.equal(
-          await editor
-            .locator('.paragraph-alignment button[aria-label="左揃え"]')
-            .getAttribute('aria-pressed'),
-          'true',
-        );
+        await alignment('段落の配置: 中央');
         if (preset === 'rect') {
-          const alignment = editor.locator('.paragraph-alignment button[aria-label="右揃え"]');
-          await alignment.click();
+          await input.press('Control+r');
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
-          assert.equal(await alignment.getAttribute('aria-pressed'), 'true');
+          await alignment('段落の配置: 左揃え');
           assert.equal(
             await input
               .locator('[data-text-paragraph]')
@@ -154,15 +149,10 @@ for (const { preset, grouped = false, collapsed = false } of [
           );
           await input.press('ControlOrMeta+z');
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
-          assert.equal(
-            await editor
-              .locator('.paragraph-alignment button[aria-label="左揃え"]')
-              .getAttribute('aria-pressed'),
-            'true',
-          );
+          await alignment('段落の配置: 中央');
           await input.press('ControlOrMeta+Shift+z');
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
-          assert.equal(await alignment.getAttribute('aria-pressed'), 'true');
+          await alignment('段落の配置: 左揃え');
         }
         await page.screenshot({ path: `/tmp/pptx-preset-${preset}.png` });
       } finally {

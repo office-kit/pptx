@@ -99,7 +99,7 @@ test('shipped UI strings name no third-party product and no Office Kit brand', (
   assert.ok(files.some(isToolSchema), 'the tools() schema chunk was not found');
   const scanned = files.filter((file) => !isToolSchema(file));
   assert.ok(
-    scanned.some((file) => /["']Editor Help["']/.test(readFileSync(file, 'utf8'))),
+    scanned.some((file) => /["']Set Up Show...["']/.test(readFileSync(file, 'utf8'))),
     'the editor menu bar was not in the scanned bundles; run the build first',
   );
 

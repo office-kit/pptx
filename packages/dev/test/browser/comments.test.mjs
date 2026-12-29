@@ -14,7 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
-import { setLanguage } from '../helpers/editor.mjs';
+import { openComments, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'bilingual comments add, edit, cancel, delete, undo and reload',
@@ -46,11 +46,7 @@ test(
             new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
           ),
         ).map(getSlideComments);
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       assert.equal(
@@ -153,11 +149,7 @@ test(
             new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
           ),
         ).map((slide) => getSlideComments(slide).map(getCommentText));
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       await dialog.getByLabel('Author name', { exact: true }).fill('Reviewer');
@@ -257,11 +249,7 @@ test(
             ),
           )[0],
         );
-      const open = async () => {
-        await editor.getByRole('tab', { name: ja ? '挿入' : 'Insert', exact: true }).click();
-        await editor.locator('button[title$="— addSlideComment"]').click();
-        return editor.getByRole('dialog', { name: ja ? 'コメント' : 'Comments', exact: true });
-      };
+      const open = () => openComments(editor);
       await saved();
       let dialog = await open();
       await dialog.getByLabel('Author name', { exact: true }).fill('Reviewer');
@@ -340,13 +328,7 @@ test('replies stay with their thread and focus the new input', { timeout: 60000 
     await page.goto(preview.url);
     const editor = page.frameLocator('#editor-frame');
     const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
-    const open = async () => {
-      await editor
-        .locator('.topbar')
-        .getByRole('button', { name: 'Comments', exact: true })
-        .click();
-      return editor.getByRole('dialog', { name: 'Comments', exact: true });
-    };
+    const open = () => openComments(editor);
     await saved();
     let dialog = await open();
     await dialog.getByLabel('Author name', { exact: true }).fill('A');
