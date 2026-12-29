@@ -44,6 +44,7 @@
     <button class="ok-btn" onclick={() => editor.invoke('addMissingSlidePlaceholders')}>{t('Restore deleted placeholders')}</button>
     <button class="ok-btn" onclick={() => editor.invoke('resetSlidePlaceholderTextFormatting')}>{t('Reset placeholder text formatting')}</button>
     <button class="ok-btn" onclick={() => editor.invoke('resetSlidePlaceholderGeometry')}>{t('Reset placeholder positions')}</button>
+    <button class="ok-btn" onclick={() => editor.setViewMode('slideMaster')}>{t('Edit template')}</button>
     <button class="ok-btn" onclick={() => editor.showBackgroundFormat()}>{t('Format Background')}</button>
     {#if error}<p role="alert">{t('Slide update failed')}: {error}</p>{/if}
   </section>

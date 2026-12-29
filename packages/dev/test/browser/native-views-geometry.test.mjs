@@ -65,7 +65,6 @@ const LABELS = {
     preserve: 'Preserve',
     insertSlideMaster: 'Insert Slide Master',
     sixSlides: '6 Slides',
-    placeholder: 'Placeholder',
     readingTitle: 'Slide Show - [deck]',
     readingView: 'Reading View',
     slideLabel: 'Slide',
@@ -100,7 +99,6 @@ const LABELS = {
     preserve: '保持',
     insertSlideMaster: 'スライド マスターの挿入',
     sixSlides: '6 枚',
-    placeholder: 'プレースホルダー',
     readingTitle: 'スライド ショー - [deck]',
     readingView: '閲覧表示',
     slideLabel: 'スライド',
@@ -439,9 +437,9 @@ for (const locale of ['en', 'ja'])
           ),
         );
         const revision = (await waitForState(preview.url, () => true)).revision;
-        await page
-          .getByRole('button', { name: `${L.placeholder} 1`, exact: true })
-          .press('ArrowRight');
+        const title = await page.locator('.hit').first().boundingBox();
+        await page.mouse.click(title.x + 3, title.y + title.height - 3);
+        await page.keyboard.press('ArrowRight');
         await waitForState(preview.url, (state) => state.revision !== revision);
         const after = getSlideLayoutPlaceholders(
           findSlideLayout(

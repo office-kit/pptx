@@ -274,7 +274,7 @@ export class EditorController {
   } | null>(null);
   /** Master views always show it: their commands exist only there. */
   get ribbonVisible(): boolean {
-    return this.view.ribbon || this.masterView;
+    return this.view.ribbon || (this.masterView && this.viewMode !== 'slideMaster');
   }
   set ribbonVisible(ribbon: boolean) {
     this.view.save({ ribbon });
@@ -473,7 +473,8 @@ export class EditorController {
         layout ? (getSlideMasterPartName(layout) ?? first) : first,
         layout ? getSlideLayoutPartName(layout) : null,
       );
-    } else if (mode !== 'slideMaster') {
+    } else if (mode !== 'slideMaster' && this.doc.layoutTarget) {
+      this.doc.select({ kind: 'none', slideIndex: this.doc.selection.slideIndex });
       this.doc.layoutTarget = null;
     }
     this.viewMode = mode;
@@ -485,7 +486,14 @@ export class EditorController {
   }
   /** Selects a master (`layout` null) or one of its layouts in Slide Master view. */
   selectMasterCell(master: string | null, layout: string | null): void {
+    // Shape ids belong to the part that was open.
+    this.doc.select({ kind: 'none', slideIndex: this.doc.selection.slideIndex });
     this.doc.layoutTarget = { master, partName: layout };
+  }
+
+  /** Slides and comments belong to the deck, so adding one returns from the template to it. */
+  #leaveTemplate(): void {
+    if (this.doc.layoutTarget) this.setViewMode('normal');
   }
 
   /** True in Slide, Handout and Notes Master views. */
@@ -666,6 +674,7 @@ export class EditorController {
     }
     const cmd = getCommand(id);
     if (!cmd) return;
+    if (id === 'addSlideComment') this.#leaveTemplate();
     const needs = cmd.params.filter((p) => !p.optional && presetArgs[p.name] === undefined);
     if (needs.length === 0) {
       this.invoke(id, presetArgs);
@@ -1071,6 +1080,7 @@ export class EditorController {
    * the reference desktop app picks for it (see `newSlideLayout`).
    */
   addNewSlide(): void {
+    this.#leaveTemplate();
     const layout = this.doc.currentSlide
       ? newSlideLayout(this.doc.pres, this.doc.currentSlide)
       : null;
@@ -1299,6 +1309,7 @@ export class EditorController {
       const slideIndex = targetSlide ? getSlides(targetPresentation).indexOf(targetSlide) : -1;
       if (targetSlide && slideIndex < 0) return;
       if (deck.kind === 'slides') {
+        this.#leaveTemplate();
         this.doc.transact(t('Paste'), () => {
           const inserted: number[] = [];
           for (const sourceSlide of getSlides(source)) {

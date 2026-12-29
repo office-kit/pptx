@@ -245,7 +245,11 @@
       {#if !v}<!-- Loading. -->
       {:else if editor.viewMode === 'notesPage'}<v.NotesPageView />
       {:else if editor.viewMode === 'sorter'}<v.SlideNavigator mode="sorter" />
-      {:else if editor.viewMode === 'slideMaster'}<v.SlideMasterPane /><v.MasterCanvas />
+      {:else if editor.viewMode === 'slideMaster'}
+        {@const p = panes.current}
+        <v.SlideMasterPane />
+        <div class="slide-workspace"><SlideCanvas /></div>
+        {#if p}{#if editor.selectionPaneVisible}{#key doc.currentSlide}<p.SelectionPane />{/key}{:else}<p.PropertiesPanel />{/if}{/if}
       {:else if editor.viewMode === 'handoutMaster' || editor.viewMode === 'notesMaster'}{#key editor.viewMode}<v.PageMasterView kind={editor.viewMode} />{/key}
       {/if}
     {:else}
@@ -352,7 +356,8 @@
   .ok-body.thumbnails-hidden.panel-hidden { grid-template-columns: minmax(0, 1fr); }
   .ok-body.sorter { grid-template-columns: minmax(0, 1fr); }
   /* Slide Master view: the 249 pt master pane beside the editing area. */
-  .ok-body.master { grid-template-columns: 249px minmax(0, 1fr); }
+  .ok-body.master { grid-template-columns: 249px minmax(0, 1fr) var(--ok-panel-w); }
+  .ok-body.master.panel-hidden { grid-template-columns: 249px minmax(0, 1fr); }
   .ok-body {
     display: grid;
     grid-template-columns: var(--ok-nav-w) minmax(0, 1fr) var(--ok-panel-w);

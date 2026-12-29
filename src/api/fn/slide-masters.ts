@@ -56,6 +56,7 @@ import {
   LAYOUT_PART,
   LAYOUT_PART_NAME,
   type PresentationData,
+  type SlideData,
   type SlideLayoutData,
 } from '../_internal-symbols.ts';
 import {
@@ -87,6 +88,7 @@ import {
 } from './_part-placeholders.ts';
 import type { ShapeBounds } from './shape-read-base.ts';
 import { getSlideMasterPartNames } from './shape-read-base.ts';
+import { buildSlideData } from './slide-query.ts';
 import { getSlideSize } from './slide-size.ts';
 
 export type { LayoutPlaceholderKind, MasterPlaceholderType };
@@ -667,4 +669,26 @@ export const addSlideLayoutPlaceholder = (
   spTree.children.push(element);
   commitLayoutData(layout);
   return placeholderShapes(layout[LAYOUT_PART].shapes).length - 1;
+};
+
+/**
+ * A slide master or layout as a slide handle, so every shape helper that takes a
+ * slide (`getSlideShapes`, `addSlideImage`, `setShapeImage`, `removeShape`, ...)
+ * edits the template itself. Slides that inherit from the part follow the edit.
+ *
+ * `partName` comes from `getSlideMasterPartNames` or `getSlideLayoutPartName`.
+ * Returns `null` when it names neither a master nor a layout. The handle holds
+ * its own copy of the part: get it again after changing the same master or
+ * layout through another helper. It is not one of `getSlides(pres)`, so helpers
+ * that move, copy or delete slides do not accept it.
+ */
+export const getTemplateSlide = (pres: PresentationData, partName: string): SlideData | null => {
+  const pkg = pres[INTERNAL_PACKAGE];
+  const part = pkg.parts.find((candidate) => candidate.name === partName);
+  if (
+    part?.contentType !== SLIDE_LAYOUT_CONTENT_TYPE &&
+    part?.contentType !== SLIDE_MASTER_CONTENT_TYPE
+  )
+    return null;
+  return buildSlideData(pkg, part.name, part.data);
 };

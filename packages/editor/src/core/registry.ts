@@ -259,6 +259,8 @@ class SlideCommand extends ManifestCommand {
   }
 
   override canRun(ctx: CommandContext): boolean {
+    // The slide behind an open template is out of sight.
+    if (ctx.doc.layoutTarget) return false;
     return (
       this.capability.id === 'addBlankSlide' ||
       this.capability.id === 'addSlide' ||
