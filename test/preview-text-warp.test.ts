@@ -60,7 +60,7 @@ describe('text warps', () => {
     );
     const glyphs = matrices(renderSlideToSvg(pres, slide));
     expect(glyphs).toHaveLength(4);
-    for (const [, b, c] of glyphs) expect([b, c].map(Math.abs)).toEqual([0, 0]);
+    for (const [, b, c] of glyphs) expect([Math.abs(b!), Math.abs(c!)]).toEqual([0, 0]);
     // The first glyph starts at the shape's edge, not inside its inset.
     expect(glyphs[0]![4]).toBeCloseTo(96, 1);
   });
