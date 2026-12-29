@@ -112,7 +112,7 @@ test(
       assert.equal(result.cell.map((r) => r.text).join(''), 'English日本語です');
       assert.equal(result.cell[0].format.bold, true);
       assert.notEqual(result.cell.at(-1).format?.bold, true);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await snapshot()).cell.map((r) => r.text).join(''), 'old');
       await editor
@@ -129,7 +129,7 @@ test(
       await input.press('Control+Enter');
       await saved();
       assert.ok((await snapshot()).cell.every((r) => r.format?.bold !== true));
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await setLanguage(editor, 'ja');
       await editor

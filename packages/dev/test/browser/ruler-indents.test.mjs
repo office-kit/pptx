@@ -94,7 +94,7 @@ test(
       assert.deepEqual(await readIndents(), beforeCancelValues);
       await page.screenshot({ path: '/tmp/pptx-ruler-indents.png' });
       const beforeUndo = await revision();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await waitForState(preview.url, (state) => state.revision > beforeUndo);
       await saved();
       assert.deepEqual((await readIndents())[1], hanging);

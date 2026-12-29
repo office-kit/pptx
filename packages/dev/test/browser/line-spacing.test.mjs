@@ -76,7 +76,7 @@ test(
       await options();
       assert.equal(await lineSpacing.inputValue(), 'double');
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
 
@@ -276,13 +276,13 @@ test(
         allCleared[0].paragraphs.map((p) => p.tabStops),
         [[], []],
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), cleared);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), mixed);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), data);
       assert.deepEqual(errors, []);

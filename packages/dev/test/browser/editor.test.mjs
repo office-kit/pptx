@@ -124,7 +124,7 @@ test(
       );
       assert.ok(after.x > before.x);
       assert.ok(after.y > before.y);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       presentation = await download();
       assert.equal(
@@ -314,7 +314,7 @@ test(
         const b = getShapeBoundsResolved(centered, shape);
         assert.ok(Math.abs(b.x + b.w / 2 - getSlideSize(centered).width / 2) <= 0.5);
       }
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await setLanguage(editor, 'ja');
       const japaneseArrange = editor.getByRole('region', { name: '配置', exact: true });
@@ -329,7 +329,7 @@ test(
         const b = getShapeBoundsResolved(bottomAligned, shape);
         assert.equal(b.y + b.h, getSlideSize(bottomAligned).height);
       }
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       await japaneseArrange.getByRole('combobox', { name: '整列の基準' }).selectOption('selection');
       await setLanguage(editor, 'en');
@@ -470,7 +470,7 @@ test(
       assert.deepEqual(Buffer.from(getShapeImageBytes(picture)), replacement);
       assert.deepEqual(getShapeBoundsResolved(deck, picture), bounds);
       assert.equal(getShapeImageCrop(picture).left, 0.2);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       deck = await download();
       picture = getSlideShapes(getSlides(deck)[0]).find((s) => getShapeKind(s) === 'picture');
@@ -622,10 +622,10 @@ test(
       assert.equal(result[2].format.italic, true);
       assert.equal(result[2].format.bold, undefined);
       await setLanguage(editor, 'ja');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal((await runs())[1].format.color, undefined);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       await page.reload();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
@@ -756,7 +756,7 @@ test(
       assert.equal(rangeRuns[0].format.bold, true);
       assert.equal(rangeRuns[0].format.underline, undefined);
       assert.equal(rangeRuns.find((run) => run.text === '日本語').format.underline, true);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
 
       await panel.getByLabel('Cell fill', { exact: true }).fill('#aabbcc');
@@ -794,7 +794,7 @@ test(
       await editor.getByRole('button', { name: '列を削除', exact: true }).click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCells(await readTable())[0].length, 1);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCells(await readTable())[0].length, 2);
       await page.reload();
@@ -823,7 +823,7 @@ test(
       }
       assert.notEqual(getTableCellFill(cells[2][0]), '#112233');
       assert.notEqual(getTableCellAlignment(cells[2][0]), 'r');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       cells = getTableCells(await readTable());
       assert.equal(getTableCellParagraphs(cells[0][0])[0].elements[0].format.bold, true);
@@ -841,7 +841,7 @@ test(
       assert.equal(getTableCellSpan(cells[0][0]).gridSpan, 1);
       assert.equal(getTableCellText(cells[0][1]), '');
       assert.equal(getTableCellText(cells[0][0]), 'Hello 日本語!\nB\n追加');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCellSpan(getTableCells(await readTable())[0][0]).gridSpan, 2);
       await page.reload();
@@ -868,7 +868,7 @@ test(
       for (const cell of cells.slice(0, 2).flat())
         for (const paragraph of getTableCellParagraphs(cell))
           for (const run of paragraph.elements) assert.equal(run.format.font, 'Arial');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await fontPanel.getByLabel('Font', { exact: true }).fill('Arial');
       await fontPanel.getByLabel('Font', { exact: true }).press('Tab');
@@ -912,7 +912,7 @@ test(
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       cells = getTableCells(await readTable());
       assert.equal(getTableCellParagraphs(cells[2][1])[0].elements[0].format.size, 20);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       cells = getTableCells(await readTable());
       assert.equal(getTableCellParagraphs(cells[0][0])[0].elements[0].format.size, 18.5);
@@ -955,7 +955,7 @@ test(
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       for (const cell of (await readBorders()).flat())
         for (const side of ['left', 'right', 'top', 'bottom']) assert.equal(cell[side], null);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.deepEqual(await readBorders(), borders);
       await page.reload();
@@ -981,7 +981,7 @@ test(
         getTableCellText(getTableCells(await readTable())[0][0]),
         mergedText + ' キャンバス',
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCellText(getTableCells(await readTable())[0][0]), mergedText);
       await editor
@@ -999,7 +999,7 @@ test(
         getTableCellText(getTableCells(await readTable())[0][0]),
         'Escapeで確定する編集',
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       assert.equal(getTableCellText(getTableCells(await readTable())[0][0]), mergedText);
       await page.screenshot({ path: '/tmp/pptx-pr287-table-ja.png', fullPage: true });
@@ -1081,10 +1081,10 @@ test(
       assert.equal(getTableCells(shapes[1])[0].length, 3);
       assert.equal(getTableStyleFlags(shapes[1]).firstRow, true);
       assert.equal(getTableStyleFlags(shapes[1]).bandRow, true);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal((await readShapes()).length, 1);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor.getByRole('button', { name: 'Cell 4, 3', exact: true }).click();
       await editor.getByLabel('Cell text', { exact: true }).fill('新しい表 / New table');
@@ -1210,10 +1210,10 @@ test(
       assert.match(workbookXml, /Spring/);
       assert.match(workbookXml, /123.75/);
       assert.doesNotMatch(workbookXml, /Global|42.5/);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(chart(await download()).kind, 'column');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal(chart(await download()).kind, 'line');
       for (const kind of ['bar', 'area', 'pie', 'doughnut', 'radar']) {
@@ -1308,7 +1308,7 @@ test(
       await background.getByRole('button', { name: 'Reset background', exact: true }).click();
       await saved();
       assert.equal(getSlideBackground((await slides())[0]).kind, 'inherit');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getSlideBackground((await slides())[0]).kind, 'solid');
       await setLanguage(editor, 'ja');
@@ -1394,10 +1394,10 @@ test(
         height: 6858000,
         type: 'screen4x3',
       });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getSlideSize(await read()), getSlideSize(original));
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal(getSlideSize(await read()).width, 9144000);
       await editor.getByRole('button', { name: 'Page setup', exact: true }).click();
@@ -1549,15 +1549,11 @@ test(
           getShapeBoundsResolved(fitted, getSlideShapes(getSlides(fitted)[0])[0]),
           expected,
         );
-        await editor
-          .getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)', { exact: true })
-          .click();
+        await editor.getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)').click();
         await waitSaved();
         assert.deepEqual(getSlideSize(await read()), beforeSize);
         assert.equal(tableFontSize(await read()), tableFontSize(beforeFit));
-        await editor
-          .getByTitle(ja ? 'やり直し (Ctrl+Y)' : 'Redo (Ctrl+Y)', { exact: true })
-          .click();
+        await editor.getByTitle(ja ? 'やり直し (Ctrl+Y)' : 'Redo (Ctrl+Y)').click();
         await waitSaved();
         await page.reload();
         await waitSaved();
@@ -1624,10 +1620,10 @@ test(
       await saved();
       assert.equal(getSlideNotes((await slides())[0]), notes);
       assert.equal(getSlideNotes((await slides())[1]), null);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getSlideNotes((await slides())[0]), null);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await editor.getByRole('button', { name: 'Speaker notes', exact: true }).click();
       assert.equal(await notesInput.innerText(), notes);
@@ -1670,10 +1666,10 @@ test(
         advanceAfterMs: 2500,
       };
       for (const slide of await slides()) assert.deepEqual(getSlideTransition(slide), push);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       for (const slide of await slides()) assert.equal(getSlideTransition(slide), null);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await editor.locator('.thumb-row').first().click();
       await setLanguage(editor, 'en');
@@ -1736,7 +1732,7 @@ test(
       await wheelDialog.getByRole('button', { name: '適用', exact: true }).click();
       await saved();
       assert.equal(getSlideTransition((await slides())[0]).spokes, 3);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getSlideTransition((await slides())[0]).spokes, 8);
       await setLanguage(editor, 'en');

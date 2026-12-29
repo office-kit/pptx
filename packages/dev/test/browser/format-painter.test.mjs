@@ -130,7 +130,7 @@ for (const language of ['en', 'ja']) {
         assert.equal(getParagraphPropertiesEffective(after.pres, target, 0).align, 'right');
 
         // One undo step puts the target back where it started.
-        await editor.getByTitle(word('Undo (Ctrl+Z)'), { exact: true }).click();
+        await editor.getByTitle(word('Undo (Ctrl+Z)')).click();
         await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
         const undone = await savedShapes(preview);
         assert.deepEqual(getShapeFill(undone.shapes[1]), getShapeFill(before.shapes[1]));

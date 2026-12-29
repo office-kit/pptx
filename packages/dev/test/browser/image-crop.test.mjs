@@ -143,10 +143,10 @@ test(
       assert.deepEqual(getShapeImageCrop(await picture()), expected);
       assert.deepEqual(getShapeBounds(await picture()), originalBounds);
       assert.deepEqual(Buffer.from(getShapeImageBytes(await picture())), png);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeImageCrop(await picture()), null);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(getShapeImageCrop(await picture()), expected);
       await setLanguage(editor, 'ja');
@@ -159,7 +159,7 @@ test(
       await dialog.getByRole('button', { name: '適用', exact: true }).click();
       await saved();
       assert.equal(getShapeImageCrop(await picture()), null);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       await page.reload();
       await saved();
@@ -229,11 +229,11 @@ test(
             1,
         ) < 1e-5,
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeBounds(await picture()), originalBounds);
       assert.deepEqual(getShapeImageCrop(await picture()), expected);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

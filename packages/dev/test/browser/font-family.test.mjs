@@ -73,7 +73,7 @@ test(
         return getShapeParagraphElements(shape, 0).map((run) => run.format?.font);
       };
       assert.deepEqual(await readFonts(), ['Arial', 'Brand Sans']);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.deepEqual(await readFonts(), ['Brand Sans']);
     } finally {

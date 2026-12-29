@@ -42,11 +42,11 @@ test(
         return getSlideShapes(getSlides(pres)[0]).map((shape) => getShapeFill(shape));
       };
       const undo = async () => {
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
       };
       const redo = async () => {
-        await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+        await editor.getByTitle('Redo (Ctrl+Y)').click();
         await saved();
       };
       await saved();

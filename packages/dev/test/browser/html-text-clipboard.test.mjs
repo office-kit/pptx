@@ -592,9 +592,7 @@ for (const kind of ['shape', 'cell'])
         assert.equal(result.at(-1).format.italic, true);
         assert.equal(result.at(-1).format.spc, 600);
         assert.equal(result.at(-1).format.strike, 'dblStrike');
-        await editor
-          .getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)', { exact: true })
-          .click();
+        await editor.getByTitle(ja ? '元に戻す (Ctrl+Z)' : 'Undo (Ctrl+Z)').click();
         await saved();
         assert.equal((await runs()).map((r) => r.text).join(''), 'old');
         assert.deepEqual(errors, []);

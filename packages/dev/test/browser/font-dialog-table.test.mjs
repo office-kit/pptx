@@ -78,7 +78,7 @@ test(
       assert.equal(boldCells[0][0][0].format.bold, true);
       assert.equal(boldCells[0][1][0].format.bold, true);
       assert.deepEqual(boldCells[1], before[1]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await readCells(), before);
       // The reference desktop app opens the Font dialog with Cmd+T.
@@ -100,7 +100,7 @@ test(
       assert.equal(after[1][0][0].format.spc, undefined);
       assert.equal(after[1][1][0].format.spc, undefined);
 
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await readCells(), before);
       await page.reload();

@@ -116,10 +116,10 @@ test(
       await editor.getByLabel('画像の形状', { exact: true }).selectOption('ellipse');
       await saved();
       await page.screenshot({ path: '/tmp/pptx-pr287-image-mask-ja.png', fullPage: true });
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapePreset(await picture()), 'heart');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.equal(getShapePreset(await picture()), 'ellipse');
       assert.deepEqual(Buffer.from(getShapeImageBytes(await picture())), png);
@@ -150,10 +150,10 @@ test(
       assert.equal(await outline.count(), 1);
       assert.ok(await outline.getAttribute('stroke-dasharray'));
       await page.screenshot({ path: '/tmp/pptx-pr287-image-border-ja.png', fullPage: true });
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeStrokeDash(await picture()) ?? 'solid', 'solid');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.equal(getShapeStrokeDash(await picture()), 'dash');
       await page.reload();
@@ -166,7 +166,7 @@ test(
       await saved();
       assert.equal(getShapeStroke(await picture()).kind, 'none');
       assert.equal(await outline.count(), 0);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeStrokeDash(await picture()), 'dash');
       assert.equal(getShapeStroke(await picture()).widthEmu, 76200);

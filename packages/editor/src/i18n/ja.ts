@@ -818,8 +818,8 @@ export const ja: Record<string, string> = {
   'The image could not be inserted': '画像を挿入できませんでした',
   'The document changed. Select the image again.':
     '文書が変更されました。画像を選び直してください。',
-  'The image keeps its position, crop and appearance.':
-    '画像の位置、トリミング、見た目の設定を保持します。',
+  'The new image fits the old frame without stretching. The crop and appearance stay.':
+    '新しい画像は、縦横比を保って元の枠に収まります。トリミングと見た目の設定はそのままです。',
   'Select one image to crop.': 'トリミングする画像を1つ選択してください。',
   'Crop aspect ratio': 'トリミングの縦横比',
   'Free crop': '自由にトリミング',

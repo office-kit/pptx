@@ -99,7 +99,7 @@ test(
         ['G', 'say "Hi"', ''],
       ]);
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), expected);
       await cell(1, 1).click();
@@ -114,9 +114,9 @@ test(
       await cell(2, 2).click();
       await clipboard('paste', copied.text);
       await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), expected);
       await setLanguage(editor, 'ja');
@@ -129,7 +129,7 @@ test(
       await editor
         .getByText('クリップボードの表データを読み取れませんでした', { exact: true })
         .waitFor();
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), expected);
       await page.reload();

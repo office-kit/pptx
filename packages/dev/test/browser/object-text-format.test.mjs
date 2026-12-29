@@ -123,13 +123,13 @@ test(
         sized.map((value) => value.text),
         original.map((value) => value.text),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(
         (await read()).map((value) => value.format.size),
         original.map((value) => value.format.size),
       );
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), sized);
       await setLanguage(editor, 'ja');
@@ -162,7 +162,7 @@ test(
         cleared.map((value) => value.text),
         original.map((value) => value.text),
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), expected);
       await page.reload();
@@ -346,13 +346,13 @@ test(
         (await read()).map((s) => s.anchor),
         ['bottom', 'bottom', before[2].anchor],
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(
         (await read()).map((s) => s.anchor),
         before.map((s) => s.anchor),
       );
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

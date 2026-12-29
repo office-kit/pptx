@@ -68,7 +68,7 @@ test(
       await saved();
       assert.deepEqual(await read(), [true, true, false]);
       assert.doesNotMatch(await canvas.innerHTML(), /TEMPLATE/);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), [false, false, false]);
       assert.match(await canvas.innerHTML(), /TEMPLATE/);

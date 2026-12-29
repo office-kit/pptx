@@ -93,7 +93,7 @@ test(
       await dialog.getByRole('button', { name: 'OK', exact: true }).click();
       await saved();
       assert.deepEqual((await read()).body.columns, { count: 1, gapEmu: cm(0.25) });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).literal, null);
       assert.equal((await read()).body.columns.count, 3);
@@ -198,7 +198,7 @@ test(
       await textEditor.press('ControlOrMeta+Enter');
       await saved();
       assert.equal((await read())[0].text, 'Centered\nA');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       // Restore the fixture in one selection edit so the following mixed tests
       // retain their original expected text, independent of typing-burst history.
@@ -237,7 +237,7 @@ test(
         (await read()).map((item) => item.margins.left),
         [cm(0.5), cm(0.5)],
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), changed);
       await box
@@ -283,7 +283,7 @@ test(
           { count: 3, gapEmu: cm(0.25) },
         ],
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), beforeColumns);
       await box.getByRole('button', { name: 'Columns...', exact: true }).click();
@@ -308,7 +308,7 @@ test(
         (await read()).map((item) => item.margins.top),
         [cm(0.2), cm(0.2)],
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(
         (await read()).map((item) => item.margins.top),

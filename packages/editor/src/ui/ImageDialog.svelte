@@ -59,7 +59,7 @@
   <form onsubmit={submit}>
     <header><strong>{title}</strong><button type="button" class="ok-btn" aria-label={t('Close')} onclick={() => editor.closeDialog()}>✕</button></header>
     <label class="file-picker"><span>{t('Choose image')}</span><span>{file?.name ?? t('No image selected')}</span><input aria-label={t('Image file')} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onchange={choose} disabled={busy} /></label>
-    <p>{t('The image keeps its position, crop and appearance.')}</p>
+    <p>{t('The new image fits the old frame without stretching. The crop and appearance stay.')}</p>
     {#if url}
       {#key url}
         <img src={url} alt={t('Selected image preview')} onload={(e) => { if (e.currentTarget instanceof HTMLImageElement) dimensions = { width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight }; }} onerror={() => { dimensions = null; error = 'The image could not be read'; }} />

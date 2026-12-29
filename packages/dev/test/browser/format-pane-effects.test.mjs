@@ -60,7 +60,7 @@ test(
         return getShapeEffects(deck, getSlideShapes(getSlides(deck)[0])[index]);
       };
       const undo = async () => {
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
       };
       const section = (id) => editor.locator(`details[data-section="${id}"]`);

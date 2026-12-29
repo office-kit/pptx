@@ -96,7 +96,7 @@ test(
         .click();
       await saved();
       await verify();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeKind((await shapes())[0]), 'group');
       assert.equal(await editor.locator('.hit').count(), 1);
@@ -108,9 +108,9 @@ test(
         .click();
       await saved();
       await verify();
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await verify();
       await page.reload();

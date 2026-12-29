@@ -160,7 +160,7 @@ test('a layout edit is one undo step', { timeout: 60000 }, async () => {
     await saved();
     assert.equal(getSlideLayoutName(await savedLayout(preview)), 'Temporary');
 
-    await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+    await editor.getByTitle('Undo (Ctrl+Z)').click();
     await saved();
 
     assert.equal(getSlideLayoutName(await savedLayout(preview)), before);

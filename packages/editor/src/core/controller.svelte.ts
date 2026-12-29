@@ -22,6 +22,8 @@ import {
   copyShape,
   importSlide,
   moveSlide,
+  addBlankSlide,
+  addSlide,
   addSlideImage,
   addSlideTextBox,
   getShapeText,
@@ -66,6 +68,8 @@ import {
   type CopiedFormat,
 } from './format-clipboard.ts';
 import { textFormatsInRange } from './text-format-selection.ts';
+import { inheritHeaderFooter } from './header-footer.ts';
+import { fitReplacedImage } from './image-fit.ts';
 import { newSlideLayout } from './new-slide.ts';
 import { getCommand, type Command, type CommandContext } from './registry.ts';
 import { capabilityById } from '../manifest/index.ts';
@@ -588,7 +592,10 @@ export class EditorController {
         const ids = selectedShapeIds(selection);
         const shape = ids.length === 1 ? findShapeById(slide, ids[0]!) : null;
         if (!shape || getShapeKind(shape) !== 'picture') return false;
-        this.doc.transact(t('Replace image'), () => setShapeImage(shape, bytes));
+        this.doc.transact(t('Replace image'), () => {
+          setShapeImage(shape, bytes);
+          fitReplacedImage(this.doc.pres, shape, { width, height });
+        });
       } else {
         const size = getSlideSize(this.doc.pres);
         if (!size) return false;
@@ -930,11 +937,14 @@ export class EditorController {
    */
   addNewSlide(): void {
     this.#leaveTemplate();
-    const layout = this.doc.currentSlide
-      ? newSlideLayout(this.doc.pres, this.doc.currentSlide)
-      : null;
-    if (layout) this.invoke('addSlide', { options: { layout } });
-    else this.invoke('addBlankSlide');
+    const { pres, currentSlide, selection } = this.doc;
+    const layout = currentSlide ? newSlideLayout(pres, currentSlide) : null;
+    this.doc.transact(t('New slide'), () => {
+      const added = layout ? addSlide(pres, { layout }) : addBlankSlide(pres);
+      inheritHeaderFooter(pres, added, currentSlide);
+      moveSlide(pres, added, selection.slideIndex + 1);
+      this.doc.selectSlide(getSlides(pres).indexOf(added));
+    });
   }
 
   /**

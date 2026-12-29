@@ -96,14 +96,14 @@ test(
         await saved();
         assert.equal((await read()).bounds[axis], original.bounds[axis] + slideSize[dimension] / 2);
         assert.equal(await field(axis === 'x' ? 'X' : 'Y').inputValue(), before);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await read(), original);
         assert.equal(await origin.inputValue(), 'center');
         await origin.selectOption('corner');
         await saved();
         assert.equal((await read()).bounds[axis], original.bounds[axis] - slideSize[dimension] / 2);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await read(), original);
       }
@@ -113,9 +113,9 @@ test(
       await change('Scale Width', '200');
       await saved();
       assert.equal((await read()).bounds.w, original.bounds.w * 2);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
       await change('X', '2.125');
@@ -135,10 +135,10 @@ test(
         assert.equal(await field(name).inputValue(), before);
         assert.deepEqual(await read(), moved);
       }
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), moved);
       await setLanguage(editor, 'ja');
@@ -163,10 +163,10 @@ test(
       assert.equal(wider.bounds.x, rotated.bounds.x);
       assert.equal(wider.bounds.y, rotated.bounds.y);
       assert.equal(wider.rotation, rotated.rotation);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), rotated);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), wider);
       await setLanguage(editor, 'en');
@@ -265,7 +265,7 @@ test(
       await saved();
       const moved = { ...original.resolved, x: cm(2.125) };
       assert.deepEqual((await read()).resolved, moved);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), original);
       await setLanguage(editor, 'ja');
@@ -356,7 +356,7 @@ test(
           index < 2 ? { ...value, bounds: { ...value.bounds, x: cm(2.125) } } : value,
         ),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), before);
       await editor.getByRole('checkbox', { name: 'Lock aspect ratio', exact: true }).check();
@@ -374,7 +374,7 @@ test(
             : value,
         ),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), before);
       assert.equal(await rotation().inputValue(), '');
@@ -399,7 +399,7 @@ test(
             : value,
         ),
       );
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), before);
       await sizeField('H').fill(String(27273042316900 / cm(1)));
@@ -415,11 +415,11 @@ test(
       );
       assert.deepEqual(await read(), expected);
       assert.equal(await rotation().inputValue(), '329.5');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), before);
       assert.equal(await rotation().inputValue(), '');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await editor.getByRole('checkbox', { name: '縦横比を固定', exact: true }).uncheck();
       await sizeField('W').fill('4');
@@ -429,10 +429,10 @@ test(
         index < 2 ? { ...value, bounds: { ...value.bounds, w: cm(4) } } : value,
       );
       assert.deepEqual(await read(), resized);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), expected);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

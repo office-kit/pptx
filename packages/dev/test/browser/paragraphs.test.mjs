@@ -96,11 +96,11 @@ test(
       await panel.getByLabel('リストの種類', { exact: true }).selectOption('none');
       await saved();
       for (let i = 0; i < 3; i++) assert.equal(getParagraphBullet(await shape(), i), 'none');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getParagraphBullet(await shape(), 1), 'number');
       assert.equal(getParagraphBullet(await shape(), 0), 'bullet');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.equal(getParagraphBullet(await shape(), 1), 'none');
       await panel.getByLabel('対象の段落', { exact: true }).selectOption('1');
@@ -151,12 +151,12 @@ test(
       assert.equal(getParagraphAlignment(await emptyShape(), 0), 'r');
       assert.equal(getParagraphBullet(await emptyShape(), 1), 'number');
       assert.equal(getParagraphAlignment(await emptyShape(), 1), 'r');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeText(await emptyShape()), '');
       await panel.getByLabel('リストの種類', { exact: true }).waitFor();
       assert.equal(await panel.getByLabel('段落の配置', { exact: true }).inputValue(), 'right');
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.equal(getShapeText(await emptyShape()), 'First line\n最初の入力');
       assert.deepEqual(errors, []);

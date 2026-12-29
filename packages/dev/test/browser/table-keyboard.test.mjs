@@ -79,13 +79,13 @@ test(
         ['C', 'Last'],
         ['', ''],
       ]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), [
         ['日本語', 'B'],
         ['C', 'D'],
       ]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await hit.dblclick({ position: { x: bounds.width * 0.75, y: bounds.height / 2 } });
       // Select the second row, second column explicitly before entering edit mode.
@@ -118,14 +118,14 @@ test(
         ['', '終わり', '42'],
       ];
       assert.deepEqual(await values(), expected);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), [
         ['日本語', 'B'],
         ['C', 'Last'],
         ['', ''],
       ]);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await setLanguage(editor, 'ja');
       ja = true;
@@ -164,7 +164,7 @@ test(
         .waitFor();
       assert.equal(await inline.textContent(), '日本語\nB');
       await inline.press('Escape');
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), expected);
       assert.deepEqual(errors, []);

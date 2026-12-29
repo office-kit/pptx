@@ -153,7 +153,7 @@ test(
         /<a:rPr[^>]*u="sng"[^>]*>.*?<a:uFillTx\s*\/?>(?:.*?<\/a:rPr>)?/s,
       );
 
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const undone = await readRuns();
       assert.equal(undone[1].underline, true);
@@ -161,7 +161,7 @@ test(
       assert.equal(undone[1].strike, true);
       assert.equal(undone[1].font, 'Arial');
       assert.match(await readSlideXml(), /uFill>.*?FF0000/s);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const original = await readRuns();
       assert.equal(original[1].underline, true);

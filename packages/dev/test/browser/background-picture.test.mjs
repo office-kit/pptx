@@ -83,7 +83,7 @@ test(
       await saved();
       assert.equal((await read())[0].opacity, 0.35);
       assert.equal((await read())[1].opacity, null);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read())[0].opacity, null);
       await transparency.fill('20');
@@ -114,7 +114,7 @@ test(
       await tile.check();
       await saved();
       assert.equal((await read())[0].layout.scaleX, 0.5);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read())[0].layout.mode, 'stretch');
       await tile.check();
@@ -127,10 +127,10 @@ test(
       await scale.waitFor({ state: 'visible' });
       await saved();
       assert.deepEqual(await read(), remembered);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read())[0].kind, 'solid');
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), remembered);
       await page.reload();
@@ -184,7 +184,7 @@ test(
       await left.waitFor({ state: 'visible' });
       await saved();
       assert.equal((await read())[0].layout.mode, 'stretch');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), beforePaste);
       await frame.evaluate((bytes) => {

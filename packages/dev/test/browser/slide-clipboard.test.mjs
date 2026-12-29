@@ -66,10 +66,10 @@ test(
       let result = await slides();
       assert.equal(getSlideNotes(result[2]), '発表メモ\nSpeaker notes');
       assert.deepEqual(getShapeChartSpec(getSlideShapes(result[2])[1]).series[0].values, [3, 7]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await order(), ['Original 日本語', 'Second']);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await count(3);
       await setLanguage(editor, 'ja');
       locale = 'ja';

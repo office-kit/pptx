@@ -102,11 +102,11 @@ test(
       assert.equal((await read()).firstSliceAngleDeg ?? 0, 0);
       assert.equal((await read()).holeSizePct, 50);
       assert.notEqual(await arcs(), initialPath);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await read()).firstSliceAngleDeg, 90);
       assert.equal((await read()).holeSizePct, 70);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();
@@ -140,10 +140,10 @@ test(
         Array.from((await read()).series[0].pointColors, (color) => color ?? null),
         [null, '#A5A5A5'],
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await read()).series[0].pointColors, ['#4472C4', '#CC2299', '#A5A5A5']);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

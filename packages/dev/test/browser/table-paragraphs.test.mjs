@@ -96,10 +96,10 @@ test(
       await saved();
       assert.equal((await properties(0, 1)).align, 'right');
       assert.equal((await properties(0, 0)).align, null);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await properties(0, 1)).align, null);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       await setLanguage(editor, 'ja');
       ja = true;

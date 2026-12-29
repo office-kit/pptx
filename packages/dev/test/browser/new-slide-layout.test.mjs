@@ -66,7 +66,7 @@ test(
       assert.equal(getShapeText(getSlideShapes(deck[2])[0]), 'After');
       for (const action of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)']) {
         for (let step = 0; step < 2; step += 1) {
-          await editor.getByTitle(action, { exact: true }).click();
+          await editor.getByTitle(action).click();
           await saved();
         }
         assert.equal((await slides()).length, action.startsWith('Undo') ? 2 : 3);
@@ -149,7 +149,7 @@ test(
       assert.equal(getSlideLayoutName(getSlideLayout(deck[0])), 'Title Slide');
       assert.equal(getSlideLayoutName(getSlideLayout(deck[1])), 'Title and Content');
 
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await slides()).length, 1);
 
@@ -159,7 +159,7 @@ test(
       deck = await slides();
       assert.equal(deck.length, 2);
       assert.equal(getSlideLayoutName(getSlideLayout(deck[1])), 'Title and Content');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await slides()).length, 1);
     } finally {

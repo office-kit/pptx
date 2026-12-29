@@ -173,10 +173,10 @@ test(
       await pasted;
       await saved();
       assert.deepEqual(await read(), { ...replacement, bytes: new Uint8Array(clipboardBytes) });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), replacement);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       replacement = { ...replacement, bytes: new Uint8Array(clipboardBytes) };
       assert.deepEqual(await read(), replacement);
@@ -187,10 +187,10 @@ test(
       await saved();
       assert.equal(await picture.isChecked(), true);
       assert.deepEqual(await read(), replacement);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual((await read()).fill, original);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await read(), replacement);
       await page.reload();

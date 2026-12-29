@@ -98,7 +98,7 @@ test(
         assert.equal(turned[i].w, original[i].w);
         assert.equal(turned[i].h, original[i].h);
       }
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await geometry(), original);
       await setLanguage(editor, 'ja');
@@ -115,7 +115,7 @@ test(
       await saved();
       assert.deepEqual(await geometry(), original);
       assert.equal(await editor.locator('.hit.selected').count(), 2);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await geometry(), turned);
       await page.reload();

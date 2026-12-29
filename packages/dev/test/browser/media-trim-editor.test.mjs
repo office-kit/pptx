@@ -190,7 +190,7 @@ test(
       assert.equal(await dialog.getByLabel('End Trim', { exact: true }).inputValue(), '4000');
       assert.equal(await dialog.getByLabel('Fade In', { exact: true }).inputValue(), '250.125');
       await dialog.press('Escape');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       assert.equal((await read()).trim, undefined);
     } finally {

@@ -158,13 +158,13 @@ test(
       assert.equal(cleared.strokeOpacity, before.strokeOpacity);
 
       // Reset is one history action in the reference desktop app: Undo restores both corrections.
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const undone = await readVideo();
       assert.deepEqual([undone.brightness, undone.contrast], [0.3, -0.2]);
       assert.equal(undone.grayscale, true);
       assert.deepEqual(undone.duotone, { firstColor: '#FF0000', secondColor: '#0000FF' });
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       const redone = await readVideo();
       assert.deepEqual([redone.brightness, redone.contrast], [0, 0]);

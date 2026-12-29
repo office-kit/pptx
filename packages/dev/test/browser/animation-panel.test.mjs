@@ -153,10 +153,10 @@ test(
       assert.ok(built.slice(2).every((step) => step.build === 'byParagraph'));
 
       // --- Undo, redo, reload ----------------------------------------------
-      await editor.getByTitle(label('Undo (Ctrl+Z)', '元に戻す (Ctrl+Z)'), { exact: true }).click();
+      await editor.getByTitle(label('Undo (Ctrl+Z)', '元に戻す (Ctrl+Z)')).click();
       await saved();
       assert.equal((await stored()).length, 2);
-      await editor.getByTitle(label('Redo (Ctrl+Y)', 'やり直し (Ctrl+Y)'), { exact: true }).click();
+      await editor.getByTitle(label('Redo (Ctrl+Y)', 'やり直し (Ctrl+Y)')).click();
       await saved();
       assert.equal((await stored()).length, 4);
       await page.reload();
@@ -295,7 +295,7 @@ test(
       // click cannot reach the editor while the dialog is up.
       await play.click();
       await dialog.waitFor();
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).dispatchEvent('click');
+      await editor.getByTitle('元に戻す (Ctrl+Z)').dispatchEvent('click');
       await dialog.waitFor({ state: 'detached' });
       await saved();
       assert.equal((await stored())[0].durationMs, wasStored, 'the outside change went through');

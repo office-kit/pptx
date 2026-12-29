@@ -85,7 +85,7 @@ test(
       await editor.locator('.hit').click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Size and Position...', exact: true }).click();
       assert.equal(await scale.inputValue(), '150');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await scale.inputValue(), '100');
       await size.press('Home');

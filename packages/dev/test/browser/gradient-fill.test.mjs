@@ -77,18 +77,18 @@ test(
         assert.equal(changed.scaled, true);
         assert.deepEqual(changed.stops, initialGradient.stops);
         if (angle === 45) {
-          await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+          await editor.getByTitle('Undo (Ctrl+Z)').click();
           await saved();
           assert.deepEqual(await gradient(), initialGradient);
-          await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+          await editor.getByTitle('Redo (Ctrl+Y)').click();
           await saved();
           assert.equal((await gradient()).scaled, true);
         }
       }
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await gradient()).angleDeg, 270);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal((await gradient()).angleDeg, 225);
       await direction.click();
@@ -124,10 +124,10 @@ test(
       await gradientFill.check();
       await saved();
       assert.deepEqual(await gradient(), initialGradient);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await solidFill.isChecked(), true);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.deepEqual(await gradient(), initialGradient);
       await editor.locator('.hit').nth(1).click();
@@ -145,7 +145,7 @@ test(
       );
       assert.equal(createdGradient.angleDeg, 90);
       assert.equal(createdGradient.scaled, true);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await solidFill.isChecked(), true);
       await editor.locator('.hit').nth(0).click();
@@ -193,7 +193,7 @@ test(
       assert.equal(await position.inputValue(), '90');
       assert.equal(await brightness.inputValue(), '0');
       assert.match((await gradient()).stops[2].color, /^#[0-9A-F]{6}$/i);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await gradient()).stops.length, 2);
       await position.fill('100');
@@ -208,7 +208,7 @@ test(
       await editor.getByRole('button', { name: 'Remove gradient stop', exact: true }).click();
       await saved();
       assert.equal((await gradient()).stops.length, 2);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await gradient()).stops.length, 3);
       await page.reload();
@@ -237,7 +237,7 @@ test(
       await page.mouse.up();
       await saved();
       assert.equal((await gradient()).stops[0].offset, 0.25);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await gradient()).stops[0].offset, 0);
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
@@ -292,10 +292,10 @@ test(
             'true',
           );
           await directionMenu.press('Escape');
-          await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+          await editor.getByTitle('Undo (Ctrl+Z)').click();
           await saved();
           assert.deepEqual(await gradient(), before);
-          await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+          await editor.getByTitle('Redo (Ctrl+Y)').click();
           await saved();
           assert.deepEqual(await gradient(), changed);
         }
@@ -323,7 +323,7 @@ test(
       assert.equal(await direction.isDisabled(), true);
       assert.equal((await gradient()).path, 'shape');
       assert.deepEqual((await gradient()).focus, { left: 0.5, top: 0.5, right: 0.5, bottom: 0.5 });
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await direction.isEnabled(), true);
       assert.deepEqual(await gradient(), radialSaved);

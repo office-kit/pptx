@@ -140,7 +140,7 @@ test(
         await persisted;
         await saved();
       };
-      const undo = () => commit(() => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click());
+      const undo = () => commit(() => editor.getByTitle('Undo (Ctrl+Z)').click());
       const shapes = async () =>
         getSlideShapes(getSlides(await deck())[0]).map((shape) => ({
           fill: getShapeFill(shape).kind,
@@ -193,7 +193,7 @@ test(
       await undo();
       assert.deepEqual(await shapes(), original);
       assert.equal(await paneTitle(), 'Format Shape');
-      await commit(() => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click());
+      await commit(() => editor.getByTitle('Redo (Ctrl+Y)').click());
       assert.deepEqual(await shapes(), before);
       await texture.click();
       assert.deepEqual(await swatchNames(gallery), NAMES);
@@ -240,7 +240,7 @@ test(
       // One undo step restores both shapes.
       await undo();
       assert.deepEqual(await shapes(), before);
-      await commit(() => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click());
+      await commit(() => editor.getByTitle('Redo (Ctrl+Y)').click());
 
       // Picking another texture replaces the fill, and makes it the default.
       await texture.click();
@@ -275,7 +275,7 @@ test(
       await undo();
       assert.deepEqual(await backgrounds(), plain);
       assert.equal(await picture.isChecked(), false);
-      await commit(() => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click());
+      await commit(() => editor.getByTitle('Redo (Ctrl+Y)').click());
       assert.equal((await backgrounds())[0].texture, 'oak');
       await texture.click();
       assert.deepEqual(await swatchNames(gallery), NAMES);
@@ -377,7 +377,7 @@ test(
         await commit(() => picture.click());
         assert.equal(await backgroundTexture(2), 'sand');
         // Undo does not forget the session texture either.
-        await commit(() => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click());
+        await commit(() => editor.getByTitle('Undo (Ctrl+Z)').click());
         await commit(() => picture.click());
         assert.equal(await backgroundTexture(2), 'sand');
 

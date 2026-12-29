@@ -318,7 +318,7 @@ const scenario = (name, options) =>
 
         await selectChild(editor, depth, word, page);
         const handle = (name) => editor.getByRole('button', { name: word(name), exact: true });
-        const button = (name) => editor.getByTitle(word(name), { exact: true });
+        const button = (name) => editor.getByTitle(word(name));
         await handle('Resize se').waitFor();
 
         // --- Resizing ------------------------------------------------------

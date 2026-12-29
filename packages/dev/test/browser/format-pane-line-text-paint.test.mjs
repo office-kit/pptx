@@ -115,7 +115,7 @@ test(
       assert.equal(getShapeStrokeSketch(await shape()), 'freehand');
       // The gradient survives the sketch.
       assert.equal(getShapeStroke(await shape()).kind, 'gradient');
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(getShapeStrokeSketch(await shape()), null);
 

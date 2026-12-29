@@ -166,7 +166,7 @@ test(
       );
       assert.deepEqual(afterText[1], before[1]);
 
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await settles(
         (now) => JSON.stringify(now) === JSON.stringify(before),
         'undo the formatting reset',
@@ -193,12 +193,12 @@ test(
       assert.deepEqual(afterLayout[1], before[1]);
 
       // --- One step of history, and the file says the same after a reload ----
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await settles(
         (now) => JSON.stringify(now) === JSON.stringify(before),
         'undo the layout reset',
       );
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await settles(
         (now) => JSON.stringify(now) === JSON.stringify(afterLayout),
         'redo the layout reset',

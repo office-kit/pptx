@@ -73,10 +73,10 @@ test(
           assert.deepEqual(changed.focus, path === 'shape' ? center : corner);
           assert.deepEqual(changed.tileRect, path === 'shape' ? zero : expanded);
         }
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await saved();
         assert.deepEqual(await gradient(), before);
-        await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+        await editor.getByTitle('Redo (Ctrl+Y)').click();
         await saved();
         assert.deepEqual(await gradient(), changed);
         if (path === 'circle' || path === 'rect') {

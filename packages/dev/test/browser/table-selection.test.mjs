@@ -73,7 +73,7 @@ test(
       const steppedCells = getTableCells(await table());
       assert.equal(getTableCellParagraphs(steppedCells[0][0])[0]?.elements[0]?.format?.size, 20);
       assert.notEqual(getTableCellParagraphs(steppedCells[1][1])[0]?.elements[0]?.format?.size, 20);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const tableBox = await editor.locator('.hit').first().boundingBox();
       const point = (row, col) => ({
@@ -111,7 +111,7 @@ test(
         ['', '', 'F'],
         ['G', 'H', 'I'],
       ]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       await cell(1, 1).click();
       await cell(1, 1).press('ArrowRight');
@@ -126,7 +126,7 @@ test(
         ['G', 'H', 'I'],
       ]);
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal((await values())[1][1], 'E');
       await cell(1, 1).click();
@@ -145,7 +145,7 @@ test(
         await cellSizes(),
         beforeShrink.map((row, r) => row.map((size, c) => (r < 2 && c < 2 ? 16 : size))),
       );
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await cellSizes(), beforeShrink);
       await cell(2, 2).press('Backspace');
@@ -155,10 +155,10 @@ test(
         ['', '', 'F'],
         ['G', 'H', 'I'],
       ]);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       // A toolbar focus must keep the same range for global cell shortcuts.
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).evaluate((node) => node.focus());
+      await editor.getByTitle('Undo (Ctrl+Z)').evaluate((node) => node.focus());
       await page.keyboard.press('Shift+ArrowRight');
       assert.equal(await editor.locator('.cell-grid button[aria-pressed="true"]').count(), 6);
       assert.equal(await editor.locator('.cell-selection').count(), 6);
@@ -172,7 +172,7 @@ test(
         ['G', 'H', 'I'],
       ]);
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.equal(await editor.locator('.cell-grid button[aria-pressed="true"]').count(), 4);
       // Right-click inside a range keeps it; Delete then clears only text.
@@ -187,7 +187,7 @@ test(
         ['G', 'H', 'I'],
       ]);
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       // Right-click outside the range targets that cell; Select ▸ Select Column extends it.
       await cell(3, 3).click({ button: 'right' });
@@ -224,7 +224,7 @@ test(
       await saved();
       assert.equal((await values())[2][0], '');
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.equal((await values())[2][0], 'G');
       const mergedValues = await values();
@@ -252,7 +252,7 @@ test(
       await saved();
       assert.ok((await values()).flat().every((value) => value === ''));
       assert.deepEqual(getShapeBounds(await table()), bounds);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await values(), mergedValues);
       await page.reload();
@@ -275,7 +275,7 @@ test(
       await page.keyboard.press('Delete');
       await saved();
       assert.equal(await table(), undefined);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeBounds(await table()), bounds);
       assert.deepEqual(errors, []);

@@ -1,7 +1,3 @@
-<script module lang="ts">
-  let instances = 0;
-</script>
-
 <script lang="ts">
   import MenuBar from './MenuBar.svelte';
   import { getEditor } from '../core/context.ts';
@@ -14,8 +10,6 @@
   import ProposalBar from './ProposalBar.svelte';
 
   let { onsave, autoSave = false, compact = false, status }: { onsave?: () => Promise<void>; autoSave?: boolean; compact?: boolean; status?: HTMLElement } = $props();
-  // `$props.id()` would leave a global on the host page.
-  const uid = `ok-topbar-${++instances}`;
   const editor = getEditor();
   const doc = editor.doc;
   // One row carries the whole interface: the deck on the left, what to add in the
@@ -26,6 +20,8 @@
     if (commentsOpen) editor.activeDialog = null;
     else editor.openDialog('addSlideComment');
   }
+  /** The tooltip names the edit too, so an agent's edit can be told from one's own. */
+  const historyTitle = (command: string, edit: string | null) => (edit ? `${t(command)}\n${edit}` : t(command));
   function toggleFormat() {
     if (editor.propertiesPaneVisible) editor.propertiesPaneVisible = false;
     else if (editor.selectedShapes().length || doc.selection.kind === 'cell') editor.showShapeFormat();
@@ -91,11 +87,8 @@
     {:else}<span class="deck-state">{t(doc.dirty ? 'Unsaved changes' : 'Saved')}</span>{/if}
   </div>
   <div class="cluster">
-    <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} aria-describedby="{uid}-undo" disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
-    <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} aria-describedby="{uid}-redo" disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
-    <!-- Which edit each button takes back or restores, such as an agent's. -->
-    <span id="{uid}-undo" hidden>{doc.undoLabel}</span>
-    <span id="{uid}-redo" hidden>{doc.redoLabel}</span>
+    <button class="tool" title={historyTitle('Undo (Ctrl+Z)', doc.undoLabel)} aria-label={t('Undo')} disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
+    <button class="tool" title={historyTitle('Redo (Ctrl+Y)', doc.redoLabel)} aria-label={t('Redo')} disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
   </div>
   <div class="middle"><InsertBar /></div>
   <div class="cluster end">

@@ -80,10 +80,10 @@ test(
       await content.press('Tab');
       await saved();
       assert.deepEqual(await read(), ['日本語', 'English updated\n日本語も編集']);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await read(), ['日本語', 'English']);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await editor
         .locator('.hit')

@@ -231,12 +231,12 @@ test(
       assert.deepEqual(resetState.poster, originalPoster);
       assert.deepEqual(resetState.playback, originalPlayback);
 
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       const undone = await readVideo();
       assert.deepEqual(undone.crop, state.crop);
       assert.deepEqual(undone.bounds, state.bounds);
-      await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('Redo (Ctrl+Y)').click();
       await saved();
       assert.equal((await readVideo()).crop, null);
       await page.reload();

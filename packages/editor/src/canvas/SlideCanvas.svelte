@@ -4,6 +4,7 @@
   import type { TabStopEdit } from '../core/paragraph-tabs.ts';
   import { applyRulerChange, rulerIndent, type IndentHandle, type RulerChange, type TextFlow } from '../core/ruler.ts';
   import SelectionToolbar from './SelectionToolbar.svelte';
+  import type { ToolbarTarget } from './toolbar-position.ts';
   import SlideRulers from './SlideRulers.svelte';
   import DrawingGuides from './DrawingGuides.svelte';
   // The editing surface. Paints the current slide with the preview renderer and
@@ -1430,19 +1431,25 @@
   let viewportEl = $state<HTMLDivElement>();
   const viewport = $state({ width: 0, height: 0 });
   let scrolled = $state(0);
-  let toolbarTarget = $state.raw<{ left: number; top: number; right: number; bottom: number } | null>(null);
+  let toolbarTarget = $state.raw<ToolbarTarget | null>(null);
   $effect(() => {
     scrolled; canvasScale; viewport.width; viewport.height; scopeStyle;
     const shown = selectedIds.size > 0 && !drag && !marquee && !editor.drawShape;
     if (!shown || !viewportEl || !boxes.length) { toolbarTarget = null; return; }
-    const selected = [...viewportEl.querySelectorAll('.hit.selected')].map((node) => node.getBoundingClientRect());
-    if (!selected.length) { toolbarTarget = null; return; }
     const origin = viewportEl.getBoundingClientRect();
+    const boxesOf = (selector: string) => [...viewportEl!.querySelectorAll(selector)].map((node) => {
+      const box = node.getBoundingClientRect();
+      return { left: box.left - origin.left, top: box.top - origin.top, right: box.right - origin.left, bottom: box.bottom - origin.top };
+    });
+    const selected = boxesOf('.hit.selected');
+    if (!selected.length) { toolbarTarget = null; return; }
     toolbarTarget = {
-      left: Math.min(...selected.map((box) => box.left)) - origin.left,
-      top: Math.min(...selected.map((box) => box.top)) - origin.top,
-      right: Math.max(...selected.map((box) => box.right)) - origin.left,
-      bottom: Math.max(...selected.map((box) => box.bottom)) - origin.top,
+      left: Math.min(...selected.map((box) => box.left)),
+      top: Math.min(...selected.map((box) => box.top)),
+      right: Math.max(...selected.map((box) => box.right)),
+      bottom: Math.max(...selected.map((box) => box.bottom)),
+      others: boxesOf('.hit:not(.selected)'),
+      slide: boxesOf('.stage')[0]!,
     };
   });
 

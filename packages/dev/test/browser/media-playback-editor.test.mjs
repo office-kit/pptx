@@ -126,7 +126,7 @@ for (const [kind, nested] of [
         };
         assert.equal((await readPlayback()).autoplay, true);
         assert.equal((await readPlayback()).loop, true);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         assert.equal((await readPlayback()).loop, false);
         assert.equal((await readPlayback()).autoplay, true);
@@ -162,10 +162,10 @@ for (const [kind, nested] of [
         assert.equal(settings.volume, 0.8);
         assert.equal(settings.muted, true);
         assert.equal(settings.hideWhenStopped, true);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         assert.equal((await readPlayback()).muted, true);
-        await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+        await editor.getByTitle('Undo (Ctrl+Z)').click();
         await editor.getByText('Saved to this project', { exact: true }).waitFor();
         assert.equal((await readPlayback()).muted, false);
         await mute.check();
@@ -287,7 +287,7 @@ test(
         () => panel.getByLabel('Start', { exact: true }).selectOption('click'),
         false,
       );
-      await saveChange(() => editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click(), true);
+      await saveChange(() => editor.getByTitle('Undo (Ctrl+Z)').click(), true);
       assert.equal(await panel.getByLabel('Start', { exact: true }).inputValue(), 'automatic');
     } finally {
       await browser?.close();

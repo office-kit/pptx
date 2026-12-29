@@ -105,7 +105,7 @@ test(
       assert.equal(await offset.inputValue(), '0');
       assert.deepEqual(getShapeBounds(await picture()), initialBounds);
       assert.deepEqual(getShapeImageCrop(await picture()), narrowCrop);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeImageCrop(await picture()), getShapeImageCrop(uncropped));
       await change('Offset X', '0.5');
@@ -121,7 +121,7 @@ test(
       assert.equal(getShapeImageCrop(expanded), null);
       assert.ok(Math.abs(getShapeBounds(expanded).x - initialBounds.x - cm(0.5)) < cm(0.002));
       assert.equal(getShapeBounds(expanded).w, initialBounds.w);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(getShapeBounds(await picture()), initialBounds);
       assert.deepEqual(getShapeImageCrop(await picture()), shiftedCrop);
@@ -141,7 +141,7 @@ test(
       await saved();
       assert.deepEqual(adjustments(await picture()), [1, 0, 0]);
       assert.equal(await reset().isDisabled(), true);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(adjustments(await picture()), [0.4, 0.2, -0.3]);
       await setLanguage(editor, 'ja');
@@ -150,10 +150,10 @@ test(
       await reset().click();
       await saved();
       assert.deepEqual(adjustments(await picture()), [1, 0, 0]);
-      await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(adjustments(await picture()), [0.4, 0.2, -0.3]);
-      await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
+      await editor.getByTitle('やり直し (Ctrl+Y)').click();
       await saved();
       await page.reload();
       await saved();

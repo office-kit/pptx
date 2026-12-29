@@ -14,10 +14,11 @@
   import FontFamilyInput from '../ui/FontFamilyInput.svelte';
   import FontSizeInput from '../ui/FontSizeInput.svelte';
   import Icon from '../ui/Icon.svelte';
+  import { toolbarPosition, type ToolbarTarget } from './toolbar-position.ts';
 
   /** The selection on screen, in the coordinates of the toolbar's container. */
   let { target, container, inset = 0 }: {
-    target: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+    target: ToolbarTarget;
     container: { readonly width: number; readonly height: number };
     /** What the rulers cover along the container's top and left edges. */
     inset?: number;
@@ -26,19 +27,9 @@
   const doc = editor.doc;
   const text = textTarget(editor);
 
-  // Clears the rotation handle, which stands 24 px above the selection.
-  const GAP = 34;
-  const EDGE = 8;
   let width = $state(0);
   let height = $state(0);
-  const left = $derived(Math.max(EDGE + inset, Math.min((target.left + target.right - width) / 2, container.width - width - EDGE)));
-  const top = $derived.by(() => {
-    const above = target.top - GAP - height;
-    if (above >= EDGE + inset) return above;
-    const below = target.bottom + EDGE + 6;
-    // A selection as tall as the view leaves no room outside it.
-    return below + height <= container.height - EDGE ? below : EDGE + inset;
-  });
+  const position = $derived(toolbarPosition(target, { width, height }, container, inset));
 
   const shapes = $derived.by(() => { doc.version; return editor.selectedShapes(); });
   const kinds = $derived.by(() => {
@@ -93,8 +84,8 @@
   role="toolbar"
   tabindex="-1"
   aria-label={t('Selection')}
-  style:left="{left}px"
-  style:top="{top}px"
+  style:left="{position.left}px"
+  style:top="{position.top}px"
   style:visibility={width ? 'visible' : 'hidden'}
   bind:offsetWidth={width}
   bind:offsetHeight={height}

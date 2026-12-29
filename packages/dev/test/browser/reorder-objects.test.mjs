@@ -107,7 +107,7 @@ test(
       await dialog.waitFor({ state: 'detached' });
       await saved();
       assert.deepEqual(await state(), ['C', 'A', 'B']);
-      await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
+      await editor.getByTitle('Undo (Ctrl+Z)').click();
       await saved();
       assert.deepEqual(await state(), ['A', 'B', 'C']);
       assert.deepEqual(errors, []);
