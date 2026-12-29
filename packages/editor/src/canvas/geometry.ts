@@ -15,6 +15,7 @@ import {
   getSlideSize,
 } from '@office-kit/pptx';
 import type { PresentationData, SlideData, SlideShapeData } from '@office-kit/pptx';
+import type { ShapeScope } from './group-space.ts';
 
 export const DEFAULT_SLIDE = { width: 12192000, height: 6858000 };
 
@@ -45,20 +46,22 @@ export function slideMetrics(pres: PresentationData): SlideMetrics {
 export function shapeBoxes(
   pres: PresentationData,
   slide: SlideData,
-  shapes: readonly SlideShapeData[],
+  scope: Pick<ShapeScope, 'shapes' | 'place'>,
 ): Box[] {
   const m = slideMetrics(pres);
   const out: Box[] = [];
-  for (const shape of shapes) {
-    const b = getShapeBoundsResolved(pres, shape);
-    if (!b) continue;
+  for (const shape of scope.shapes) {
+    const authored = getShapeBoundsResolved(pres, shape);
+    if (!authored) continue;
+    const rotation = safeRotation(shape);
+    const b = scope.place(authored, rotation);
     out.push({
       id: getShapeId(shape),
-      left: ((b.x as unknown as number) / m.widthEmu) * 100,
-      top: ((b.y as unknown as number) / m.heightEmu) * 100,
-      width: ((b.w as unknown as number) / m.widthEmu) * 100,
-      height: ((b.h as unknown as number) / m.heightEmu) * 100,
-      rotation: safeRotation(shape),
+      left: (b.x / m.widthEmu) * 100,
+      top: (b.y / m.heightEmu) * 100,
+      width: (b.w / m.widthEmu) * 100,
+      height: (b.h / m.heightEmu) * 100,
+      rotation,
       shape,
     });
   }

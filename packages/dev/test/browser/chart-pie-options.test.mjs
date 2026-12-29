@@ -63,15 +63,9 @@ test(
       assert.equal((await read()).firstSliceAngleDeg, 90);
       assert.equal((await read()).holeSizePct, 70);
       const arcs = async () =>
-        editor
-          .locator('.paint path[stroke="#FFFFFF"][stroke-width="0.6"]')
-          .first()
-          .getAttribute('d');
+        editor.locator('.paint path[fill="#4472C4"]').first().getAttribute('d');
       assert.deepEqual((await read()).series[0].pointColors, ['#4472C4', '#CC2299', '#A5A5A5']);
-      assert.equal(
-        await editor.locator('.paint path[fill="#CC2299"][stroke="#FFFFFF"]').count(),
-        1,
-      );
+      assert.equal(await editor.locator('.paint path[fill="#CC2299"]').count(), 1);
       const initialPath = await arcs();
       const radii = [...initialPath.matchAll(/A([\d.]+),/g)].map((match) => Number(match[1]));
       assert.equal(radii.length, 2);

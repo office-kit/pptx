@@ -20,9 +20,7 @@ async function render(spec: ChartSpec) {
   return renderSlideToSvg(pres, slide);
 }
 
-// The 8 × 5 in chart's plot area: 2% of the frame clear on each side, a 32 px
-// value-label gutter and a 20 px category-label row below a column plot.
-const PLOT = { left: 143.36, width: 705.28, height: 440.8, bottom: 546.4 };
+const PLOT_FILL = '#FFFFCC';
 
 describe.each(['column', 'bar'] as const)('%s fill opacity', (kind) => {
   describe.each(['clustered', 'stacked', 'percentStacked'] as const)('%s grouping', (grouping) => {
@@ -39,6 +37,7 @@ describe.each(['column', 'bar'] as const)('%s fill opacity', (kind) => {
           kind,
           grouping,
           categories: ['A'],
+          plotAreaFill: PLOT_FILL,
           valueAxis: { min: 0, max: grouping === 'percentStacked' ? 1 : 100 },
           series: [
             {
@@ -51,6 +50,7 @@ describe.each(['column', 'bar'] as const)('%s fill opacity', (kind) => {
           ],
         });
         const rects = attrsOf(svg, 'rect');
+        const plot = rects.find((r) => r.fill === PLOT_FILL)!;
         const base = rects.find((r) => r.fill === '#010203')!;
         const visible = rects.find((r) => r.fill === '#AABBCC')!;
         expect(base['fill-opacity']).toBe(expectedOpacity);
@@ -58,13 +58,17 @@ describe.each(['column', 'bar'] as const)('%s fill opacity', (kind) => {
         if (grouping !== 'clustered') {
           const fraction = grouping === 'percentStacked' ? 0.4 : 0.2;
           if (kind === 'column') {
-            expect(Number(base.height)).toBeCloseTo(PLOT.height * fraction);
+            expect(Number(base.height)).toBeCloseTo(Number(plot.height) * fraction, 1);
             expect(Number(visible.y) + Number(visible.height)).toBeCloseTo(
-              PLOT.bottom - PLOT.height * fraction,
+              Number(plot.y) + Number(plot.height) * (1 - fraction),
+              1,
             );
           } else {
-            expect(Number(base.width)).toBeCloseTo(PLOT.width * fraction);
-            expect(Number(visible.x)).toBeCloseTo(PLOT.left + PLOT.width * fraction);
+            expect(Number(base.width)).toBeCloseTo(Number(plot.width) * fraction, 1);
+            expect(Number(visible.x)).toBeCloseTo(
+              Number(plot.x) + Number(plot.width) * fraction,
+              1,
+            );
           }
         }
       },

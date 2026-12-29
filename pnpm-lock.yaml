@@ -363,6 +363,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       mdsvex:
         specifier: ^0.12.8
         version: 0.12.8(svelte@5.61.0)

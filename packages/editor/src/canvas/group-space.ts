@@ -75,12 +75,83 @@ export function groupMatrix(group: SlideShapeData): Matrix {
   ];
 }
 
+interface Frame {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * How a resized group draws its children, as the preview does: a child's box is
+ * scaled about its centre and never skewed, and a child on its side takes the
+ * group's horizontal scale on what is then its height.
+ */
+class ChildSpace {
+  readonly #sx: number;
+  readonly #sy: number;
+  readonly #outer: Frame;
+  readonly #inner: Frame;
+
+  constructor(outer: Frame, inner: Frame) {
+    this.#outer = outer;
+    this.#inner = inner;
+    this.#sx = outer.w / (inner.w || 1);
+    this.#sy = outer.h / (inner.h || 1);
+  }
+
+  get matrix(): Matrix {
+    const [sx, sy] = [this.#sx, this.#sy];
+    return [sx, 0, 0, sy, this.#outer.x - this.#inner.x * sx, this.#outer.y - this.#inner.y * sy];
+  }
+
+  #sizeScale(rotation: number): [number, number] {
+    const turn = ((rotation % 180) + 180) % 180;
+    return turn >= 45 && turn < 135 ? [this.#sy, this.#sx] : [this.#sx, this.#sy];
+  }
+
+  place(box: Frame, rotation: number): Frame {
+    const [scaleW, scaleH] = this.#sizeScale(rotation);
+    const w = box.w * scaleW;
+    const h = box.h * scaleH;
+    const center = project(this.matrix, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+    return { x: center.x - w / 2, y: center.y - h / 2, w, h };
+  }
+
+  unplace(box: Frame, rotation: number): Frame {
+    const [scaleW, scaleH] = this.#sizeScale(rotation);
+    const w = box.w / (scaleW || 1);
+    const h = box.h / (scaleH || 1);
+    const x = (box.x + box.w / 2 - this.#outer.x) / (this.#sx || 1) + this.#inner.x;
+    const y = (box.y + box.h / 2 - this.#outer.y) / (this.#sy || 1) + this.#inner.y;
+    return { x: x - w / 2, y: y - h / 2, w, h };
+  }
+}
+
+/** Rotation and flips about the centre of `box`. */
+function turnAbout(box: Frame, group: SlideShapeData): Matrix {
+  const flip = getShapeFlip(group);
+  const angle = (getShapeRotation(group) * Math.PI) / 180;
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const mx = flip?.horizontal ? -1 : 1,
+    my = flip?.vertical ? -1 : 1;
+  const x = box.x + box.w / 2,
+    y = box.y + box.h / 2;
+  const [a, b, c, d] = [cos * mx, sin * mx, -sin * my, cos * my];
+  return [a, b, c, d, x - a * x - c * y, y - b * x - d * y];
+}
+
 export interface ShapeScope {
   readonly parent: SlideShapeData | null;
   readonly shapes: readonly SlideShapeData[];
-  /** Scope-local coordinates → slide coordinates, including all ancestors. */
+  /** Authored child coordinates → slide coordinates, including all ancestors. */
   readonly matrix: Matrix;
-  readonly textScale: { readonly x: number; readonly y: number };
+  /** The ancestors' rotations and flips: drawn boxes → slide coordinates. */
+  readonly frame: Matrix;
+  /** Authored box → the box the shape is drawn at, before `frame`. */
+  place(box: Frame, rotation: number): Frame;
+  unplace(box: Frame, rotation: number): Frame;
 }
 
 /** Select siblings in their original stacking order, with an iterative ancestor walk. */
@@ -95,25 +166,29 @@ export function shapeScope(slide: SlideData, selectedId: number | null): ShapeSc
     for (const child of members) parents.set(getShapeId(child), shape);
   }
   const parent = selectedId === null ? null : (parents.get(selectedId) ?? null);
-  let matrix = IDENTITY;
-  let scaleX = 1,
-    scaleY = 1;
-  let ancestor = parent;
-  while (ancestor) {
-    const transform = getGroupTransform(ancestor);
-    if (transform) {
-      scaleX *= transform.outer.w / (transform.inner.w || 1);
-      scaleY *= transform.outer.h / (transform.inner.h || 1);
-    }
-    matrix = compose(groupMatrix(ancestor), matrix);
-    ancestor = parents.get(getShapeId(ancestor)) ?? null;
+  const ancestors: SlideShapeData[] = [];
+  for (let group = parent; group; group = parents.get(getShapeId(group)) ?? null)
+    ancestors.unshift(group);
+  let frame = IDENTITY;
+  let space: ChildSpace | null = null;
+  for (const group of ancestors) {
+    const transform = getGroupTransform(group);
+    if (!transform) continue;
+    const outer: Frame = space
+      ? space.place(transform.outer, getShapeRotation(group))
+      : transform.outer;
+    frame = compose(frame, turnAbout(outer, group));
+    space = new ChildSpace(outer, transform.inner);
   }
+  const childSpace = space;
   return {
     parent,
-    textScale: { x: scaleX, y: scaleY },
+    frame,
+    place: (box, rotation) => childSpace?.place(box, rotation) ?? box,
+    unplace: (box, rotation) => childSpace?.unplace(box, rotation) ?? box,
     shapes: parent
       ? children.get(getShapeId(parent))!
       : shapes.filter((shape) => !parents.has(getShapeId(shape))),
-    matrix,
+    matrix: childSpace ? compose(frame, childSpace.matrix) : IDENTITY,
   };
 }

@@ -100,7 +100,8 @@ describe('small caps sizing', () => {
 
     expect(seenSizes).toContain(20);
     expect(seenSizes).toContain(16);
-    expect(result.placements[0]!.line.advance).toBeCloseTo(20, 5);
+    // 1.2 × the authored size.
+    expect(result.placements[0]!.line.advance).toBeCloseTo(24, 5);
   });
 
   it('keeps a mixed-case word together across small-caps piece boundaries', () => {
@@ -284,9 +285,9 @@ describe('layoutTextSvg', () => {
     expect(countText(svg)).toBe(1);
     expect(svg).toContain('text-anchor="start"');
     expect(svg).toContain('>Hello</tspan>');
-    // baseline = boxY(0) + ascent(8) + the first-line leading drop
-    // (0.036·(ascent+descent) = 0.036·10 = 0.36), applied for all anchors.
-    expect(svg).toContain('y="8.36"');
+    // baseline = boxY(0) + half of the 12px line's 2px leading (1) + ascent (8)
+    // + the rasterizer nudge (0.36).
+    expect(svg).toContain('y="9.36"');
   });
 
   it('uses text-anchor=middle / end for centered / right alignment', () => {
@@ -645,7 +646,7 @@ describe('layoutTextSvg multi-column', () => {
   });
 
   it('wraps a new row of columns once every column in the current row is full', () => {
-    // 7 lines, 10px each; box height 30 fits 3 per column — filling BOTH
+    // 7 lines, 12px each; box height 36 fits 3 per column — filling BOTH
     // columns of the first row, so the 7th line must start a fresh row
     // rather than pile up past column 2's capacity.
     const pieces: PieceInput[] = [];
@@ -654,7 +655,7 @@ describe('layoutTextSvg multi-column', () => {
       pieces.push(piece(ch));
     }
     const svg = layoutTextSvg(
-      body([para(pieces)], { boxWpx: 200, boxHpx: 30, columns: { count: 2, gapPx: 10 } }),
+      body([para(pieces)], { boxWpx: 200, boxHpx: 36, columns: { count: 2, gapPx: 10 } }),
       stubMeasurer,
     );
     const cs = coords(svg);
@@ -663,10 +664,10 @@ describe('layoutTextSvg multi-column', () => {
     // the single-row case above, y unaffected by the second column.
     expect(cs.slice(0, 3).map((c) => c.x)).toEqual([-0.75, -0.75, -0.75]);
     expect(cs.slice(3, 6).map((c) => c.x)).toEqual([104.25, 104.25, 104.25]);
-    // Row 2: G wraps back to column 1, offset down by the box height (30) —
+    // Row 2: G wraps back to column 1, offset down by the box height (36) —
     // NOT stacked into column 2 past its 3-line capacity.
     expect(cs[6]!.x).toBe(-0.75);
-    expect(cs[6]!.y).toBe(cs[0]!.y + 30);
+    expect(cs[6]!.y).toBe(cs[0]!.y + 36);
   });
 
   it('keeps few lines entirely in the first column', () => {
@@ -710,7 +711,7 @@ describe('layoutTextSvg horizontal parity', () => {
     // a build player; they carry no transform, so every coordinate above is
     // the one this guard was calibrated against.
     expect(svg).toMatchInlineSnapshot(
-      `"<g data-pptx-paragraph="0"><text x="-0.75" y="78.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">aa</tspan></text><text x="-0.75" y="88.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">bb</tspan></text><text x="-0.75" y="98.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">cc</tspan></text><text x="-0.75" y="108.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">dd</tspan></text></g><g data-pptx-paragraph="1"><text x="19.25" y="118.36" text-anchor="middle" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">ee</tspan></text><text x="19.25" y="128.36" text-anchor="middle" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">ff</tspan></text></g>"`,
+      `"<g data-pptx-paragraph="0"><text x="-0.75" y="73.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">aa</tspan></text><text x="-0.75" y="85.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">bb</tspan></text><text x="-0.75" y="97.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">cc</tspan></text><text x="-0.75" y="109.36" text-anchor="start" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">dd</tspan></text></g><g data-pptx-paragraph="1"><text x="19.25" y="121.36" text-anchor="middle" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">ee</tspan></text><text x="19.25" y="133.36" text-anchor="middle" xml:space="preserve"><tspan font-family="Carlito" font-size="10" fill="#000000">ff</tspan></text></g>"`,
     );
   });
 });
@@ -753,9 +754,9 @@ describe('centered text bounds', () => {
     const {
       placements: [p],
     } = layoutCore(body([line], { boxWpx: 100, anchorCentered: true }), stubMeasurer);
-    // Bullet at 30, a ten-pixel gap, then two ten-pixel glyphs to 70.
-    expect(p!.line.bullet!.x + p!.dx).toBe(30);
-    expect(p!.line.anchorX + p!.dx).toBe(50);
+    // Bullet at 35, the text at the margin 10px on, two ten-pixel glyphs to 65.
+    expect(p!.line.bullet!.x + p!.dx).toBe(35);
+    expect(p!.line.anchorX + p!.dx).toBe(45);
   });
   it('centers the reading dimension before rotating vertical text', () => {
     const {

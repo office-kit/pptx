@@ -97,7 +97,8 @@ for (const { preset, grouped = false, collapsed = false } of [
             scaleY = box.height / parseFloat(style.height);
           const paragraph = node.querySelector('[data-text-paragraph]');
           const region = document.querySelector('.paint foreignObject');
-          const rendered = region.getBoundingClientRect();
+          // The text container carries the shift of a centered text block.
+          const rendered = region.firstElementChild.getBoundingClientRect();
           return {
             actual: [
               box.x + parseFloat(style.paddingLeft) * scaleX,
@@ -116,10 +117,10 @@ for (const { preset, grouped = false, collapsed = false } of [
         );
         // The editor's default must track the renderer's, not just a literal.
         assert.equal(layout.align, layout.renderedAlign);
-        assert.equal(layout.align, 'center');
+        assert.equal(layout.align, 'left');
         assert.equal(
           await editor
-            .locator('.paragraph-alignment button[aria-label="Center"]')
+            .locator('.paragraph-alignment button[aria-label="Align Left"]')
             .getAttribute('aria-pressed'),
           'true',
         );
@@ -135,7 +136,7 @@ for (const { preset, grouped = false, collapsed = false } of [
         assert.equal(await input.innerText(), '編集済み Edited');
         assert.equal(
           await editor
-            .locator('.paragraph-alignment button[aria-label="中央"]')
+            .locator('.paragraph-alignment button[aria-label="左揃え"]')
             .getAttribute('aria-pressed'),
           'true',
         );
@@ -154,7 +155,7 @@ for (const { preset, grouped = false, collapsed = false } of [
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           assert.equal(
             await editor
-              .locator('.paragraph-alignment button[aria-label="中央"]')
+              .locator('.paragraph-alignment button[aria-label="左揃え"]')
               .getAttribute('aria-pressed'),
             'true',
           );

@@ -5,6 +5,8 @@ export function browserTextMeasurer(): TextMeasurer | undefined {
   if (typeof document === 'undefined') return undefined;
   const context = document.createElement('canvas').getContext('2d');
   if (!context) return undefined;
+  // As the slide's root asks for: advances that do not snap to screen pixels.
+  context.textRendering = 'geometricPrecision';
   return (text, spec) => {
     context.font = `${spec.italic ? 'italic' : 'normal'} ${spec.bold ? 'bold' : 'normal'} ${spec.sizePx}px ${spec.family}`;
     context.fontKerning = spec.kerning === false ? 'none' : 'normal';

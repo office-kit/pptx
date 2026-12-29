@@ -50,24 +50,26 @@ const scaled = (v, k) => ({ x: v.x * k, y: v.y * k });
 const plus = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
 
 /**
- * The map from the space the child's own geometry is written in — the group's
- * child coordinates — to the screen, worked out from where three of the child's
- * handles are drawn and the turn the child itself carries.
+ * The map from the space the child's own angle is written in to the screen,
+ * worked out from where three of the child's handles are drawn and the turn the
+ * child itself carries. The groups around it turn and mirror that space but do
+ * not stretch it: a resized group changes the size of the child's box, and the
+ * child is drawn at that size without being skewed.
  *
  * Built here rather than asked of the editor: an expectation taken from the
  * code under test only says the code agrees with itself.
  *
  * The handles sit at the corners of the child's box *after* its own rotation,
  * so if `M` is the map being looked for and `R` the child's own turn, the
- * measured edge vectors are `M·R·(w,0)` and `M·R·(0,h)`. Undoing `R` gives
+ * measured edge directions are `M·R·(1,0)` and `M·R·(0,1)`. Undoing `R` gives
  * `M`'s own two columns.
  */
-const groupSpaceBasis = ({ nw, ne, sw }, { w, h, rotation }) => {
+const groupSpaceBasis = ({ nw, ne, sw }, rotation) => {
   const radians = (rotation * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
-  const alongW = scaled(minus(ne, nw), 1 / w);
-  const alongH = scaled(minus(sw, nw), 1 / h);
+  const alongW = scaled(minus(ne, nw), 1 / apart(ne, nw));
+  const alongH = scaled(minus(sw, nw), 1 / apart(sw, nw));
   return {
     x: minus(scaled(alongW, cos), scaled(alongH, sin)),
     y: plus(scaled(alongW, sin), scaled(alongH, cos)),
@@ -325,7 +327,8 @@ const scenario = (name, options) =>
         // --- Resizing ------------------------------------------------------
         const anchorBefore = centreOf(await handle('Resize nw').boundingBox());
         const grip = centreOf(await handle('Resize se').boundingBox());
-        const drop = { x: grip.x + 110, y: grip.y + 70 };
+        // Far enough along both of the box's axes, and clear of its minimum size.
+        const drop = plus(grip, options.childRotation ? { x: 25, y: 105 } : { x: 60, y: 90 });
         await dragBy(page, grip, drop);
 
         const resized = await settles(
@@ -401,7 +404,12 @@ const scenario = (name, options) =>
           sw: centreOf(await handle('Resize sw').boundingBox()),
         };
         const centreBefore = centreOf(await editor.locator('.hit.selected').boundingBox());
-        const basis = groupSpaceBasis(corners, resized);
+        const basis = groupSpaceBasis(corners, resized.rotation);
+        const drawnSize = () =>
+          editor
+            .locator('.hit.selected')
+            .evaluate((node) => ({ w: node.offsetWidth, h: node.offsetHeight }));
+        const drawnBefore = await drawnSize();
         const knob = centreOf(await handle('Rotate').boundingBox());
         const radius = apart(knob, centreBefore);
         assert.ok(radius > 10, `the rotate knob sits off the shape: ${radius}`);
@@ -419,9 +427,7 @@ const scenario = (name, options) =>
           'rotate',
         );
         // How far round the pointer actually went, measured in the space the
-        // stored angle is written in. A quarter turn on screen is not a quarter
-        // turn there — the group scales the axes differently — so the swept
-        // angle is worked out from the screen points rather than assumed.
+        // stored angle is written in, where a reflection reverses it.
         const swept = turnBetween(
           degrees(intoGroupSpace(basis, centreBefore, target)),
           degrees(intoGroupSpace(basis, centreBefore, knob)),
@@ -441,11 +447,14 @@ const scenario = (name, options) =>
             SCREEN_SLACK * 3,
           'the centre of rotation stays put',
         );
-        // The box itself is unchanged — only the angle it is drawn at.
-        assert.equal(turned.w, resized.w);
-        assert.equal(turned.h, resized.h);
-        assert.equal(turned.x, resized.x);
-        assert.equal(turned.y, resized.y);
+        // The box is drawn at the size it had — only its angle changes. Its saved
+        // numbers may not: a child on its side takes the group's other scale.
+        const drawnAfter = await drawnSize();
+        assert.ok(
+          Math.abs(drawnAfter.w - drawnBefore.w) <= 1 &&
+            Math.abs(drawnAfter.h - drawnBefore.h) <= 1,
+          `drawn ${JSON.stringify(drawnAfter)}, was ${JSON.stringify(drawnBefore)}`,
+        );
         await framesUntouched('after the rotation');
 
         // --- Resizing something that is now turned twice over --------------

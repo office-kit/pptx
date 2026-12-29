@@ -11,6 +11,7 @@ import {
   getTableCellRunFormatEffective,
   getTableCells,
   getEffectiveColorMap,
+  getShapeBodyPrEffective,
   getPresentationFonts,
   getPresentationTheme,
   getShapeSlide,
@@ -18,8 +19,13 @@ import {
   type SlideShapeData,
   type ReadTextFormat,
 } from '@office-kit/pptx';
-import { decimalSeparatorOf, paragraphNumberLabels } from '@office-kit/pptx-preview';
-import { defaultTextMetrics, shapeTextDefaults } from './text-layout-defaults.ts';
+import {
+  decimalSeparatorOf,
+  paragraphNumberLabels,
+  paragraphSpacingPts,
+  SINGLE_LINE_HEIGHT,
+} from '@office-kit/pptx-preview';
+import { defaultTextMetrics } from './text-layout-defaults.ts';
 import { textClipboardHtml } from './html-text-clipboard.ts';
 
 const themeKeyByToken: Record<string, keyof NonNullable<ReturnType<typeof getPresentationTheme>>> =
@@ -104,6 +110,10 @@ export function inlineTextHtml(
     : Array.from({ length: getShapeParagraphCount(shape) }, (_, index) =>
         textElements(getShapeParagraphElements(shape, index)),
       );
+  const body = tableCell ? null : getShapeBodyPrEffective(pres, shape);
+  const lineHeightScale = 1 - (body?.autoFitParams?.lnSpcReduction ?? 0);
+  const lineHeight = (lines: number) =>
+    String(Number((SINGLE_LINE_HEIGHT * lines * lineHeightScale).toFixed(4)));
   const container = document.createElement('div');
   const scaled = (value: number, unit: string) => `calc(${value}${unit} * var(--text-zoom))`;
   const resolve = tableCell
@@ -168,7 +178,7 @@ export function inlineTextHtml(
       style.fontStyle = emptyFormat.italic ? 'italic' : 'normal';
     if (emptyFormat?.color)
       style.color = resolveEditingTextColor(pres, shape, emptyFormat.color) ?? '';
-    style.lineHeight = text ? '0' : '1.05';
+    style.lineHeight = text ? '0' : lineHeight(1);
     style.tabSize = scaled((props.defaultTabSizeEmu ?? 914400) / 9525, 'px');
     if (props.tabStops?.length)
       paragraph.dataset.tabStops = props.tabStops
@@ -178,28 +188,33 @@ export function inlineTextHtml(
     const marker =
       labels[index] ??
       (bullet === 'bullet'
-        ? props.level <= 0
-          ? '•'
-          : props.level === 1
-            ? '◦'
-            : '▪'
+        ? '•'
         : bullet && typeof bullet === 'object' && 'char' in bullet
           ? bullet.char
           : null);
     if (marker) paragraph.setAttribute('data-list-marker', marker);
-    style.textAlign =
-      props.align === 'distribute'
-        ? 'justify'
-        : (props.align ?? (tableCell ? 'left' : shapeTextDefaults(shape).align));
+    style.textAlign = props.align === 'distribute' ? 'justify' : (props.align ?? 'left');
     if (props.align === 'distribute') style.textAlignLast = 'justify';
     if (props.lineSpacing)
       style.lineHeight =
         props.lineSpacing.kind === 'pct'
-          ? String(props.lineSpacing.value)
+          ? lineHeight(props.lineSpacing.value)
           : scaled(props.lineSpacing.value, 'pt');
-    if (props.lineSpacing) style.setProperty('--marker-line-height', style.lineHeight);
-    if (props.spcBefPts !== null) style.marginTop = scaled(props.spcBefPts, 'pt');
-    if (props.spcAftPts !== null) style.marginBottom = scaled(props.spcAftPts, 'pt');
+    const spacing = paragraphSpacingPts(
+      props,
+      index,
+      paragraphs.length,
+      firstFormat?.size ?? emptyFormat?.size ?? defaults.size,
+    );
+    if (spacing.spcBefPts !== null) style.marginTop = scaled(spacing.spcBefPts, 'pt');
+    if (spacing.spcAftPts !== null) style.marginBottom = scaled(spacing.spcAftPts, 'pt');
+    // Unwrapped text runs past both sides of its box, or one, by alignment.
+    if (body?.wrap === 'none' && (props.align === 'center' || props.align === 'right')) {
+      const share = props.align === 'center' ? 50 : 100;
+      style.inlineSize = 'max-content';
+      style.marginInlineStart = `${share}%`;
+      style.translate = body.vert ? `0 -${share}%` : `-${share}%`;
+    }
     // Indents follow the line direction, so vertical text indents from the
     // top like the reference desktop app's rotated layout. Right-to-left paragraphs keep the
     // physical sides they have always used.
@@ -220,6 +235,12 @@ export function inlineTextHtml(
       },
       { editing: true },
     );
+    formats.forEach(({ format }, element) => {
+      const eastAsian = format.fontEastAsian;
+      if (!eastAsian || eastAsian.startsWith('+')) return;
+      const span = formatted.firstElementChild!.children[element] as HTMLElement;
+      span.style.fontFamily = `${span.style.fontFamily || defaults.family}, ${JSON.stringify(eastAsian)}`;
+    });
     // One top-level span per element; editing tabs read the separator back.
     getParagraphElementLanguages(target, index).forEach((lang, element) => {
       const separator = decimalSeparatorOf(lang);
@@ -232,9 +253,9 @@ export function inlineTextHtml(
       if (!span.style.fontFamily) span.style.fontFamily = defaults.family;
       span.style.lineHeight = props.lineSpacing
         ? props.lineSpacing.kind === 'pct'
-          ? String(props.lineSpacing.value)
+          ? lineHeight(props.lineSpacing.value)
           : '0'
-        : '1.05';
+        : lineHeight(1);
       // The reference desktop app keeps a break's insertion format without enlarging the
       // preceding text line when only that break's font size changes.
       if (span.textContent === '\n' && /[^\n]$/.test(span.previousSibling?.textContent ?? '')) {
@@ -261,7 +282,9 @@ export function inlineTextHtml(
       } else if (firstRun.style.fontSize) {
         style.setProperty('--marker-size', `calc(${firstRun.style.fontSize} * var(--text-zoom))`);
       }
-      style.setProperty('--marker-margin', `calc(${defaults.size * 0.4}pt * var(--text-zoom))`);
+      // The marker fills the hanging indent, so the text starts at the margin.
+      if (props.indent !== null && props.indent < 0)
+        style.setProperty('--marker-width', scaled(-props.indent / 9525, 'px'));
       const markerFont = bulletStyle.fontFollowText
         ? firstRun.style.fontFamily
         : bulletStyle.font === '+mj-lt'

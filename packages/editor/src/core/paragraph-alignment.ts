@@ -6,7 +6,6 @@ import {
   getShapeParagraphCount,
 } from '@office-kit/pptx';
 import type { EditorController } from './controller.svelte.ts';
-import { shapeTextDefaults } from './text-layout-defaults.ts';
 
 export const PARAGRAPH_ALIGNMENTS = [
   { value: 'left', label: 'Align Left' },
@@ -31,13 +30,10 @@ export function paragraphAlignment(editor: EditorController): string {
   if (!canAlignParagraphs(editor)) return '';
   const values = new Set<string>();
   for (const shape of editor.selectedShapes()) {
-    const defaultAlign = shapeTextDefaults(shape).align;
     const count = getShapeParagraphCount(shape);
     for (let index = 0; index < count; index++)
-      values.add(
-        getParagraphPropertiesEffective(editor.doc.pres, shape, index).align ?? defaultAlign,
-      );
-    if (!count) values.add(defaultAlign);
+      values.add(getParagraphPropertiesEffective(editor.doc.pres, shape, index).align ?? 'left');
+    if (!count) values.add('left');
   }
   return values.size === 1 ? [...values][0]! : '';
 }

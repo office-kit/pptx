@@ -5,7 +5,6 @@
     type SlideShapeData, type TextAnchor, type TextAutoFit,
   } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
-  import { shapeTextDefaults } from '../core/text-layout-defaults.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import TextColumnsDialog from '../ui/TextColumnsDialog.svelte';
   import PaneSection from './PaneSection.svelte';
@@ -24,7 +23,7 @@
   });
   const values = $derived(shapes.map(shape => ({ shape, body: getShapeBodyPrEffective(doc.pres, shape) })));
   function common<T>(items: T[]): T | undefined { return items.every(item => item === items[0]) ? items[0] : undefined; }
-  const anchor = $derived(common(values.map(item => `${item.body.anchor ?? shapeTextDefaults(item.shape).anchor}${item.body.anchorCentered ? '-centered' : ''}`)));
+  const anchor = $derived(common(values.map(item => `${item.body.anchor ?? 'top'}${item.body.anchorCentered ? '-centered' : ''}`)));
   const direction = $derived(common(values.map(item => item.body.vert ?? 'horz')));
   const autoFit = $derived(common(values.map(item => item.body.autoFit ?? 'none')));
   const wrap = $derived(common(values.map(item => (item.body.wrap ?? 'square') === 'square')));

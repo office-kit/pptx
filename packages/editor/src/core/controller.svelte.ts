@@ -887,7 +887,10 @@ export class EditorController {
       items.push({
         shape,
         bounds,
-        visible: projectedBounds({ ...bounds, rotation: getShapeRotation(shape) }, scope.matrix),
+        visible: projectedBounds(
+          { ...scope.place(bounds, getShapeRotation(shape)), rotation: getShapeRotation(shape) },
+          scope.frame,
+        ),
         inverse,
       });
     }

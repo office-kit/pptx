@@ -81,6 +81,15 @@ describe.each(['column', 'bar', 'line', 'area'] as const)('%s labels', (kind) =>
   );
 });
 
+// A 10 pt label: its baseline below its centre, and its baseline when its line
+// box sits a fixed gap above or below a bar edge.
+const LABEL_GAP = 4;
+const FONT_PX = (10 * 96) / 72;
+const CENTRE_TO_BASELINE = (FONT_PX * (0.952 - 0.269)) / 2;
+const HALF_LINE = (FONT_PX * (0.952 + 0.269)) / 2;
+const ABOVE_EDGE = LABEL_GAP + HALF_LINE - CENTRE_TO_BASELINE;
+const BELOW_EDGE = LABEL_GAP + HALF_LINE + CENTRE_TO_BASELINE;
+
 describe.each(['stacked', 'percentStacked'] as const)('%s label placement', (grouping) => {
   describe.each(['column', 'bar'] as const)('%s stacked label placement', (kind) => {
     it.each(['ctr', 'inEnd', 'outEnd', 'inBase'] as const)(
@@ -117,20 +126,18 @@ describe.each(['stacked', 'percentStacked'] as const)('%s label placement', (gro
           if (kind === 'column') {
             const y = Number(bar.y),
               h = Number(bar.height);
+            const top = y + BELOW_EDGE;
+            const bottom = y + h - ABOVE_EDGE;
             const expected =
               position === 'ctr'
-                ? y + h / 2 + 3
-                : position === 'inEnd'
+                ? y + h / 2 + CENTRE_TO_BASELINE
+                : position === 'outEnd'
                   ? positive
-                    ? y + 9
-                    : y + h - 3
-                  : position === 'inBase'
-                    ? positive
-                      ? y + h - 3
-                      : y + 9
-                    : positive
-                      ? y - 2
-                      : y + h + 9;
+                    ? y - ABOVE_EDGE
+                    : y + h + BELOW_EDGE
+                  : (position === 'inEnd') === positive
+                    ? top
+                    : bottom;
             expect(Number(label.y)).toBeCloseTo(expected, 1);
           } else {
             const x = Number(bar.x),
@@ -147,8 +154,8 @@ describe.each(['stacked', 'percentStacked'] as const)('%s label placement', (gro
                       ? x + 4
                       : x + w - 4
                     : positive
-                      ? x + w + 2
-                      : x - 2;
+                      ? x + w + LABEL_GAP
+                      : x - LABEL_GAP;
             expect(Number(label.x)).toBeCloseTo(expected, 1);
           }
         }

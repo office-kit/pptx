@@ -494,6 +494,34 @@ export const setShapeTextColumns = (
   commitAndRefresh(shape);
 };
 
+/** A text warp: its `ST_TextShapeType` name and authored adjustments. */
+export interface TextWarp {
+  readonly preset: string;
+  /** `<a:avLst>` values by guide name (`adj`, `adj1`, …), as written. */
+  readonly adjust: Readonly<Record<string, number>>;
+}
+
+/**
+ * Reads the text warp of the shape's text (`<a:prstTxWarp>`). Returns
+ * `null` when there is none, or when it is `textNoShape`, which means the same.
+ */
+export const getShapeTextWarp = (shape: SlideShapeData): TextWarp | null => {
+  const txBody = firstChildElement(shape[SHAPE_ELEMENT], NAME_TX_BODY);
+  const bodyPr = txBody && firstChildElement(txBody, NAME_A_BODY_PR);
+  const warp = bodyPr && firstChildElement(bodyPr, qname('a', 'prstTxWarp', NS.dml));
+  const preset = warp && getAttrValue(warp, qname('', 'prst', ''));
+  if (!warp || !preset || preset === 'textNoShape') return null;
+  const adjust: Record<string, number> = {};
+  const list = firstChildElement(warp, qname('a', 'avLst', NS.dml));
+  for (const guide of list?.children ?? []) {
+    if (guide.kind !== 'element' || guide.name.localName !== 'gd') continue;
+    const name = getAttrValue(guide, qname('', 'name', ''));
+    const value = /^val (-?\d+)$/.exec(getAttrValue(guide, qname('', 'fmla', '')) ?? '');
+    if (name && value) adjust[name] = Number(value[1]);
+  }
+  return { preset, adjust };
+};
+
 /**
  * Reads the shape's text-body rotation from `<a:bodyPr rot="N"/>`.
  * `rot` is stored in 60000ths of a degree (OOXML angle units); the
@@ -654,6 +682,8 @@ export const getShapeBodyPrEffective = (
   columns: ReturnType<typeof getShapeTextColumns>;
   wrap: TextWrap | null;
   vert: ReturnType<typeof getShapeTextDirection>;
+  /** Text stays level while the shape turns (`upright="1"`). */
+  upright: boolean | null;
   margins: { left: number | null; top: number | null; right: number | null; bottom: number | null };
 } => {
   const result = {
@@ -664,6 +694,7 @@ export const getShapeBodyPrEffective = (
     columns: null as ReturnType<typeof getShapeTextColumns>,
     wrap: null as TextWrap | null,
     vert: null as ReturnType<typeof getShapeTextDirection>,
+    upright: null as boolean | null,
     margins: {
       left: null as number | null,
       top: null as number | null,
@@ -710,6 +741,10 @@ export const getShapeBodyPrEffective = (
       const centered = getAttrValue(bodyPr, qname('', 'anchorCtr', ''));
       if (centered === '1' || centered === 'true') result.anchorCentered = true;
       else if (centered === '0' || centered === 'false') result.anchorCentered = false;
+    }
+    if (result.upright === null) {
+      const upright = getAttrValue(bodyPr, qname('', 'upright', ''));
+      if (upright !== null) result.upright = upright === '1' || upright === 'true';
     }
     if (result.anchor === null) {
       const a = getAttrValue(bodyPr, qname('', 'anchor', ''));

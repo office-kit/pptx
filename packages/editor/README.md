@@ -361,6 +361,10 @@ the presentation.
 
 ## Behaviour on your page
 
+- **Fonts come from your page.** Import `@office-kit/pptx-preview/fonts.css`
+  once to show Calibri and Cambria text at its real width on systems without
+  them. `@font-face` rules do not work inside a shadow root, so the editor
+  cannot load it for you.
 - **Styles are isolated.** The editor renders inside a shadow root on an
   element it adds to `target`. Your page's stylesheets do not reach it, and
   inherited text styles (font, line height, letter spacing …) stop at its

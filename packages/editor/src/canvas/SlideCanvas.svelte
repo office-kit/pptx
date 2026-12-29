@@ -26,7 +26,6 @@
   import { copyTextRange, parseTextClipboard, TEXT_CLIPBOARD_TYPE } from '../core/text-clipboard.ts';
   import { projectTextEdits, replayTextEdits, type TextEdit } from '../core/text-edit-preview.ts';
   import { renderTextEffectsSvg, resolveTextBodyRect, shapeAutoFitScale, shapeTextAnchorOffset, shapeTextRect, textColumnsStyle, verticalTextStyle } from '@office-kit/pptx-preview';
-  import { shapeTextDefaults } from '../core/text-layout-defaults.ts';
   import { inlineTextHtml } from '../core/inline-text-html.ts';
   import { paragraphsInTextRange } from '../core/paragraph-selection.ts';
   import RichTextInput from '../ui/RichTextInput.svelte';
@@ -73,8 +72,10 @@
     setTableCellText,
     type TextCase,
     type TextFormat,
+    emu,
     setShapeBounds,
     setShapeRotation,
+    type SlideShapeData,
   } from '@office-kit/pptx';
   import { selectedShapeIds, selectedShapeId, topLevelShapes, type Selection } from '../core/selection.ts';
   import { shapeScope, invert, project } from './group-space.ts';
@@ -122,10 +123,10 @@
     doc.version;
     return doc.currentSlide ? shapeScope(doc.currentSlide, selectedShapeId(doc.selection)) : null;
   });
-  const inverseScope = $derived(scope ? invert(scope.matrix) : null);
+  const inverseScope = $derived(scope ? invert(scope.frame) : null);
   const scopeStyle = $derived.by(() => {
     if (!scope) return '';
-    const [a, b, c, d, e, f] = scope.matrix;
+    const [a, b, c, d, e, f] = scope.frame;
     return `transform:matrix(${a},${b * pxPerEmuY() / pxPerEmuX()},${c * pxPerEmuX() / pxPerEmuY()},${d},${e * pxPerEmuX()},${f * pxPerEmuY()});transform-origin:0 0;`;
   });
   function localPoint(client: { x: number; y: number }) {
@@ -154,7 +155,7 @@
       visible.add(getShapeId(shape));
       pending.push(...getGroupChildren(shape));
     }
-    return shapeBoxes(doc.pres, slide, (scope?.shapes ?? []).filter(shape => visible.has(getShapeId(shape))));
+    return scope ? shapeBoxes(doc.pres, slide, { place: scope.place, shapes: scope.shapes.filter(shape => visible.has(getShapeId(shape))) }) : [];
   });
 
   const lockedIds = $derived.by(() => { doc.version; return doc.currentSlide ? lockedShapeIds(doc.currentSlide) : new Set<number>(); });
@@ -189,6 +190,11 @@
   }
   function pxPerEmuY() {
     return stageH / metrics.heightEmu;
+  }
+  /** Writes a drawn box back in the coordinates its group authors children in. */
+  function setDrawnRect(shape: SlideShapeData, rect: Rect, rotation: number) {
+    const { x, y, w, h } = scope!.unplace(rect, rotation);
+    setShapeBounds(shape, { x: emu(Math.round(x)), y: emu(Math.round(y)), w: emu(Math.round(w)), h: emu(Math.round(h)) });
   }
   function resolvedRect(id: number): Rect | null {
     const b = boxesById.get(id);
@@ -409,10 +415,10 @@
         return rect ? [{ ...rect, rotation: box.rotation }] : [];
       });
       const delta = getSnapToGrid(doc.pres)
-        ? snapTransformedGrid(moving, scope!.matrix, { x: dxEmu, y: dyEmu }, gridSpacing)
+        ? snapTransformedGrid(moving, scope!.frame, { x: dxEmu, y: dyEmu }, gridSpacing)
         : { x: dxEmu, y: dyEmu };
       const snap = (editor.view.smart || drawingGuides.length > 0) && !getSnapToGrid(doc.pres)
-        ? snapTransformedMove(moving, others, scope!.matrix, delta, { w: metrics.widthEmu, h: metrics.heightEmu }, 6 / pxPerEmuX(), { smart: editor.view.smart, drawingGuides })
+        ? snapTransformedMove(moving, others, scope!.frame, delta, { w: metrics.widthEmu, h: metrics.heightEmu }, 6 / pxPerEmuX(), { smart: editor.view.smart, drawingGuides })
         : { delta, guides: [] };
       const gdx = snap.delta.x;
       const gdy = snap.delta.y;
@@ -420,7 +426,7 @@
       doc.applyLive(() => {
         for (const [id, r] of drag!.startRects) {
           const s = doc.shapeById(doc.selection.slideIndex, id);
-          if (s) setShapeBounds(s, { x: Math.round(r.x + gdx) as never, y: Math.round(r.y + gdy) as never, w: r.w as never, h: r.h as never });
+          if (s) setDrawnRect(s, { ...r, x: r.x + gdx, y: r.y + gdy }, drag!.startRotations.get(id)!);
         }
       });
     } else if (drag.mode === 'resize') {
@@ -436,8 +442,7 @@
       doc.applyLive(() => {
         entries.forEach(([id], index) => {
           const s = doc.shapeById(doc.selection.slideIndex, id);
-          const { x, y, w, h } = resized[index]!;
-          if (s) setShapeBounds(s, { x: Math.round(x) as never, y: Math.round(y) as never, w: Math.round(w) as never, h: Math.round(h) as never });
+          if (s) setDrawnRect(s, resized[index]!, drag!.startRotations.get(id)!);
         });
       });
     } else {
@@ -447,10 +452,13 @@
       const base = drag.startRot;
       drag.turn = Math.round((base + delta) / step) * step - base;
       doc.applyLive(() => {
-        for (const id of drag!.startRects.keys()) {
+        for (const [id, rect] of drag!.startRects) {
           const s = doc.shapeById(doc.selection.slideIndex, id);
           if (!s) continue;
-          setShapeRotation(s, (drag!.startRotations.get(id)! + drag!.turn + 360) % 360);
+          const rotation = (drag!.startRotations.get(id)! + drag!.turn + 360) % 360;
+          setShapeRotation(s, rotation);
+          // A resized group scales a child on its side the other way around.
+          if (scope?.parent) setDrawnRect(s, rect, rotation);
         }
       });
     }
@@ -940,7 +948,16 @@
 
   const editBox = $derived.by(() => {
     const box = boxes.find(b => b.id === editing?.id);
-    if (!box || !editing?.cell) return box;
+    if (!box) return box;
+    if (!editing?.cell) {
+      if (!box.rotation || !getShapeBodyPrEffective(doc.pres, box.shape).upright) return box;
+      // Upright text is laid out in the level box the turned shape covers.
+      const turn = ((box.rotation % 180) + 180) % 180;
+      if (turn < 45 || turn >= 135) return { ...box, rotation: 0, upright: true };
+      const width = box.height * stageH / stageW;
+      const height = box.width * stageW / stageH;
+      return { ...box, rotation: 0, upright: true, width, height, left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2 };
+    }
     const cell = tableCellBoxes(box.shape).find(c => c.row === editing?.cell?.row && c.col === editing?.cell?.col);
     if (!cell) return undefined;
     const flip = getShapeFlip(box.shape);
@@ -957,8 +974,8 @@
     if (!box || !scope || !pendingTextShape || editing?.cell) return '';
     const offset = shapeTextAnchorOffset(doc.pres, pendingTextShape, { bounds: {
       x: 0, y: 0,
-      w: box.width / 100 * metrics.widthEmu * scope.textScale.x,
-      h: box.height / 100 * metrics.heightEmu * scope.textScale.y,
+      w: box.width / 100 * metrics.widthEmu,
+      h: box.height / 100 * metrics.heightEmu,
     } });
     // This translation is local to the text box, before shape/group rotation.
     const sign = textBodyTurn ? -1 : 1;
@@ -985,19 +1002,13 @@
     // Lay out glyphs at the same size as the preview's foreignObject, then
     // scale the entire box. Scaling font sizes instead changes font metrics
     // and accumulates baseline differences on wrapped and mixed-font lines.
-    const layoutBox = (sx: number, sy: number) => `left:${box.left + box.width * (1 - sx / zoom) / 2}%; top:${box.top + box.height * (1 - sy / zoom) / 2}%; width:${box.width * sx / zoom}%; height:${box.height * sy / zoom}%;`;
-    const base = `${layoutBox(1, 1)} transform:rotate(${box.rotation}deg) scale(${zoom}); transform-origin:center;`;
-
-    const [a, b, c, d] = scope.matrix;
+    const layoutBox = `left:${box.left + box.width * (1 - 1 / zoom) / 2}%; top:${box.top + box.height * (1 - 1 / zoom) / 2}%; width:${box.width / zoom}%; height:${box.height / zoom}%;`;
+    const [a, b, c, d] = scope.frame;
     const reflected = a * d - b * c < 0;
-    const rotation = box.rotation + (getShapeFlip(box.shape)?.vertical ? 180 : 0);
-    // Table glyphs follow ancestor scaling; only their reflection is cancelled.
-    if (editing?.cell) return `${layoutBox(1, 1)} transform:rotate(${rotation}deg) scale(${reflected ? -zoom : zoom},${zoom}); transform-origin:center;`;
-    const { x: sx, y: sy } = scope.textScale;
-    if (!sx || !sy) return base;
-    // Match the preview's text layout: expand the layout box, cancel ancestor
-    // scale on glyphs, and cancel reflection before the shape's text rotation.
-    return `${layoutBox(sx, sy)} transform:rotate(${rotation}deg) scale(${(reflected ? -zoom : zoom) / sx},${zoom / sy}); transform-origin:center;`;
+    const rotation = box.rotation + (!('upright' in box) && getShapeFlip(box.shape)?.vertical ? 180 : 0);
+    // Match the preview's text layout: cancel the ancestors' reflection before
+    // the shape's text rotation.
+    return `${layoutBox} transform:rotate(${rotation}deg) scale(${reflected ? -zoom : zoom},${zoom}); transform-origin:center;`;
   });
 
   const textBodyStyle = $derived.by(() => {
@@ -1010,14 +1021,14 @@
     const margins = target ? getTableCellMargins(target) : body!.margins;
     const anchor = target
       ? getTableCellAnchor(target) ?? 'top'
-      : body!.anchor ?? shapeTextDefaults(shape).anchor;
+      : body!.anchor ?? 'top';
     let insets = { top: margins.top ?? 45720, right: margins.right ?? 91440, bottom: margins.bottom ?? 45720, left: margins.left ?? 91440 };
     if (!target && editBox && scope) {
-      const w = editBox.width / 100 * metrics.widthEmu * scope.textScale.x;
-      const h = editBox.height / 100 * metrics.heightEmu * scope.textScale.y;
+      const w = editBox.width / 100 * metrics.widthEmu;
+      const h = editBox.height / 100 * metrics.heightEmu;
       // Same rect the renderer lays text into, so the caret sits where the
       // glyphs will.
-      const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape));
+      const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape, { w, h }));
       insets = { left: rect.x, top: rect.y, right: w - rect.x - rect.w, bottom: h - rect.y - rect.h };
     }
     // The body turn is applied around the inner rectangle below. Keep the
@@ -1035,7 +1046,8 @@
     // moves beyond the shape. `pre` preserves explicit paragraph separators.
     const wrapping = body?.wrap === 'none' ? ' white-space:pre; overflow:visible;' : '';
     // Block alignment keeps literal paragraph separators and selection offsets intact.
-    return `padding:${padding}; align-content:${anchor === 'top' ? 'start' : anchor === 'bottom' ? 'safe end' : 'safe center'};${vertical ? ` ${vertical};` : ''}${columns ? ` ${columns};` : ''}${wrapping}`;
+    // Columns fill in turn, as painted, rather than evening out.
+    return `padding:${padding}; align-content:${anchor === 'top' ? 'start' : anchor === 'bottom' ? 'safe end' : 'safe center'};${vertical ? ` ${vertical};` : ''}${columns ? ` ${columns}; column-fill:auto;` : ''}${wrapping}`;
   });
 
   // The half turn for bottom-to-top text in a shape body or table cell.
@@ -1061,8 +1073,8 @@
       bounds: {
         x: 0,
         y: 0,
-        w: box.width / 100 * metrics.widthEmu * scope.textScale.x,
-        h: box.height / 100 * metrics.heightEmu * scope.textScale.y,
+        w: box.width / 100 * metrics.widthEmu,
+        h: box.height / 100 * metrics.heightEmu,
       },
     });
   });
@@ -1087,14 +1099,9 @@
     const box = editBox;
     const slide = doc.currentSlide;
     if (!shape || !box || !slide || !scope) return '';
-    // Table-cell editing keeps the ancestor group scale on the editing shell;
-    // the surrounding scope overlay applies that transform once. Shape text
-    // cancels it in textInputStyle, so its effects layout must include the
-    // scale, while table cells must stay in the unscaled local box.
-    const groupScale = editing?.cell ? { x: 1, y: 1 } : scope.textScale;
     const bounds = {
-      w: box.width / 100 * metrics.widthEmu * groupScale.x,
-      h: box.height / 100 * metrics.heightEmu * groupScale.y,
+      w: box.width / 100 * metrics.widthEmu,
+      h: box.height / 100 * metrics.heightEmu,
     };
     return renderTextEffectsSvg(doc.pres, slide, shape, bounds, editing?.cell ? { cell: editing.cell } : {});
   });
@@ -1117,15 +1124,15 @@
     const bodyRotation = getShapeTextBodyRotationDeg(shape) ?? 0;
     const body = getShapeBodyPrEffective(doc.pres, shape);
     const margins = body.margins;
-    const w = box.width / 100 * metrics.widthEmu * scope.textScale.x;
-    const h = box.height / 100 * metrics.heightEmu * scope.textScale.y;
+    const w = box.width / 100 * metrics.widthEmu;
+    const h = box.height / 100 * metrics.heightEmu;
     const insets = {
       top: margins.top ?? 45720,
       right: margins.right ?? 91440,
       bottom: margins.bottom ?? 45720,
       left: margins.left ?? 91440,
     };
-    const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape));
+    const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape, { w, h }));
     const originX = `${(rect.x + rect.w / 2) / w * 100}%`;
     const originY = `${(rect.y + rect.h / 2) / h * 100}%`;
     return `position:absolute; inset:0; transform:rotate(${bodyRotation + textBodyTurn}deg) ${textAnchorTranslation}; transform-origin:${originX} ${originY};`;
@@ -1181,7 +1188,7 @@
     doc.version;
     const target = pendingTextShape ? inlineParagraphTarget(pendingTextShape) : null;
     const properties = target?.indices.map(index => getParagraphPropertiesEffective(doc.pres, target.shape, index)) ?? [];
-    const defaultAlign = pendingTextShape && !editing?.cell ? shapeTextDefaults(pendingTextShape).align : 'left';
+    const defaultAlign = 'left' as const;
     function common(read: (p: typeof properties[number]) => string) {
       const values = properties.map(read);
       return values.every(value => value === values[0]) ? values[0] ?? '' : '';

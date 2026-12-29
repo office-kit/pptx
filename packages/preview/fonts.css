@@ -1,0 +1,88 @@
+/* Metric-compatible stand-ins for Calibri and Cambria, which most systems lack.
+ * An installed copy wins; a file is fetched only when a slide uses the face. */
+
+@font-face {
+  font-family: 'Calibri';
+  font-weight: 400;
+  font-style: normal;
+  src:
+    local('Calibri'),
+    local('Carlito'),
+    url('./fonts/Carlito-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Calibri';
+  font-weight: 700;
+  font-style: normal;
+  src:
+    local('Calibri Bold'),
+    local('Calibri-Bold'),
+    local('Carlito Bold'),
+    url('./fonts/Carlito-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Calibri';
+  font-weight: 400;
+  font-style: italic;
+  src:
+    local('Calibri Italic'),
+    local('Calibri-Italic'),
+    local('Carlito Italic'),
+    url('./fonts/Carlito-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Calibri';
+  font-weight: 700;
+  font-style: italic;
+  src:
+    local('Calibri Bold Italic'),
+    local('Calibri-BoldItalic'),
+    local('Carlito Bold Italic'),
+    url('./fonts/Carlito-BoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Cambria';
+  font-weight: 400;
+  font-style: normal;
+  src:
+    local('Cambria'),
+    local('Caladea'),
+    url('./fonts/Caladea-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Cambria';
+  font-weight: 700;
+  font-style: normal;
+  src:
+    local('Cambria Bold'),
+    local('Cambria-Bold'),
+    local('Caladea Bold'),
+    url('./fonts/Caladea-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Cambria';
+  font-weight: 400;
+  font-style: italic;
+  src:
+    local('Cambria Italic'),
+    local('Cambria-Italic'),
+    local('Caladea Italic'),
+    url('./fonts/Caladea-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Cambria';
+  font-weight: 700;
+  font-style: italic;
+  src:
+    local('Cambria Bold Italic'),
+    local('Cambria-BoldItalic'),
+    local('Caladea Bold Italic'),
+    url('./fonts/Caladea-BoldItalic.ttf') format('truetype');
+}

@@ -6,6 +6,7 @@
   import { untrack } from 'svelte';
   import { EditorController } from './core/controller.svelte.ts';
   import { setEditor } from './core/context.ts';
+  import { watchFontLoads } from './core/font-loads.svelte.ts';
   import { eventTarget } from './core/dom-root.ts';
   import { lazyModule, whenIdle } from './core/lazy.svelte.ts';
   import TopBar from './ui/TopBar.svelte';
@@ -51,6 +52,7 @@
   $effect(() => whenIdle(() => { dialogs.preload(); views.preload(); }));
   // Long enough that a burst of quick edits saves once.
   const AUTO_SAVE_DELAY = 700;
+  $effect(watchFontLoads);
   $effect(() => {
     const doc = editor.doc;
     doc.committedVersion;

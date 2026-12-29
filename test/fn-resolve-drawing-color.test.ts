@@ -99,7 +99,7 @@ describe('fn API: resolveDrawingColor', () => {
          <a:inv/>
        </a:srgbClr>`,
     );
-    expect(resolveDrawingColor(el, null)).toBe('#CCBB99');
+    expect(resolveDrawingColor(el, null)).toBe('#FBF8EF');
   });
 
   it('grays via gray', () => {

@@ -7,21 +7,24 @@ import { textColumnsStyle, verticalTextStyle } from '../packages/preview/src/tex
 describe('vertical writing as CSS', () => {
   it('turns each authored direction into a writing mode', () => {
     expect(verticalTextStyle('vert')).toEqual({
+      declarations: 'writing-mode:vertical-rl;text-orientation:sideways',
+      transform: '',
+    });
+    // East-Asian text keeps its ideographs upright.
+    expect(verticalTextStyle('eaVert')).toEqual({
       declarations: 'writing-mode:vertical-rl',
       transform: '',
     });
-    // eaVert is the same rotated reading direction, named for East-Asian text.
-    expect(verticalTextStyle('eaVert')).toEqual(verticalTextStyle('vert'));
     expect(verticalTextStyle('mongolianVert')).toEqual({
       declarations: 'writing-mode:vertical-lr',
       transform: '',
     });
     expect(verticalTextStyle('wordArtVert')).toEqual({
-      declarations: 'writing-mode:vertical-rl;text-orientation:upright',
+      declarations: 'writing-mode:vertical-lr;text-orientation:upright',
       transform: '',
     });
     expect(verticalTextStyle('wordArtVertRtl')).toEqual({
-      declarations: 'writing-mode:vertical-rl;text-orientation:upright;direction:rtl',
+      declarations: 'writing-mode:vertical-rl;text-orientation:upright',
       transform: '',
     });
   });
@@ -32,7 +35,7 @@ describe('vertical writing as CSS', () => {
     // the two instead of dropping one. The half turn reverses vertical-rl's
     // column order so successive columns advance left-to-right.
     expect(verticalTextStyle('vert270')).toEqual({
-      declarations: 'writing-mode:vertical-rl',
+      declarations: 'writing-mode:vertical-rl;text-orientation:sideways',
       transform: 'rotate(180deg)',
     });
   });

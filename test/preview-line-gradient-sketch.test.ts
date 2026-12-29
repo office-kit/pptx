@@ -97,7 +97,7 @@ describe('renderSlideToSvg: gradient lines', () => {
     // An objectBoundingBox paint cannot span a zero-height line.
     expect(gradient).toContain('gradientUnits="userSpaceOnUse"');
     expect(gradient).toContain('matrix(384.0000 0.0000 0.0000 4.0000 96.0000 190.0000)');
-    expect(svg).toMatch(new RegExp(`<line [^>]*stroke="url\\(#${id}\\)"`));
+    expect(svg).toMatch(new RegExp(`<path [^>]*stroke="url\\(#${id}\\)"`));
   });
 });
 

@@ -8,6 +8,7 @@
   import { renderSlideToSvg } from '@office-kit/pptx-preview';
   import { getSlideSize, isSlideHidden } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
+  import { fontLoads } from '../core/font-loads.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
   const editor = getEditor();
@@ -17,6 +18,7 @@
   const size = $derived.by(() => { doc.version; return getSlideSize(doc.pres) ?? { width: 12192000, height: 6858000 }; });
   const current = $derived(shown[position]);
   const svg = $derived.by(() => {
+    fontLoads();
     if (!current) return '';
     try {
       return renderSlideToSvg(doc.pres, current.slide);

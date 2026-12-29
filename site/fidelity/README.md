@@ -160,3 +160,26 @@ Documented divergences (scored against their committed baseline, not fixed):
 
 Exact numbers move with the LibreOffice version; see the Baseline gate section
 above for how to update `baseline.json` when they shift.
+
+## Fuzzing against the reference desktop app
+
+The sample decks cover what we thought to test. `fuzz/` covers what we did not:
+it writes about a thousand randomized cases (geometry, fills, lines, effects,
+text, tables, charts, …), many of them per slide, and compares each cell with
+the reference desktop app's own rendering. LibreOffice is not the target here.
+
+```bash
+cd site
+node fidelity/fuzz/generate.ts --out fidelity/out/fuzz1 --seed 1
+# Open fuzz.pptx in the reference app and export it as reference.pdf into the
+# same directory (on a Mac choose "Best for printing", which renders locally).
+node fidelity/fuzz/compare.ts --dir fidelity/out/fuzz1
+# Open the printed URL in a browser: it draws, measures and reports back.
+```
+
+`report.html` lists every cell as reference | ours, worst first. The score is
+mismatched ink over total ink, so 0 is identical; Δ is how far our ink sits from
+the reference's, in pixels at 1600 px. `--family` and `--slides` narrow a run,
+and `--watch` compares again on every reload, after a rebuild of the packages.
+A seed reproduces its deck exactly, so one PDF export serves a whole round of
+renderer work.

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shapeTextDefaults } from '../core/text-layout-defaults.ts';
   import { getEditor } from '../core/context.ts';
   import { tableCellsInRange, tableSelectionBlock } from '../core/table-selection.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -36,7 +35,7 @@
       text: getShapeParagraphElements(shape, index).map(element => element.kind === 'br' ? ' ' : element.text).join(''),
       properties: getParagraphPropertiesEffective(doc.pres, shape, index),
     }));
-    return { key: `${sel.slideIndex}:${sel.shapeIds[0]}`, paragraphs, defaultAlign: shapeTextDefaults(shape).align };
+    return { key: `${sel.slideIndex}:${sel.shapeIds[0]}`, paragraphs, defaultAlign: 'left' as const };
   });
   const index = $derived(current && target?.key === current.key && target.index < current.paragraphs.length ? target.index : -1);
   const selected = $derived(current?.paragraphs.filter(p => index === -1 || p.index === index) ?? []);

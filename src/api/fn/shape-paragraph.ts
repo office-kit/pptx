@@ -556,6 +556,10 @@ export interface ParagraphProperties {
   spcBefPts: number | null;
   /** Space after the paragraph in points. */
   spcAftPts: number | null;
+  /** Space before as a fraction of the single line height; `null` when in points or unset. */
+  spcBefPct: number | null;
+  /** Space after as a fraction of the single line height; `null` when in points or unset. */
+  spcAftPct: number | null;
   /** Right-to-left paragraph (`<a:pPr rtl="1"/>`). */
   rtl: boolean | null;
   /**
@@ -673,20 +677,32 @@ const parsePPrLikeElement = (pPr: XmlElement): Partial<ParagraphProperties> => {
       }
     }
   }
-  const readSpcSide = (local: 'spcBef' | 'spcAft'): number | null => {
+  // A side states one unit, which also ends the search for the other: a layer
+  // must not combine its percentage with an inherited point value.
+  const readSpcSide = (
+    local: 'spcBef' | 'spcAft',
+  ): { readonly pts: number | null; readonly pct: number | null } | null => {
     const side = firstChildElement(pPr, qname('a', local, NS.dml));
     if (!side) return null;
-    const pts = firstChildElement(side, qname('a', 'spcPts', NS.dml));
-    if (!pts) return null;
-    const v = getAttrValue(pts, qname('', 'val', ''));
-    if (v === null) return null;
-    const n = Number.parseInt(v, 10);
-    return Number.isFinite(n) ? n / 100 : null;
+    const read = (unit: 'spcPts' | 'spcPct'): string | null => {
+      const value = firstChildElement(side, qname('a', unit, NS.dml));
+      return value && getAttrValue(value, qname('', 'val', ''));
+    };
+    const pts = Number.parseInt(read('spcPts') ?? '', 10);
+    if (Number.isFinite(pts)) return { pts: pts / 100, pct: null };
+    const pct = readDrawingmlPercentage(read('spcPct') ?? '', Number.NaN);
+    return Number.isFinite(pct) ? { pts: null, pct } : null;
   };
   const before = readSpcSide('spcBef');
-  if (before !== null) out.spcBefPts = before;
+  if (before !== null) {
+    out.spcBefPts = before.pts;
+    out.spcBefPct = before.pct;
+  }
   const after = readSpcSide('spcAft');
-  if (after !== null) out.spcAftPts = after;
+  if (after !== null) {
+    out.spcAftPts = after.pts;
+    out.spcAftPct = after.pct;
+  }
   // Bullet: buNone / buChar / buAutoNum are mutually exclusive children.
   // Normalisation mirrors getParagraphBullet so both readers speak the same
   // BulletStyle vocabulary.
@@ -729,9 +745,11 @@ const mergePPrLayer = (
   }
   if (base.spcBefPts === undefined && layer.spcBefPts !== undefined) {
     base.spcBefPts = layer.spcBefPts;
+    if (layer.spcBefPct !== undefined) base.spcBefPct = layer.spcBefPct;
   }
   if (base.spcAftPts === undefined && layer.spcAftPts !== undefined) {
     base.spcAftPts = layer.spcAftPts;
+    if (layer.spcAftPct !== undefined) base.spcAftPct = layer.spcAftPct;
   }
   if (base.bullet === undefined && layer.bullet !== undefined) base.bullet = layer.bullet;
 };
@@ -871,6 +889,8 @@ export const getParagraphPropertiesEffective = (
     lineSpacing: result.lineSpacing ?? null,
     spcBefPts: result.spcBefPts ?? null,
     spcAftPts: result.spcAftPts ?? null,
+    spcBefPct: result.spcBefPct ?? null,
+    spcAftPct: result.spcAftPct ?? null,
     rtl: result.rtl ?? null,
     bullet: result.bullet ?? null,
     bulletDetail: {

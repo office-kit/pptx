@@ -4,6 +4,7 @@
   // slide; the buttons dispatch through the controller so they participate in
   // undo/redo like everything else.
   import { getEditor } from '../core/context.ts';
+  import { fontLoads } from '../core/font-loads.svelte.ts';
   import { activeElementOf } from '../core/dom-root.ts';
   import { renderSlideToSvg } from '@office-kit/pptx-preview';
   import { getSlideSize, isSlideHidden } from '@office-kit/pptx';
@@ -30,6 +31,7 @@
 
   function thumb(index: number): { svg: string; error: string } {
     doc.version; // reactive
+    fontLoads();
     const slide = doc.slideAt(index);
     if (!slide) return { svg: '', error: '' };
     try {

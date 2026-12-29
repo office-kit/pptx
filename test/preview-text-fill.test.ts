@@ -113,9 +113,9 @@ describe('renderSlideToSvg: gradient and pattern text fills', () => {
     const svg = renderSlideToSvg(pres, slide, { textLayout: 'svg' });
     const id = paintId(svg, 'pattern');
     const pattern = new RegExp(`<pattern id="${id}"[^>]*>.*?</pattern>`).exec(svg)![0];
-    // bg1 lumMod 50% = #808080 strokes; tx1 lumMod 75% lumOff 25% = #404040 ground.
+    // bg1 lumMod 50% = #808080 dots; tx1 lumMod 75% lumOff 25% = #404040 ground.
     expect(pattern).toContain('fill="#404040"');
-    expect(pattern).toContain('stroke="#808080" stroke-width="2"');
+    expect(pattern).toContain('fill="#808080"');
     expect(svg).toMatch(painted(id, 'Outline title'));
   });
 
@@ -160,7 +160,7 @@ describe('renderSlideToSvg: gradient and pattern text fills', () => {
     // Quoted as a single name, the stack would match no font, and the layer
     // would fall back to the viewer's default and drift from the HTML glyphs.
     expect(after).toContain(
-      `font-family="&quot;M PLUS 1p&quot;, Calibri, 'Helvetica Neue', Arial, sans-serif"`,
+      `font-family="&quot;M PLUS 1p&quot;, Calibri, Carlito, 'Helvetica Neue', Arial, sans-serif"`,
     );
   });
 

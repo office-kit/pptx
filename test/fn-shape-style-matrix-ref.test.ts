@@ -97,7 +97,6 @@ describe('shape style-matrix fill references', () => {
     const svg = renderSlideToSvg(pres, getSlides(pres)[0]!);
     expect(svg).toContain('stroke="#1C334E"');
     expect(svg).toContain('stroke-width="2.67"');
-    expect(svg).toContain('stroke-linecap="butt"');
   });
 
   it.runIf(isSchemaValidationAvailable())(

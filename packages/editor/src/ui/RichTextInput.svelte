@@ -27,7 +27,7 @@
   let selection = { start: 0, end: 0 };
   let rendered = '';
   let renderedZoom = 0;
-  const previewFontFallback = 'Calibri, "Helvetica Neue", Arial, sans-serif';
+  const previewFontFallback = 'Calibri, Carlito, "Helvetica Neue", Arial, sans-serif';
   export function getSelection() { return element && activeElementOf(element) === element ? richTextSelection(element) ?? selection : selection; }
   export function setSelectionRange(start: number, end: number) {
     selection = { start, end };
@@ -128,7 +128,7 @@
 ></div>
 
 <style>
-  .inline-edit { position: absolute; pointer-events: auto; border: 0; background: transparent; font-family: var(--ok-font); font-size: calc(14px * var(--text-zoom)); padding: calc(4px * var(--text-zoom)); z-index: 7; white-space: pre-wrap; overflow-wrap: break-word; overflow: auto; outline: 1px solid var(--ok-selected-border); }
+  .inline-edit { position: absolute; pointer-events: auto; border: 0; background: transparent; font-family: var(--ok-font); font-size: calc(14px * var(--text-zoom)); padding: calc(4px * var(--text-zoom)); z-index: 7; white-space: pre-wrap; overflow-wrap: break-word; overflow: auto; text-rendering: geometricPrecision; outline: 1px solid var(--ok-selected-border); }
 
   .inline-edit.outline { position: static; width: 100%; box-sizing: border-box; min-height: 24px; padding: 0 4px; background: transparent; color: var(--ok-text); font: 13px/24px Arial, sans-serif; outline: none; overflow: visible; }
   /* The reference desktop app's (Mac) outline steps 11.5 pt per level, with the text 6 pt after
@@ -140,14 +140,17 @@
 
   .inline-edit :global([data-list-marker]::before) {
     content: attr(data-list-marker);
-    display: inline;
+    display: inline-block;
+    min-inline-size: var(--marker-width, 0);
+    text-indent: 0;
+    text-align: start;
+    text-align-last: start;
     white-space: pre;
     font-size: var(--marker-size, inherit);
     font-family: var(--marker-font, var(--ok-font));
     color: var(--marker-color, inherit);
-    line-height: var(--marker-line-height, normal);
+    line-height: 0;
     vertical-align: baseline;
-    margin-inline-end: var(--marker-margin, 0.4em);
     user-select: none;
   }
 </style>
