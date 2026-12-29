@@ -468,7 +468,12 @@ const apply = (page, id, label, edit, arg) =>
 
 /** The name of the edit Undo reverts, which describes the Undo button. */
 const undoneEdit = (editor, undo = 'Undo') =>
-  editor.getByRole('button', { name: undo, exact: true }).getAttribute('aria-description');
+  editor
+    .getByRole('button', { name: undo, exact: true })
+    .evaluate(
+      (button) =>
+        button.getRootNode().getElementById(button.getAttribute('aria-describedby')).textContent,
+    );
 
 /** Picks the interface language in the menu button's menus. */
 async function chooseLanguage(editor, locale) {

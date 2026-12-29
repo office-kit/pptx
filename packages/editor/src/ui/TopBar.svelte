@@ -10,6 +10,7 @@
   import ProposalBar from './ProposalBar.svelte';
 
   let { onsave, autoSave = false, compact = false, status }: { onsave?: () => Promise<void>; autoSave?: boolean; compact?: boolean; status?: HTMLElement } = $props();
+  const uid = $props.id();
   const editor = getEditor();
   const doc = editor.doc;
   // One row carries the whole interface: the deck on the left, what to add in the
@@ -85,8 +86,11 @@
     {:else}<span class="deck-state">{t(doc.dirty ? 'Unsaved changes' : 'Saved')}</span>{/if}
   </div>
   <div class="cluster">
-    <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} aria-description={doc.undoLabel} disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
-    <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} aria-description={doc.redoLabel} disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
+    <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} aria-describedby="{uid}-undo" disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
+    <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} aria-describedby="{uid}-redo" disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
+    <!-- Which edit each button takes back or restores, such as an agent's. -->
+    <span id="{uid}-undo" hidden>{doc.undoLabel}</span>
+    <span id="{uid}-redo" hidden>{doc.redoLabel}</span>
   </div>
   <div class="middle"><InsertBar /></div>
   <div class="cluster end">
