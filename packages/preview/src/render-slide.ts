@@ -138,6 +138,9 @@ import {
   getSlideLayoutBackground,
   getSlideLayoutBackgroundImageBytes,
   getSlideLayoutBackgroundPatternFill,
+  getSlidePartName,
+  getSlideMasterPartName,
+  getSlideLayoutPartName,
   getSlideLayoutShapes,
   getSlideMasterShapes,
   getSlideMasterBackground,
@@ -7059,17 +7062,22 @@ const renderSurface = (
   const paintBackground = opts.background ?? true;
   if (paintBackground && layoutForBg && !(slide && isSlideBackgroundGraphicsHidden(slide))) {
     try {
+      // A layout or master opened as a slide draws its own shapes as content.
+      const own = slide ? getSlidePartName(slide) : null;
+      const isMaster = own !== null && own === getSlideMasterPartName(layoutForBg);
+      const isLayout = own !== null && own === getSlideLayoutPartName(layoutForBg);
       const masterShapes = topLevelShapes(
-        !master && isSlideLayoutBackgroundGraphicsHidden(layoutForBg)
+        isMaster || (!master && isSlideLayoutBackgroundGraphicsHidden(layoutForBg))
           ? []
           : getSlideMasterShapes(pres, layoutForBg),
         {
           dropPlaceholders: true,
         },
       );
-      const layoutShapes = topLevelShapes(master ? [] : getSlideLayoutShapes(pres, layoutForBg), {
-        dropPlaceholders: true,
-      });
+      const layoutShapes = topLevelShapes(
+        master || isMaster || isLayout ? [] : getSlideLayoutShapes(pres, layoutForBg),
+        { dropPlaceholders: true },
+      );
       // Drawn as background: these come from the layout and the master, whose
       // shape ids mean nothing to this slide's timing.
       const bgCtx: LayoutCtx = { ...ctx, ownShapes: false };
