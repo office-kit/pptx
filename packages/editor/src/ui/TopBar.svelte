@@ -85,8 +85,8 @@
     {:else}<span class="deck-state">{t(doc.dirty ? 'Unsaved changes' : 'Saved')}</span>{/if}
   </div>
   <div class="cluster">
-    <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
-    <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
+    <button class="tool" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} aria-description={doc.undoLabel} disabled={!doc.canUndo} onclick={() => doc.undo()}><Icon name="undo" size={18} /></button>
+    <button class="tool" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} aria-description={doc.redoLabel} disabled={!doc.canRedo} onclick={() => doc.redo()}><Icon name="redo" size={18} /></button>
   </div>
   <div class="middle"><InsertBar /></div>
   <div class="cluster end">

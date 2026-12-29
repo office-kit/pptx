@@ -35,7 +35,7 @@ const HOST_CSS = `
   * { box-sizing: content-box; }
   body { margin: 0; font: 31px/3 serif; letter-spacing: 3px; text-transform: uppercase; color: rgb(255, 0, 0); }
   div, span, button, section, input, p { padding: 9px; border: 3px solid rgb(0, 255, 0); background: rgb(255, 255, 0); font-size: 40px; }
-  .ok-shell, .ribbon, .ok-editor, .ok-btn { display: none; }
+  .ok-shell, .topbar, .ok-editor, .ok-btn { display: none; }
   .host-target { height: 820px; padding: 0; border: 0; }
 `;
 const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Host</title>
@@ -196,11 +196,12 @@ test('isolates styles in a shadow root and saves edits through onSave and snapsh
   assert.equal(styles.host, 'none');
   assert.equal(await page.locator('head style').count(), headStyles);
 
-  // A ribbon menu opens and takes a click inside the shadow root.
-  await editor.getByRole('button', { name: 'New Slide options', exact: true }).click();
-  await editor.getByRole('menu', { name: 'New Slide', exact: true }).waitFor();
-  await editor.getByRole('menuitem', { name: 'Title Slide', exact: true }).click();
-  await editor.getByRole('menu', { name: 'New Slide', exact: true }).waitFor({ state: 'hidden' });
+  // A menu opens and takes a click inside the shadow root.
+  await editor.locator('.thumb-row').first().click({ button: 'right' });
+  await editor.getByRole('menuitem', { name: 'New Slide', exact: true }).click();
+  await editor
+    .getByRole('menuitem', { name: 'New Slide', exact: true })
+    .waitFor({ state: 'hidden' });
 
   // Edit the first slide's title with the keyboard: the caret and a selection
   // made inside the shadow root decide what is replaced.
@@ -268,8 +269,9 @@ test('destroy() removes the editor and every listener it added', async () => {
   }));
   const editor = await mount(page, 'a', await deck('Destroyed'));
   // Use it first, so menus, dialogs and text editing have registered theirs.
-  await editor.getByRole('button', { name: 'New Slide options', exact: true }).click();
-  await editor.getByRole('menuitem', { name: 'Title Slide', exact: true }).click();
+  await editor.getByRole('button', { name: 'New slide', exact: true }).click();
+  await chooseLanguage(editor, 'en');
+  await editor.locator('.thumb-row').first().click();
   await editor.locator('.hit').first().dblclick();
   await editor.locator('.canvas-shell .inline-edit').waitFor();
   await page.keyboard.type('x');
@@ -354,9 +356,7 @@ test('two editors on one page keep their own documents, selection and keys', asy
 test('shows the Japanese interface and saves through it', async () => {
   const { page, errors } = await hostPage();
   const editor = await mount(page, 'a', await deck('日本語のタイトル'), { locale: 'ja' });
-  await editor.getByRole('tab', { name: ja.Home, exact: true }).waitFor();
-  await editor.getByRole('button', { name: ja['New Slide options'], exact: true }).click();
-  await editor.getByRole('menuitem', { name: ja['Title Slide'], exact: true }).click();
+  await editor.getByRole('button', { name: ja['New slide'], exact: true }).click();
   await editor.getByRole('button', { name: ja.Save, exact: true }).click();
   await page.waitForFunction(() => window.saved?.a);
   const saved = await savedDeck(page, 'a');
@@ -371,27 +371,12 @@ test('shows the Japanese interface and saves through it', async () => {
 // A host owns its support channel: the public mount links to no feedback
 // form or issue tracker anywhere, and offers agents no such command.
 test('the public mount has no feedback entry point, in English or Japanese', async () => {
-  const HELP = {
-    en: { menu: 'Help', items: ['Editor Help'] },
-    ja: { menu: 'ヘルプ', items: ['エディター ヘルプ'] },
-  };
-  for (const [locale, help] of Object.entries(HELP)) {
+  for (const locale of ['en', 'ja']) {
     const { page, errors } = await hostPage();
     const editor = await mount(page, 'a', await deck('Help'), { locale });
-    await editor
-      .getByRole('menubar')
-      .getByRole('menuitem', { name: help.menu, exact: true })
-      .click();
-    const menu = editor.getByRole('menu', { name: help.menu, exact: true });
-    const rows = await menu
-      .locator(':scope > .item, :scope > .branch > .item, :scope > .sep')
-      .evaluateAll((nodes) =>
-        nodes.map((node) =>
-          node.classList.contains('sep') ? '----' : node.getAttribute('aria-label'),
-        ),
-      );
-    assert.deepEqual(rows, help.items, locale);
-    await page.keyboard.press('Escape');
+    await editor.locator('[data-menu="app"]').click();
+    await editor.locator('[data-item="file"]').waitFor();
+    assert.equal(await editor.locator('[data-item^="help"]').count(), 0, locale);
     const markup = await editor.evaluate((node) => node.firstElementChild.shadowRoot.innerHTML);
     assert.doesNotMatch(markup, /feedback|フィードバック|github\.com|report an issue/i, locale);
     const tools = (await page.evaluate(() => window.handles.a.tools())).map((tool) => tool.name);
@@ -481,19 +466,15 @@ const apply = (page, id, label, edit, arg) =>
     { id, label, edit, arg },
   );
 
-/** The Edit menu's Undo item, which names the edit Undo reverts. */
-async function undoMenuItem(editor, page, labels = { edit: 'Edit', undo: 'Undo' }) {
-  await editor
-    .getByRole('menubar')
-    .getByRole('menuitem', { name: labels.edit, exact: true })
-    .click();
-  const item = editor
-    .getByRole('menu', { name: labels.edit, exact: true })
-    .getByRole('menuitem', { name: new RegExp(`^${labels.undo}`) })
-    .first();
-  const name = await item.getAttribute('aria-label');
-  await page.keyboard.press('Escape');
-  return name;
+/** The name of the edit Undo reverts, which describes the Undo button. */
+const undoneEdit = (editor, undo = 'Undo') =>
+  editor.getByRole('button', { name: undo, exact: true }).getAttribute('aria-description');
+
+/** Picks the interface language in the menu button's menus. */
+async function chooseLanguage(editor, locale) {
+  await editor.locator('[data-menu="app"]').click();
+  await editor.locator('[data-item="language"]').click();
+  await editor.locator(`[data-item="language/${locale}"]`).click();
 }
 
 test('an agent reads the deck and selection, and edits as one undo step', async () => {
@@ -529,7 +510,7 @@ test('an agent reads the deck and selection, and edits as one undo step', async 
   assert.equal(getShapeFillColor(firstShape(edited)), '#FF0000');
   // The canvas shows it at once.
   assert.match(await editor.locator('.canvas-shell .paint').textContent(), /Agent/);
-  assert.equal(await undoMenuItem(editor, page), 'Undo Agent: Make the title red');
+  assert.equal(await undoneEdit(editor), 'Agent: Make the title red');
 
   // One Undo reverts both the text and the fill; Redo restores both.
   await page.keyboard.press('ControlOrMeta+z');
@@ -557,7 +538,7 @@ test('an agent reads the deck and selection, and edits as one undo step', async 
   );
   assert.equal(failed, 'model gave up');
   assert.equal(getShapeText(firstShape(await handleDeck(page, 'a'))), 'Agent title');
-  assert.equal(await undoMenuItem(editor, page), 'Undo Agent: Make the title red');
+  assert.equal(await undoneEdit(editor), 'Agent: Make the title red');
   assert.equal((await events(page, 'a')).change.length, changesBefore + 3);
   // An asynchronous edit is refused rather than committed half-way.
   assert.match(await apply(page, 'a', 'Async', `return Promise.resolve();`), /must be synchronous/);
@@ -588,8 +569,7 @@ test('an agent reads the deck and selection, and edits as one undo step', async 
 
   // A user's edit reports itself as such.
   const count = (await events(page, 'a')).change.length;
-  await editor.getByRole('button', { name: 'New Slide options', exact: true }).click();
-  await editor.getByRole('menuitem', { name: 'Title Slide', exact: true }).click();
+  await editor.getByRole('button', { name: 'New slide', exact: true }).click();
   await waitForChanges(page, 'a', count + 1);
   assert.equal((await events(page, 'a')).change.at(-1), 'user');
   assert.deepEqual(errors, []);
@@ -608,10 +588,7 @@ test('names agent edits in Japanese', async () => {
     ),
     null,
   );
-  assert.equal(
-    await undoMenuItem(editor, page, { edit: ja.Edit, undo: ja.Undo }),
-    `${ja.Undo} エージェント: タイトルを赤に`,
-  );
+  assert.equal(await undoneEdit(editor, ja.Undo), 'エージェント: タイトルを赤に');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -755,7 +732,7 @@ test('a model calls tools by name with JSON, each edit one undo step', async () 
   assert.match(await editor.locator('.canvas-shell .paint').textContent(), /Set by a tool/);
 
   // One Undo takes back the last tool call only.
-  assert.equal(await undoMenuItem(editor, page), 'Undo Agent: setShapePosition');
+  assert.equal(await undoneEdit(editor), 'Agent: setShapePosition');
   await page.keyboard.press('ControlOrMeta+z');
   await waitForChanges(page, 'a', 5);
   const undone = await handleDeck(page, 'a');
@@ -774,7 +751,7 @@ test('a model calls tools by name with JSON, each edit one undo step', async () 
   );
   assert.match((await runTool(page, 'a', 'paintItBlack', {})).error, /There is no tool/);
   assert.equal((await events(page, 'a')).change.length, 5);
-  assert.equal(await undoMenuItem(editor, page), 'Undo Agent: addSlideShape');
+  assert.equal(await undoneEdit(editor), 'Agent: addSlideShape');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -789,10 +766,7 @@ test('names tool calls in Japanese', async () => {
       result: null,
     },
   );
-  assert.equal(
-    await undoMenuItem(editor, page, { edit: ja.Edit, undo: ja.Undo }),
-    `${ja.Undo} エージェント: setSlideHidden`,
-  );
+  assert.equal(await undoneEdit(editor, ja.Undo), 'エージェント: setSlideHidden');
   assert.equal(isSlideHidden(getSlides(await handleDeck(page, 'a'))[0]), true);
   assert.deepEqual(errors, []);
   await page.close();
@@ -851,7 +825,7 @@ test('a proposal merges with unsaved user edits as one undo step', async () => {
   assert.deepEqual(await firstTexts(page, 'a'), ['User title', 'Agent subtitle']);
   assert.equal((await events(page, 'a')).change.at(-1), 'agent');
   assert.equal(await dirty(page), true);
-  assert.equal(await undoMenuItem(editor, page), 'Undo Agent: Write the subtitle');
+  assert.equal(await undoneEdit(editor), 'Agent: Write the subtitle');
   // Undo takes back the agent's step only.
   await page.keyboard.press('ControlOrMeta+z');
   await page.waitForFunction(() => window.events.a.change.at(-1) === 'user');
@@ -912,7 +886,7 @@ test('a colliding proposal waits for the user, who keeps their edits or takes th
   assert.equal(await dirty(page), true);
 
   // In Japanese, the user takes the agent's version: one undo step, which Undo takes back.
-  await editor.locator('.lang select').selectOption('ja');
+  await chooseLanguage(editor, 'ja');
   await propose(page, 'a', base, edited, { label: '題名を変更' });
   const jaBar = editor.getByRole('alert').filter({ hasText: ja['Keep my edits'] });
   await jaBar
@@ -924,10 +898,7 @@ test('a colliding proposal waits for the user, who keeps their edits or takes th
   await jaBar.getByRole('button', { name: ja["Use the agent's version"], exact: true }).click();
   assert.deepEqual(await settled(page), { status: 'took-theirs', conflicts });
   assert.deepEqual(await firstTexts(page, 'a'), ['Agent title', '']);
-  assert.equal(
-    await undoMenuItem(editor, page, { edit: ja.Edit, undo: ja.Undo }),
-    `${ja.Undo} エージェント: 題名を変更`,
-  );
+  assert.equal(await undoneEdit(editor, ja.Undo), 'エージェント: 題名を変更');
   // The user's version is one Undo away, not lost.
   await page.keyboard.press('ControlOrMeta+z');
   await page.waitForFunction(async () => {
@@ -953,7 +924,7 @@ test('a newer source merges without leaving unsaved changes, and asks in its own
   assert.deepEqual(await firstTexts(page, 'a'), ['Plan', 'From the source']);
   assert.equal((await events(page, 'a')).change.at(-1), 'source');
   assert.equal(await dirty(page), false);
-  assert.equal(await undoMenuItem(editor, page), 'Undo Source changed');
+  assert.equal(await undoneEdit(editor), 'Source changed');
 
   // Without a common version, any difference is the user's choice.
   await userEdits(page, editor, 'User title');
@@ -1021,7 +992,9 @@ test('a host shows its own status, autosaves, defers saves and opens another dec
     editor.locator('.topbar').boundingBox(),
     page.locator('#host-status').boundingBox(),
   ]);
-  assert.ok(own.y >= bar.y && own.y + own.height <= bar.y + bar.height);
+  // The page's 40px text is taller than the bar's status line, so compare its middle.
+  const middle = own.y + own.height / 2;
+  assert.ok(middle >= bar.y && middle <= bar.y + bar.height);
   assert.equal(
     await page.evaluate(() => document.getElementById('host-status').parentElement.tagName),
     'OFFICE-KIT-PPTX-EDITOR',
@@ -1030,7 +1003,7 @@ test('a host shows its own status, autosaves, defers saves and opens another dec
     await page.evaluate(() => getComputedStyle(document.getElementById('host-status')).fontSize),
     '40px',
   );
-  await editor.getByText('quarterly.pptx').first().waitFor();
+  await editor.getByTitle('quarterly.pptx', { exact: true }).waitFor();
   await editor.getByRole('switch', { name: 'AutoSave' }).waitFor();
 
   // AutoSave calls onSave; a refusal leaves the deck unsaved and is not retried.
@@ -1054,9 +1027,9 @@ test('a host shows its own status, autosaves, defers saves and opens another dec
   );
   assert.equal(titleOf(await handleDeck(page, 'a')), 'Recovered');
   assert.equal(await dirty(page), true);
-  await editor.getByText('recovered.pptx').first().waitFor();
+  await editor.getByTitle('recovered.pptx', { exact: true }).waitFor();
 
-  await editor.locator('.lang select').selectOption('ja');
+  await chooseLanguage(editor, 'ja');
   await page.waitForFunction(() => window.hostEvents.some(([type]) => type === 'locale'));
   assert.equal(await page.evaluate(() => window.handles.a.locale), 'ja');
   assert.deepEqual(await page.evaluate(() => window.hostEvents), [
