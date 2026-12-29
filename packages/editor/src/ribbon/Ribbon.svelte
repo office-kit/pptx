@@ -10,6 +10,7 @@
   import { RIBBON, type RibbonTab } from './config.ts';
   import { capabilityById } from '../manifest/index.ts';
   import Icon from '../ui/Icon.svelte';
+  import AgentsButton from '../ui/AgentsButton.svelte';
   import HomeRibbon from './HomeRibbon.svelte';
   import { t, capLabel } from '../i18n/i18n.svelte.ts';
   import { downloadPptx } from '../core/download.ts';
@@ -24,20 +25,6 @@
   let activeTab = $state('home');
   let collapsed = $state(false);
   let shareOpen = $state(false);
-  // The dev shell owns the Agents task pane and reports its state; null until
-  // a host announces one, so the button never shows in the standalone editor.
-  let agentsOpen = $state<boolean | null>(null);
-  let agentsButton = $state<HTMLButtonElement>();
-  function onHostMessage(event: MessageEvent) {
-    if (!editor.hostFrame || event.origin !== window.location.origin || event.source !== window.parent) return;
-    const data: unknown = event.data;
-    if (!data || typeof data !== 'object' || !('type' in data) || data.type !== 'host-panes' || !('agents' in data) || typeof data.agents !== 'boolean') return;
-    agentsOpen = data.agents;
-    if ('focus' in data && data.focus === true) agentsButton?.focus();
-  }
-  function toggleAgents() {
-    window.parent.postMessage({ type: 'editor-command', action: 'agents' }, window.location.origin);
-  }
   async function sendCopy() {
     shareOpen = false;
     try {
@@ -111,7 +98,7 @@
 
 </script>
 
-<svelte:window onmessage={onHostMessage} onpointerdown={(event) => { if (shareOpen && !(eventTarget(event) as Element).closest?.('.share-anchor')) shareOpen = false; }} onkeydown={(event) => { if (shareOpen && event.key === 'Escape') shareOpen = false; }} />
+<svelte:window onpointerdown={(event) => { if (shareOpen && !(eventTarget(event) as Element).closest?.('.share-anchor')) shareOpen = false; }} onkeydown={(event) => { if (shareOpen && event.key === 'Escape') shareOpen = false; }} />
 
 <div class="ribbon">
   <div class="tab-row">
@@ -136,9 +123,7 @@
     <!-- The reference desktop app (Mac) ends the tab row with Comments and Share; task-pane
          toggles such as Copilot sit beside them, and so does Agents. -->
     <div class="actions">
-      {#if agentsOpen !== null}
-        <button bind:this={agentsButton} class="agents" aria-pressed={agentsOpen} title={t('Agents')} onclick={toggleAgents}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 9.4 6.6 14.5 8 9.4 9.4 8 14.5 6.6 9.4 1.5 8 6.6 6.6Z" /></svg><span>{t('Agents')}</span></button>
-      {/if}
+      <AgentsButton />
       <button class="comments" aria-label={t('Comments')} aria-pressed={editor.activeDialog === 'addSlideComment'} disabled={!editor.doc.currentSlide} onclick={() => { if (editor.activeDialog === 'addSlideComment') editor.activeDialog = null; else editor.runOrPrompt('addSlideComment'); }}><Icon name="comment" size={16} /><span>{t('Comments')}</span></button>
       <div class="share-anchor">
         <button class="share" aria-label={t('Share')} aria-haspopup="menu" aria-expanded={shareOpen} onclick={() => (shareOpen = !shareOpen)}><Icon name="share" size={16} /><span>{t('Share')}</span><span aria-hidden="true">⌄</span></button>
@@ -152,6 +137,7 @@
         {/if}
       </div>
     </div>
+    <button class="ribbon-toggle fewer" aria-label={t('Fewer tools')} title={`${t('Fewer tools')} (⌥⌘R)`} onclick={() => (editor.ribbonVisible = false)}><Icon name="tools" size={16} /></button>
     <button class="ribbon-toggle" aria-label={t(collapsed ? 'Expand ribbon' : 'Collapse ribbon')} title={t(collapsed ? 'Expand ribbon' : 'Collapse ribbon')} aria-expanded={!collapsed} aria-controls="ribbon-panel" onclick={() => (collapsed = !collapsed)}>{collapsed ? '⌄' : '⌃'}</button>
   </div>
 
@@ -217,9 +203,6 @@
   .actions button { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font: inherit; font-size: 12px; color: var(--ok-text); border: 1px solid var(--ok-border-strong); border-radius: 6px; background: var(--ok-panel); cursor: pointer; }
   .actions button:hover:not(:disabled) { background: var(--ok-hover); }
   .actions button:disabled { opacity: 0.4; cursor: default; }
-  .actions .agents svg { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
-  .actions .agents[aria-pressed='true'] { background: var(--ok-selected); border-color: var(--ok-selected-border); }
-  .actions .agents[aria-pressed='true'] svg { fill: var(--ok-accent); stroke: var(--ok-accent); }
   .actions .comments[aria-pressed='true'] { background: var(--ok-selected); border-color: var(--ok-selected-border); }
   /* The reference desktop app's Share button is the one filled accent control in the window. */
   .actions .share { color: #fff; border-color: var(--ok-accent); background: var(--ok-accent); }

@@ -529,6 +529,7 @@
 
 <style>
   .placeholder { position: absolute; top: 12px; left: 18px; color: var(--ok-text-3); font-size: 14px; pointer-events: none; }
+  .notes-pane :global(.inline-edit) { outline: none; }
   .notes-pane { position: relative; min-height: 44px; max-height: 50vh; box-sizing: border-box; border-top: 1px solid var(--ok-border); background: var(--ok-panel); padding: 10px 16px 6px; }
   .resize { position: absolute; left: 0; right: 0; top: -3px; height: 6px; cursor: ns-resize; touch-action: none; }
   .resize:focus-visible { outline: 2px solid var(--ok-accent); }

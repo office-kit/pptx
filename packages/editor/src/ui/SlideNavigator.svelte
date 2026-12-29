@@ -111,6 +111,9 @@
 <div class="nav ok-scroll" class:sorter={mode === 'sorter'} style:--sorter-thumb={`${Math.round(SORTER_THUMB_AT_100 * editor.sorterZoom)}px`} bind:this={rail}>
   {#if doc.selection.kind === 'slide' && selected.length > 1}<div class="selection-count" aria-live="polite">{t('Selected slides')}: {selected.length}</div>{/if}
 
+  {#if !editor.ribbonVisible && mode !== 'sorter'}
+    <button class="new-slide" aria-label={t('New slide')} title={t('New slide')} onclick={() => editor.addNewSlide()}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg><span>{t('New slide')}</span></button>
+  {/if}
   {#each doc.slides as _slide, i (i)}
     {@const preview = thumb(i)}
     {#if sectionStarts.has(i)}<div class="section-header" role="heading" aria-level="2">{sectionStarts.get(i)}</div>{/if}
@@ -195,6 +198,13 @@
     outline: 3px solid var(--ok-border-strong);
     outline-offset: 2px;
   }
+  .new-slide { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 32px); height: 32px; margin: 0 6px 6px 26px; border: 1px solid var(--ok-border-strong); border-radius: 8px; background: var(--ok-panel); color: var(--ok-text); font: inherit; font-weight: 500; cursor: pointer; }
+  .new-slide span { white-space: nowrap; }
+  .nav:not(.sorter) { container: slides / inline-size; }
+  @container slides (max-width: 160px) { .new-slide span { display: none; } }
+  .new-slide:hover { background: var(--ok-hover); }
+  .new-slide:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: 1px; }
+  .new-slide svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
   .num {
     font-size: 11px;
     color: var(--ok-text-2);
@@ -218,4 +228,7 @@
     height: 100%;
     display: block;
   }
+  :global(.ok-editor.focused) .thumb { border-radius: 6px; }
+  :global(.ok-editor.focused) .thumb-row:hover .thumb { outline-width: 2px; }
+  :global(.ok-editor.focused) .thumb-row.active .thumb { outline-width: 2px; }
 </style>

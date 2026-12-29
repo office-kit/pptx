@@ -216,9 +216,15 @@
     }
   }
 
-  // The preview page reports a finished rehearsal (Slide Show ▸ Rehearse Timings).
+  // The preview page reports its Agents pane and a finished rehearsal
+  // (Slide Show ▸ Rehearse Timings).
   function onParentMessage(event: MessageEvent) {
     if (!editor.hostFrame || event.origin !== window.location.origin || event.source !== window.parent || event.source === window) return;
+    if (event.data?.type === 'host-panes' && typeof event.data.agents === 'boolean') {
+      editor.agentsOpen = event.data.agents;
+      if (event.data.focus === true) editor.agentsFocusRequest++;
+      return;
+    }
     if (event.data?.type !== 'rehearsal-timings' || !Array.isArray(event.data.timings)) return;
     editor.rehearsalTimings = event.data.timings.filter(
       (item: unknown): item is { slide: number; ms: number } =>
@@ -230,7 +236,7 @@
 
 <svelte:window on:message={onParentMessage} on:storage={(event) => { if (event.key === null || event.key === 'office-guide-settings') editor.view.reload(); }} on:keydown={onKeydown} on:copy={onClipboard} on:cut={onClipboard} on:paste={onClipboard} />
 
-<div bind:this={shell} class="ok-editor ok-shell" class:embedded class:compact-host={compactHost} style:--ok-nav-w={navigationWidth === null ? undefined : `${navigationWidth}px`}>
+<div bind:this={shell} class="ok-editor ok-shell" class:embedded class:compact-host={compactHost} class:focused={!editor.ribbonVisible} style:--ok-nav-w={navigationWidth === null ? undefined : `${navigationWidth}px`}>
   <TopBar {onsave} {status} {autoSave} compact={compactHost} />
   <div>{#if editor.ribbonVisible}<Ribbon />{/if}</div>
   <div class="ok-body" class:sorter={!slideEditing && editor.viewMode !== 'slideMaster'} class:master={editor.viewMode === 'slideMaster'} class:thumbnails-hidden={slideEditing && !editor.thumbnailsVisible} class:panel-hidden={!commentsOpen && !editor.selectionPaneVisible && !editor.propertiesPaneVisible}>

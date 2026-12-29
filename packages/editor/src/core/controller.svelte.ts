@@ -272,7 +272,17 @@ export class EditorController {
     fontSize?: (direction: 1 | -1) => void;
     toggle: (property: TextFormatToggle) => void;
   } | null>(null);
-  ribbonVisible = $state(true);
+  /** Master views always show it: their commands exist only there. */
+  get ribbonVisible(): boolean {
+    return this.view.ribbon || this.masterView;
+  }
+  set ribbonVisible(ribbon: boolean) {
+    this.view.save({ ribbon });
+  }
+  /** Whether the host's Agents pane is open; null in an editor without one. */
+  agentsOpen = $state<boolean | null>(null);
+  /** Bumped when the host returns focus to the Agents button. */
+  agentsFocusRequest = $state(0);
   thumbnailsVisible = $state(true);
   selectionPaneVisible = $state(false);
   propertiesPaneVisible = $state(false);
@@ -308,7 +318,10 @@ export class EditorController {
   notesFocusRequest = $state(0);
   /** Bumped by Edit Text; the canvas starts editing the selected shape's text. */
   textEditRequest = $state(0);
-  editSelectedText(): void {
+  /** `replace` selects the text, so typing replaces it. */
+  textEditReplaces = false;
+  editSelectedText(replace = false): void {
+    this.textEditReplaces = replace;
     this.textEditRequest++;
   }
 

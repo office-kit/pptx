@@ -88,6 +88,22 @@
     <line x1="4" y1="20" x2="20" y2="4" />
   {:else if name === 'link'}
     <path d="M9 15l6-6" /><path d="M11 6l1-1a4 4 0 0 1 6 6l-1 1" /><path d="M13 18l-1 1a4 4 0 0 1-6-6l1-1" />
+  {:else if name === 'more'}
+    <circle cx="5" cy="12" r="1.1" fill="currentColor" /><circle cx="12" cy="12" r="1.1" fill="currentColor" /><circle cx="19" cy="12" r="1.1" fill="currentColor" />
+  {:else if name === 'undo'}
+    <path d="M8 5 4 9l4 4" /><path d="M4 9h10a5 5 0 0 1 0 10h-3" />
+  {:else if name === 'redo'}
+    <path d="m16 5 4 4-4 4" /><path d="M20 9H10a5 5 0 0 0 0 10h3" />
+  {:else if name === 'search'}
+    <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
+  {:else if name === 'play'}
+    <path d="M8 5.5v13l10.5-6.5z" />
+  {:else if name === 'download'}
+    <path d="M12 4v11" /><path d="m7.5 11 4.5 4.5 4.5-4.5" /><path d="M5 20h14" />
+  {:else if name === 'panel'}
+    <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M15 5v14" />
+  {:else if name === 'tools'}
+    <rect x="3" y="4" width="18" height="6" rx="1.5" /><path d="M6 7h2M11 7h2M16 7h2" /><path d="M3 14h18M3 18h11" />
   {:else if name === 'comment'}
     <path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z" />
   {:else if name === 'background'}
