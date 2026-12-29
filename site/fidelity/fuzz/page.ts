@@ -100,13 +100,29 @@ const compareInPage = async (
     };
   };
 
+  // An SVG drawn as an image sees none of the page's fonts, so it carries them.
+  let fontCss = await (await fetch('/fonts.css')).text();
+  for (const [reference, path] of fontCss.matchAll(/url\('\.(.+?)'\)/g)) {
+    const bytes = new Uint8Array(await (await fetch(path!)).arrayBuffer());
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    fontCss = fontCss.replace(reference, `url(data:font/ttf;base64,${btoa(binary)})`);
+  }
+  // Charts and text warps are laid out from widths measured in this page.
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = fontCss;
+  await Promise.all([...document.fonts].map((face) => face.load()));
+
   const pres = await loadPresentation(await (await fetch('/deck')).arrayBuffer());
   const slides = getSlides(pres);
 
   const queue = [...jobs];
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-      const svg = renderSlideToSvg(pres, slides[job.number - 1]!);
+      const svg = renderSlideToSvg(pres, slides[job.number - 1]!).replace(
+        /<svg [^>]*>/,
+        (open) => `${open}<style>${fontCss}</style>`,
+      );
       // A data URL keeps a canvas with <foreignObject> readable; a blob URL taints it.
       const [ours, reference] = await Promise.all([
         load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '@office-kit/pptx-preview/fonts.css';
   import { onMount } from 'svelte';
 
   let target: HTMLElement;

@@ -81,6 +81,10 @@ const REMEMBERED_DOCUMENTS = 32;
 // Parts of `editor.js` it loads on demand; the name pattern keeps requests inside that folder.
 const EDITOR_CHUNK = /^\/editor-chunks\/[\w-]+\.js$/;
 
+// The substitute fonts ship with the preview package, next to their stylesheet.
+const FONTS_CSS = import.meta.resolve('@office-kit/pptx-preview/fonts.css');
+const FONT_ASSET = /^\/fonts(?:\.css|\/[\w-]+\.ttf)$/;
+
 const BUNDLED_ASSETS: Record<string, string> = {
   '/terminal.js': 'terminal-client.js',
   '/terminal.css': 'terminal-client.css',
@@ -610,6 +614,17 @@ export async function serveDeck(entry: string, port = 4173) {
         },
         () => response.writeHead(500).end('Preview assets unavailable. Rebuild pptx-dev.'),
       );
+    } else if (request.method === 'GET' && FONT_ASSET.test(request.url ?? '')) {
+      void readFile(new URL(`.${request.url}`, FONTS_CSS)).then(
+        (bytes) =>
+          response
+            .writeHead(200, {
+              'Content-Type': request.url === '/fonts.css' ? 'text/css' : 'font/ttf',
+              'Cache-Control': 'max-age=86400',
+            })
+            .end(bytes),
+        () => response.writeHead(404).end(),
+      );
     } else if (request.method === 'GET' && EDITOR_CHUNK.test(request.url ?? '')) {
       void readFile(new URL(`.${request.url}`, import.meta.url)).then(
         (bytes) => response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(bytes),
@@ -696,7 +711,7 @@ export async function serveDeck(entry: string, port = 4173) {
     } else if (request.url === '/editor') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       response.end(
-        '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Presentation editor</title><body><script type="module" src="/editor.js"></script></body></html>',
+        '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Presentation editor</title><link rel="stylesheet" href="/fonts.css"><body><script type="module" src="/editor.js"></script></body></html>',
       );
     } else if (request.url === '/presenter') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });

@@ -41,6 +41,10 @@ test(
         });
       assert.equal((await fetch(preview.url + '/editor')).status, 200);
       assert.equal((await fetch(preview.url + '/editor.js')).status, 200);
+      assert.match(await (await fetch(preview.url + '/fonts.css')).text(), /Calibri/);
+      const font = await fetch(preview.url + '/fonts/Carlito-Regular.ttf');
+      assert.equal(font.headers.get('content-type'), 'font/ttf');
+      assert.equal((await fetch(preview.url + '/fonts/../package.json')).status, 404);
       const original = new Uint8Array(
         await (await fetch(preview.url + '/editor/document')).arrayBuffer(),
       );

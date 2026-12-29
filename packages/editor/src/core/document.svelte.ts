@@ -19,6 +19,7 @@
 // gesture (a drag, a click) commits exactly one transaction, this is one
 // serialization per user action — not per pointer move.
 
+import { fontLoads } from './font-loads.svelte.ts';
 import {
   createPresentation,
   setGridSpacing,
@@ -111,6 +112,7 @@ export class EditorDocument {
 
   currentSvg = $derived.by<string>(() => {
     this.version;
+    fontLoads();
     const slide = this.currentSlide;
     if (!slide) return '';
     try {

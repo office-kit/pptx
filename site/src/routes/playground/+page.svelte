@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '@office-kit/pptx-preview/fonts.css';
   import { base } from '$app/paths';
 
   // @office-kit/pptx is consumed via the source-tree path alias set in

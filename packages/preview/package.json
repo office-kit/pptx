@@ -19,10 +19,13 @@
   "files": [
     "dist",
     "fonts",
+    "fonts.css",
     "README.md"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -32,6 +35,7 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
     },
+    "./fonts.css": "./fonts.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {

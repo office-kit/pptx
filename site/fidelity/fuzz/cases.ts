@@ -508,7 +508,7 @@ const textBody = (ctx: CaseContext, index: number): FuzzCase => {
     ['vert="vert"', '', ''],
     ['vert="vert270"', '', ''],
     ['vert="eaVert"', '', ''],
-    ['vert="wordArtVert"', '', ''],
+    ['vert="textWarpVert"', '', ''],
     ['vert="mongolianVert"', '', ''],
     ['numCol="2" spcCol="91440"', '', ''],
     ['numCol="3"', '', ''],
@@ -560,7 +560,7 @@ const WARPS =
     ' ',
   );
 
-const wordArt = (ctx: CaseContext, index: number): FuzzCase => {
+const textWarp = (ctx: CaseContext, index: number): FuzzCase => {
   const warp = WARPS[index % WARPS.length]!;
   return {
     label: warp,
@@ -569,7 +569,7 @@ const wordArt = (ctx: CaseContext, index: number): FuzzCase => {
       paint: '<a:noFill/>',
       textBox: true,
       text: body(
-        `<a:p><a:pPr algn="ctr"/>${run('Word Art', 'sz="2800" b="1"', solid('accent1') + fontElements('Arial'))}</a:p>`,
+        `<a:p><a:pPr algn="ctr"/>${run('Text Warp', 'sz="2800" b="1"', solid('accent1') + fontElements('Arial'))}</a:p>`,
         'wrap="square"',
         `<a:prstTxWarp prst="${warp}"><a:avLst/></a:prstTxWarp>`,
       ),
@@ -705,7 +705,7 @@ export const FAMILIES: ReadonlyArray<Family> = [
   { name: 'text-runs', columns: 4, rows: 4, count: 48, build: textRuns },
   { name: 'text-body', columns: 4, rows: 3, count: 36, build: textBody },
   { name: 'text-tabs', columns: 3, rows: 4, count: 12, build: textTabs },
-  { name: 'word-art', columns: 4, rows: 3, count: 12, build: wordArt },
+  { name: 'text-warp', columns: 4, rows: 3, count: 12, build: textWarp },
   { name: 'group', columns: 4, rows: 3, count: 36, build: group },
   { name: 'style', columns: 6, rows: 4, count: 24, build: styled },
   { name: 'table', columns: 3, rows: 2, count: 36, build: table },

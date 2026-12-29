@@ -1,4 +1,4 @@
-// WordArt transforms (`<a:bodyPr><a:prstTxWarp>`, ECMA-376 §20.1.9.19).
+// Text warps (`<a:bodyPr><a:prstTxWarp>`, ECMA-376 §20.1.9.19).
 //
 // A warp either stretches the text between two curves that span the shape, or
 // runs it along a path at its own size. SVG has no text envelope, so each

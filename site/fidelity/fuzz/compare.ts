@@ -118,6 +118,10 @@ const server = createServer((request, response) => {
       response.setHeader('content-type', 'text/html').end(comparisonPage(jobs, raster, IMPORTS));
     } else if (path === '/deck') {
       response.end(readFileSync(join(dir, 'fuzz.pptx')));
+    } else if (path === '/fonts.css' || path.startsWith('/fonts/')) {
+      response
+        .setHeader('content-type', path.endsWith('.css') ? 'text/css' : 'font/ttf')
+        .end(readFileSync(join(repo, 'packages/preview', path)));
     } else if (moduleRoot !== undefined) {
       response
         .setHeader('content-type', 'text/javascript')

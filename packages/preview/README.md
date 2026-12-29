@@ -76,6 +76,20 @@ shapes over its master's (the master's are left out when the layout hides
 background graphics), or with `master: true` the slide master's own background
 and shapes. Placeholders are not drawn.
 
+### Fonts in the browser
+
+Many systems lack Calibri and Cambria, and any other fallback
+changes where lines break. Load the bundled substitutes on the page that shows
+the SVG:
+
+```ts
+import '@office-kit/pptx-preview/fonts.css';
+```
+
+An installed Calibri or Cambria still wins, and a font file is fetched only
+when a slide uses the face. Charts and text warps are placed from measured text
+widths, so render again on `document.fonts`' `loadingdone` event.
+
 ### Underlines in custom HTML editors
 
 `textUnderlineStyle(underline, color)` returns inline CSS for a DrawingML
