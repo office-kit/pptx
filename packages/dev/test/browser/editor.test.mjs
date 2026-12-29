@@ -468,13 +468,21 @@ test(
       deck = await download();
       picture = getSlideShapes(getSlides(deck)[0]).find((s) => getShapeKind(s) === 'picture');
       assert.deepEqual(Buffer.from(getShapeImageBytes(picture)), replacement);
-      assert.deepEqual(getShapeBoundsResolved(deck, picture), bounds);
+      // The crop leaves 160 x 100 of the new image, centred in the old frame.
+      const fitted = Math.round(bounds.h * 1.6);
+      assert.deepEqual(getShapeBoundsResolved(deck, picture), {
+        x: bounds.x + Math.round((bounds.w - fitted) / 2),
+        y: bounds.y,
+        w: fitted,
+        h: bounds.h,
+      });
       assert.equal(getShapeImageCrop(picture).left, 0.2);
       await editor.getByTitle('元に戻す (Ctrl+Z)').click();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       deck = await download();
       picture = getSlideShapes(getSlides(deck)[0]).find((s) => getShapeKind(s) === 'picture');
       assert.deepEqual(Buffer.from(getShapeImageBytes(picture)), original);
+      assert.deepEqual(getShapeBoundsResolved(deck, picture), bounds);
       await page.reload();
       await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
       const imageHit = await editor.locator('.hit').boundingBox();
