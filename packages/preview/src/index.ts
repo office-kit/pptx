@@ -48,7 +48,12 @@ export { decimalSeparatorOf } from './decimal-separator.ts';
 
 export { resolveTextBodyRect, shapeTextRect } from './text-body-rect.ts';
 export type { TextRectFractions } from './text-body-rect.ts';
-export { textColumnsStyle, verticalTextStyle } from './text-body-style.ts';
+export {
+  SINGLE_LINE_HEIGHT,
+  paragraphSpacingPts,
+  textColumnsStyle,
+  verticalTextStyle,
+} from './text-body-style.ts';
 export type { VerticalTextStyle } from './text-body-style.ts';
 export { shapeAutoFitScale, shapeTextAnchorOffset } from './autofit.ts';
 export type { ShapeAutoFitScaleOptions } from './autofit.ts';

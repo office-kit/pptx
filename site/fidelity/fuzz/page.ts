@@ -1,15 +1,26 @@
-// The browser half of the comparison. It draws each slide's SVG on a canvas,
+// The browser half of the comparison. It renders each slide with the built
+// packages, as the editor does, draws the SVG on a canvas,
 // measures it against the reference raster cell by cell, and posts both back.
 //
 // Drawing the SVG as an image keeps the harness free of a screenshot tool:
 // any browser that opens the page runs the comparison with the fonts and text
 // engine a viewer of the preview would get.
 
+import type { getSlides, loadPresentation } from '@office-kit/pptx';
+import type { renderSlideToSvg } from '@office-kit/pptx-preview';
+
 export interface PageCell {
   readonly x: number;
   readonly y: number;
   readonly w: number;
   readonly h: number;
+}
+
+/** What the page imports from the built packages. */
+interface Renderer {
+  readonly loadPresentation: typeof loadPresentation;
+  readonly getSlides: typeof getSlides;
+  readonly renderSlideToSvg: typeof renderSlideToSvg;
 }
 
 export interface PageJob {
@@ -32,6 +43,7 @@ export interface PageResult {
 // Serialized into the page with toString(), so it can only use its arguments
 // and browser globals.
 const compareInPage = async (
+  { loadPresentation, getSlides, renderSlideToSvg }: Renderer,
   jobs: ReadonlyArray<PageJob>,
   raster: { width: number; height: number },
 ): Promise<void> => {
@@ -88,10 +100,13 @@ const compareInPage = async (
     };
   };
 
+  const pres = await loadPresentation(await (await fetch('/deck')).arrayBuffer());
+  const slides = getSlides(pres);
+
   const queue = [...jobs];
   const worker = async (): Promise<void> => {
     for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-      const svg = await (await fetch(`/svg/${job.number}`)).text();
+      const svg = renderSlideToSvg(pres, slides[job.number - 1]!);
       // A data URL keeps a canvas with <foreignObject> readable; a blob URL taints it.
       const [ours, reference] = await Promise.all([
         load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`),
@@ -124,7 +139,13 @@ const compareInPage = async (
 export const comparisonPage = (
   jobs: ReadonlyArray<PageJob>,
   raster: { readonly width: number; readonly height: number },
+  imports: Readonly<Record<string, string>>,
 ): string =>
-  `<!doctype html><meta charset="utf-8"><title>running</title><body>starting</body>` +
-  `<script type="module">(${compareInPage.toString()})(${JSON.stringify(jobs)}, ${JSON.stringify(raster)})
-.catch((error) => { document.title = 'failed'; document.body.textContent = String(error?.stack ?? error); });</script>`;
+  `<!doctype html><meta charset="utf-8"><title>running</title>
+<script type="importmap">{"imports":${JSON.stringify(imports)}}</script><body>starting</body>
+<script type="module">
+import { getSlides, loadPresentation } from '@office-kit/pptx';
+import { renderSlideToSvg } from '@office-kit/pptx-preview';
+(${compareInPage.toString()})({ loadPresentation, getSlides, renderSlideToSvg }, ${JSON.stringify(jobs)}, ${JSON.stringify(raster)})
+  .catch((error) => { document.title = 'failed'; document.body.textContent = String(error?.stack ?? error); });
+</script>`;

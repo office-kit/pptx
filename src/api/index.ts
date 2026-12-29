@@ -193,6 +193,7 @@ export type {
   SlideOutlineEntry,
   SlideSection,
   TextAnchor,
+  TextWarp,
   TextAutoFit,
   TextWrap,
 } from './fn.ts';
@@ -464,6 +465,7 @@ export {
   getShapeTextAutoFitParams,
   getShapeTextAutoFit,
   getShapeTextBodyRotationDeg,
+  getShapeTextWarp,
   getShapeText3D,
   getShapeTextFlat,
   getShapeTextColumns,

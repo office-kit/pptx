@@ -328,14 +328,14 @@ const applyColorTransforms = (hex: string, transforms: readonly ColorTransformOp
         rgb = adjustLinearChannel(rgb, 'blue', (c) => c + t.val);
         break;
       case 'inv':
-        // 1 − c on the sRGB channels. LibreOffice inverts in linear light
-        // instead; neither has been compared with the reference desktop app.
-        rgb = mapChannels(rgb, (c) => 1 - c);
+        // The reference desktop app inverts in linear light: accent1 #4F81BD
+        // paints #F6E5BA, where 1 − c on the sRGB channels gives #B07E42.
+        rgb = inLinearLight(rgb, (c) => 1 - c);
         break;
       case 'gray': {
-        // Rec. 601 luma weights. LibreOffice uses 22/72/6; neither has been
-        // compared with the reference desktop app.
-        const y = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
+        // Rec. 709 weights on the sRGB channels: the reference desktop app
+        // paints #4F81BD as #7B7B7B and #C0504D as #686868.
+        const y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
         rgb = [y, y, y];
         break;
       }

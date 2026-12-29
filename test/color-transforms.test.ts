@@ -122,11 +122,15 @@ describe('color transforms', () => {
     expect(resolve('00FF00', '<a:hueMod val="200000"/>')).toBe('#0000FF');
   });
 
-  it('complements, inverts and grays', () => {
+  it('complements, inverts in linear light and grays with Rec. 709 weights', () => {
     expect(resolve('FF0000', '<a:comp/>')).toBe('#00FFFF');
     expect(resolve('FF0000', '<a:inv/>')).toBe('#00FFFF');
-    expect(resolve('336699', '<a:inv/>')).toBe('#CC9966');
-    expect(resolve('FF0000', '<a:gray/>')).toBe('#4D4D4D');
+    expect(resolve('336699', '<a:inv/>')).toBe('#FBEFD7');
+    // Measured in the reference desktop app.
+    expect(resolve('4F81BD', '<a:inv/>')).toBe('#F6E5BA');
+    expect(resolve('4F81BD', '<a:gray/>')).toBe('#7B7B7B');
+    expect(resolve('C0504D', '<a:gray/>')).toBe('#686868');
+    expect(resolve('FF0000', '<a:gray/>')).toBe('#363636');
   });
 
   it('sets, modulates and offsets RGB components in linear light', () => {
@@ -149,7 +153,7 @@ describe('color transforms', () => {
   });
 
   it('applies transforms in document order', () => {
-    expect(resolve('FF0000', '<a:shade val="50000"/><a:inv/>')).toBe('#43FFFF');
+    expect(resolve('FF0000', '<a:shade val="50000"/><a:inv/>')).toBe('#BCFFFF');
     expect(resolve('FF0000', '<a:inv/><a:shade val="50000"/>')).toBe('#00BCBC');
   });
 

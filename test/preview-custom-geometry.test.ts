@@ -180,9 +180,10 @@ describe('renderSlideToSvg: custom geometry', () => {
     it('keeps its proportions when a group squashes the shape', async () => {
       // Half height, so the rect covers the same quarter of the child: the
       // insets stay absolute, which is why the height is not simply halved.
+      // The coordinates are the slide's, because the child is drawn in place.
       expect(
         await textRectWithCustGeom(withTextRect(TRIANGLE, TEXT_RECT), { grouped: true }),
-      ).toEqual({ x: 201.6, y: 52.8, w: 76.8, h: 38.4 });
+      ).toEqual({ x: 201.6, y: 100.8, w: 76.8, h: 38.4 });
     });
   });
 

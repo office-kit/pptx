@@ -1,5 +1,10 @@
 import { resolveTextBodyRect, shapeTextRect } from './text-body-rect.ts';
-import { textColumnsStyle, verticalTextStyle } from './text-body-style.ts';
+import {
+  paragraphSpacingPts,
+  SINGLE_LINE_HEIGHT,
+  textColumnsStyle,
+  verticalTextStyle,
+} from './text-body-style.ts';
 import { textUnderlineStyle } from './text-underline-style.ts';
 import { paragraphNumberLabels } from './paragraph-number-labels.ts';
 import { decimalSeparatorOf } from './decimal-separator.ts';
@@ -68,6 +73,7 @@ import {
   getShapeId,
   getShapeName,
   getShapeTextBodyRotationDeg,
+  getShapeTextWarp,
   getShapeText3D,
   getShapeTextDirection,
   getShapeImageBiLevelThreshold,
@@ -91,7 +97,6 @@ import {
   emu,
   getPresetGeometry,
   getShapeAdjustValues,
-  getShapeBounds,
   getShapeCustomGeometry,
   getShapeKind,
   getShapeParagraphCount,
@@ -157,7 +162,6 @@ import {
   isChartShape,
   isShapeImageGrayscale,
   isShapePlaceholder,
-  isShapeTextBox,
   isTableShape,
   type PresentationData,
   type PresentationTheme,
@@ -192,6 +196,8 @@ import {
   substituteFamily,
   cssFamilyName,
   EAST_ASIAN_CHAR,
+  graphemesOf,
+  SMALL_CAPS_LOWERCASE_RATIO,
   SANS,
   type BulletInput,
   type FontSpec,
@@ -209,11 +215,71 @@ import {
   type VerticalLayout,
 } from './text-layout.ts';
 import { browserTextMeasurer } from './browser-measure.ts';
+import { isDrawableWarp, warpedTextSvg } from './text-warp.ts';
 import { textBevelOf } from './text-bevel.ts';
 import { bevelFilterPrimitives, cameraTransform } from './shape-3d.ts';
 import { safeLinkHref } from './link-href.ts';
+import {
+  needsLinePath,
+  strokePathSvg,
+  type LineDash,
+  type LineEnd,
+  type LineStyle,
+} from './line-style.ts';
+import { presetPatternSvg } from './pattern-fill.ts';
 
 export type { RenderSlideOptions, TextMeasurer, FontSpec, MeasureResult } from './text-layout.ts';
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+// Nearer to a quarter turn than to level.
+const isSideways = (rotation: number): boolean => {
+  const turn = ((rotation % 180) + 180) % 180;
+  return turn >= 45 && turn < 135;
+};
+
+/** The level box `upright` text is laid out in while its shape is turned. */
+const uprightTextBox = (box: Box, rotation: number): Box =>
+  isSideways(rotation)
+    ? {
+        x: box.x + (box.w - box.h) / 2,
+        y: box.y + (box.h - box.w) / 2,
+        w: box.h,
+        h: box.w,
+      }
+    : box;
+
+interface GroupSpace {
+  readonly outer: Box;
+  readonly inner: Box;
+}
+
+/**
+ * Where a resized group puts a child. The reference desktop app never skews one:
+ * it scales the child's box about its centre and draws the shape at that size,
+ * so strokes, corner radii, arrowheads and text keep their own. A child on its
+ * side takes the group's horizontal scale on what is then its height.
+ */
+const placeInGroup = (box: Box, rotation: number, group: GroupSpace | null): Box => {
+  if (group === null) return box;
+  const { outer, inner } = group;
+  const sx = outer.w / (inner.w || 1);
+  const sy = outer.h / (inner.h || 1);
+  const sideways = isSideways(rotation);
+  const w = box.w * (sideways ? sy : sx);
+  const h = box.h * (sideways ? sx : sy);
+  return {
+    x: outer.x + (box.x + box.w / 2 - inner.x) * sx - w / 2,
+    y: outer.y + (box.y + box.h / 2 - inner.y) * sy - h / 2,
+    w,
+    h,
+  };
+};
 
 // Threaded through the shape walk so the text path (foreignObject vs pure SVG)
 // and its measurer are chosen once at the top and never re-derived.
@@ -226,12 +292,10 @@ interface LayoutCtx {
   readonly resolveFamily: (family: string | null) => string;
   // `RenderSlideOptions.eastAsianFamily`, svg mode only.
   readonly eastAsianFamily: string | undefined;
-  // Product of the scale factors of every enclosing group (`<a:ext>` over
-  // `<a:chExt>`). Geometry scales with the group; text does not — the reference desktop app
-  // and LibreOffice both keep a group child's glyphs at their authored size
-  // and aspect when the group is resized, so the text path renders into the
-  // group-scaled rect and cancels the scale back out (see `renderShape`).
-  readonly groupScale: { readonly sx: number; readonly sy: number };
+  // Maps a group child's coordinates (`<a:chOff>` / `<a:chExt>`) to where the
+  // enclosing groups draw them, before those groups' rotations and flips; null
+  // outside a group. See `placeInGroup`.
+  readonly group: GroupSpace | null;
   // An odd number of ancestor reflections reverses glyph handedness.
   readonly groupReflected: boolean;
   // Whether the shapes being drawn are the slide's own. Only those carry
@@ -294,9 +358,19 @@ const DEFAULT_TITLE_PT = 44;
 // attributes, so any embedded double quote would close the attribute
 // early and silently drop every property after it (notably `color:`,
 // which then inherits the site's dark-mode white = invisible text).
-const DEFAULT_FONT = "Calibri, 'Helvetica Neue', Arial, sans-serif";
+// Carlito has Calibri's metrics, for systems without it.
+const DEFAULT_FONT = "Calibri, Carlito, 'Helvetica Neue', Arial, sans-serif";
 const browserFontFamily = (family: string | null): string =>
   family ? `${JSON.stringify(family)}, ${DEFAULT_FONT}` : DEFAULT_FONT;
+// `<a:latin>` then `<a:ea>`: a browser picks per glyph, so listing the East
+// Asian face second gives it exactly the characters the first one lacks.
+const runFontFamily = (format: ReadTextFormat | null): string | null => {
+  const latin = format?.font;
+  const eastAsian = format?.fontEastAsian;
+  if (!latin || latin.startsWith('+')) return null;
+  const faces = [latin, ...(eastAsian && !eastAsian.startsWith('+') ? [eastAsian] : [])];
+  return `${[...new Set(faces)].map((face) => JSON.stringify(face)).join(', ')}, ${DEFAULT_FONT}`;
+};
 // An unresolved theme token such as `+mj-lt` names no face, so the element
 // keeps the font it inherits.
 const fontFamilyStyles = (font: string): string[] =>
@@ -465,6 +539,8 @@ const renderPicture = (
       // SVG filter pipeline: contrast/brightness (linear), then optional
       // grayscale (luminance matrix), then optional biLevel two-tone
       // (discrete table that snaps each channel to 0 or 1 at thresh).
+      // The reference desktop app works on sRGB values throughout, where SVG would
+      // default to linear RGB.
       const fid = mintId();
       const prims: string[] = [];
       if (brightness !== 0 || contrast !== 0) {
@@ -482,7 +558,7 @@ const renderPicture = (
             : (128 + 127 * Math.max(-1, contrast)) / 128;
         const intercept = (msoBrightness / 2 - midpoint) * slope + midpoint + msoBrightness / 2;
         prims.push(
-          `<feComponentTransfer color-interpolation-filters="sRGB"><feFuncR type="linear" slope="${slope}" intercept="${intercept}"/><feFuncG type="linear" slope="${slope}" intercept="${intercept}"/><feFuncB type="linear" slope="${slope}" intercept="${intercept}"/></feComponentTransfer>`,
+          `<feComponentTransfer><feFuncR type="linear" slope="${slope}" intercept="${intercept}"/><feFuncG type="linear" slope="${slope}" intercept="${intercept}"/><feFuncB type="linear" slope="${slope}" intercept="${intercept}"/></feComponentTransfer>`,
         );
       }
       if (grayscale) {
@@ -492,13 +568,12 @@ const renderPicture = (
         );
       }
       if (duotone && duotone.firstColor && duotone.secondColor) {
-        // Duotone mixes the two sRGB colors by luminance. Keep both primitives
-        // in sRGB: SVG's linearRGB default would brighten the supplied endpoints.
+        // Duotone mixes the two colors by luminance.
         const [r1, g1, b1] = hexChannels(duotone.firstColor);
         const [r2, g2, b2] = hexChannels(duotone.secondColor);
         prims.push(
-          `<feColorMatrix color-interpolation-filters="sRGB" type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>`,
-          `<feComponentTransfer color-interpolation-filters="sRGB"><feFuncR type="table" tableValues="${r1 / 255} ${r2 / 255}"/><feFuncG type="table" tableValues="${g1 / 255} ${g2 / 255}"/><feFuncB type="table" tableValues="${b1 / 255} ${b2 / 255}"/></feComponentTransfer>`,
+          `<feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>`,
+          `<feComponentTransfer><feFuncR type="table" tableValues="${r1 / 255} ${r2 / 255}"/><feFuncG type="table" tableValues="${g1 / 255} ${g2 / 255}"/><feFuncB type="table" tableValues="${b1 / 255} ${b2 / 255}"/></feComponentTransfer>`,
         );
       }
       if (biLevel !== null) {
@@ -524,7 +599,7 @@ const renderPicture = (
           '<feComponentTransfer><feFuncR type="discrete" tableValues="0 1"/><feFuncG type="discrete" tableValues="0 1"/><feFuncB type="discrete" tableValues="0 1"/></feComponentTransfer>',
         );
       }
-      clipDef += `<defs><filter id="${fid}">${prims.join('')}</filter></defs>`;
+      clipDef += `<defs><filter id="${fid}" color-interpolation-filters="sRGB">${prims.join('')}</filter></defs>`;
       filterAttr = ` filter="url(#${fid})"`;
     }
     const opacityAttr = opacity !== 1 ? ` opacity="${opacity.toFixed(3)}"` : '';
@@ -532,7 +607,7 @@ const renderPicture = (
     // cut off at the mask boundary. It shares the image's rotation and flips.
     const border =
       outline.stroke !== 'none' && outline.strokeWidth > 0
-        ? `<g${transform} fill="none" stroke="${outline.stroke}" stroke-width="${E(outline.strokeWidth)}"${outline.strokeAttrs ? ` ${outline.strokeAttrs}` : ''}>${pictureClipGeometry(shape, preset, x, y, w, h)}</g>`
+        ? `<g${transform}>${customGeometryToSvg(getPresetGeometry(preset, { w: emu(w), h: emu(h) }, getShapeAdjustValues(shape)) ?? getPresetGeometry('rect', { w: emu(w), h: emu(h) }, {})!, x, y, w, h, { ...outline, fill: 'none' })}</g>`
         : '';
     // A picture's own `<p:spPr>` fill (Picture Styles write one) shows
     // wherever the picture is transparent.
@@ -920,152 +995,16 @@ const gradientDef = (
   return { defs, fillAttr: `url(#${id})` };
 };
 
-// SVG `<pattern>` definitions for the ECMA-376 ST_PresetPatternVal
-// presets (§20.1.10.49), tuned against LibreOffice's own substitution for
-// these fills (not GDI's original hatch-brush metrics — LibreOffice draws
-// none of them as literal bitmaps). Two calibrated base pitches (SVG
-// user-space px at 96 DPI) cover the whole family: orthogonal
-// (horizontal/vertical) hatches read far finer than diagonal ones at the
-// same nominal weight, and "lg"-prefixed grids use a materially larger
-// cell than "sm"/plain ones. Unknown presets fall through to a 50%-style
-// diagonal crosshatch.
-const ORTHO_TILE = 4;
-const ORTHO_WIDE_TILE = 16;
-const DIAG_TILE = 16;
-const MOTIF_TILE = 8; // wave / weave / sphere / diamond motifs are sized to an 8-unit cell
-const PATTERN_TILE_SIZE: Record<string, number> = {
-  horz: ORTHO_TILE,
-  ltHorz: ORTHO_TILE,
-  narHorz: ORTHO_TILE,
-  dashHorz: ORTHO_TILE,
-  horzBrick: ORTHO_TILE,
-  dkHorz: ORTHO_TILE,
-  vert: ORTHO_TILE,
-  ltVert: ORTHO_TILE,
-  narVert: ORTHO_TILE,
-  dashVert: ORTHO_TILE,
-  dkVert: ORTHO_TILE,
-  ltHorzCross: ORTHO_TILE,
-  cross: ORTHO_TILE,
-  dotGrid: ORTHO_TILE,
-  smGrid: ORTHO_TILE,
-  dkHorzCross: ORTHO_WIDE_TILE,
-  lgGrid: ORTHO_WIDE_TILE,
-  plaid: ORTHO_WIDE_TILE,
-  wave: MOTIF_TILE,
-  zigZag: MOTIF_TILE,
-  weave: MOTIF_TILE,
-  divot: MOTIF_TILE,
-  sphere: MOTIF_TILE,
-  solidDmnd: MOTIF_TILE,
-  openDmnd: MOTIF_TILE,
-};
 const patternDef = (pat: {
   preset: string;
   foreground: string;
   background: string;
 }): { defs: string; fillAttr: string } => {
   const id = mintId();
-  const fg = pat.foreground;
-  const bg = pat.background;
-  const preset = pat.preset;
-  let body = '';
-  // pct{N} — LibreOffice substitutes a diagonal hatch for these (not a literal
-  // N%-coverage bitmap): a sparse single-direction hatch below ~30% density, a full
-  // crosshatch at and above it, with the pitch shrinking as density rises. The
-  // pitch formula is calibrated so pct5 (at the floor) comes out to
-  // `DIAG_TILE * 2`; PCT_DENSITY_FLOOR must stay the single reference density
-  // for both the clamp and the ratio below it or that calibration drifts.
-  const PCT_DENSITY_FLOOR = 0.05;
-  const PCT_TILE_MIN = 6;
-  const pctMatch = /^pct(\d+)$/.exec(preset);
-  const pctDensity = pctMatch
-    ? Math.min(100, Math.max(0, Number.parseInt(pctMatch[1]!, 10))) / 100
-    : null;
-  const W =
-    pctDensity !== null
-      ? Math.max(
-          PCT_TILE_MIN,
-          DIAG_TILE * 2 * Math.sqrt(PCT_DENSITY_FLOOR / Math.max(pctDensity, PCT_DENSITY_FLOOR)),
-        )
-      : (PATTERN_TILE_SIZE[preset] ?? DIAG_TILE);
-  const H = W;
-  const stripe = (orientation: 'h' | 'v' | 'd' | 'a', width = 1): string => {
-    if (orientation === 'h')
-      return `<path d="M0 ${H / 2}H${W}" stroke="${fg}" stroke-width="${width}"/>`;
-    if (orientation === 'v')
-      return `<path d="M${W / 2} 0V${H}" stroke="${fg}" stroke-width="${width}"/>`;
-    if (orientation === 'd')
-      return `<path d="M0 0L${W} ${H}" stroke="${fg}" stroke-width="${width}"/>`;
-    return `<path d="M${W} 0L0 ${H}" stroke="${fg}" stroke-width="${width}"/>`;
+  return {
+    defs: `<defs>${presetPatternSvg(id, pat.preset, pat.foreground, pat.background)}</defs>`,
+    fillAttr: `url(#${id})`,
   };
-  if (pctDensity !== null) {
-    body = pctDensity >= 0.3 ? stripe('d', 0.8) + stripe('a', 0.8) : stripe('d', 0.8);
-  } else if (
-    preset === 'horz' ||
-    preset === 'ltHorz' ||
-    preset === 'narHorz' ||
-    preset === 'dashHorz' ||
-    preset === 'horzBrick'
-  ) {
-    // ST_PresetPatternVal horizontal family (§20.1.10.49) — horizontal lines.
-    // (The old branch keyed on GDI HatchStyle names like 'ltHorizontal', which
-    // no valid OOXML emits, so 'horz'/'ltHorz' fell through to the 50% checker.)
-    body = stripe('h', 0.8);
-  } else if (preset === 'dkHorz') {
-    body = stripe('h', 2);
-  } else if (
-    preset === 'vert' ||
-    preset === 'ltVert' ||
-    preset === 'narVert' ||
-    preset === 'dashVert'
-  ) {
-    body = stripe('v', 0.8);
-  } else if (preset === 'dkVert') {
-    body = stripe('v', 2);
-  } else if (preset === 'ltUpDiag' || preset === 'wdUpDiag') {
-    body = stripe('d', 0.8);
-  } else if (preset === 'dkUpDiag') {
-    body = stripe('d', 2);
-  } else if (preset === 'ltDnDiag' || preset === 'wdDnDiag') {
-    body = stripe('a', 0.8);
-  } else if (preset === 'dkDnDiag') {
-    body = stripe('a', 2);
-  } else if (
-    preset === 'ltHorzCross' ||
-    preset === 'smGrid' ||
-    preset === 'cross' ||
-    preset === 'dotGrid'
-  ) {
-    // dotGrid is a dotted grid in the spec; LibreOffice renders it as a thin
-    // line grid, so a light cross-grid is the closest match to the ground truth.
-    body = stripe('h', 0.8) + stripe('v', 0.8);
-  } else if (preset === 'dkHorzCross' || preset === 'lgGrid' || preset === 'plaid') {
-    body = stripe('h', 2) + stripe('v', 2);
-  } else if (
-    preset === 'diagCross' ||
-    preset === 'trellis' ||
-    preset === 'shingle' ||
-    preset === 'dashUpDiag' ||
-    preset === 'dashDnDiag'
-  ) {
-    body = stripe('d', 0.8) + stripe('a', 0.8);
-  } else if (preset === 'dkUpDiagStripe' || preset === 'dkDnDiagStripe') {
-    body = stripe(preset === 'dkUpDiagStripe' ? 'd' : 'a', 2);
-  } else if (preset === 'wave' || preset === 'zigZag') {
-    body = `<path d="M0 4Q2 2 4 4T8 4" stroke="${fg}" stroke-width="0.8" fill="none"/>`;
-  } else if (preset === 'weave' || preset === 'divot') {
-    body = `<path d="M0 0L4 4 0 8M4 0L8 4 4 8" stroke="${fg}" stroke-width="0.8" fill="none"/>`;
-  } else if (preset === 'sphere') {
-    body = `<circle cx="4" cy="4" r="3" fill="${fg}" fill-opacity="0.7"/>`;
-  } else if (preset === 'solidDmnd' || preset === 'openDmnd') {
-    body = `<path d="M4 1L7 4 4 7 1 4Z" fill="${preset === 'solidDmnd' ? fg : 'none'}" stroke="${fg}" stroke-width="0.6"/>`;
-  } else {
-    // Unrecognized preset — fall back to a pct50-style diagonal crosshatch.
-    body = stripe('d', 0.8) + stripe('a', 0.8);
-  }
-  const defs = `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${bg}"/>${body}</pattern></defs>`;
-  return { defs, fillAttr: `url(#${id})` };
 };
 
 type ReadTextFill = NonNullable<ReadTextFormat['textFill']>;
@@ -1108,8 +1047,8 @@ interface PaintResult {
   defs: string;
   /** Pre-built stroke style attributes (dasharray, linecap, linejoin, etc.). */
   strokeAttrs: string;
-  /** Pre-built marker-start / marker-end attributes for arrowheads. */
-  markerAttrs: string;
+  /** Set when the outline has line ends or is compound: see `strokePathSvg`. */
+  line: LineStyle | null;
 }
 
 // ECMA-376 `<a:prstDash val="…"/>` → SVG `stroke-dasharray` (in stroke widths).
@@ -1129,41 +1068,24 @@ const DASH_PATTERNS: Record<string, string> = {
   sysDashDotDot: '3 1 1 1 1 1',
 };
 
-const arrowSize = (size: 'sm' | 'med' | 'lg' | undefined): number =>
-  size === 'sm' ? 3 : size === 'lg' ? 7 : 5;
-
-const buildArrowMarker = (
-  type: string,
-  width: 'sm' | 'med' | 'lg' | undefined,
-  length: 'sm' | 'med' | 'lg' | undefined,
-  color: string,
-  orient: 'auto' | 'auto-start-reverse',
-): { id: string; def: string } => {
-  const id = mintId();
-  const w = arrowSize(width);
-  const h = arrowSize(length);
-  // refX = w so the tip lands on the line's endpoint; refY centers vertically.
-  let body: string;
-  switch (type) {
-    case 'triangle':
-    case 'arrow':
-      body = `<path d="M0 0L${w} ${h / 2}L0 ${h}z" fill="${color}"/>`;
-      break;
-    case 'stealth':
-      body = `<path d="M0 0L${w} ${h / 2}L0 ${h}L${w * 0.4} ${h / 2}z" fill="${color}"/>`;
-      break;
-    case 'diamond':
-      body = `<path d="M0 ${h / 2}L${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}z" fill="${color}"/>`;
-      break;
-    case 'oval':
-      body = `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${color}"/>`;
-      break;
-    case 'none':
-    default:
-      body = '';
-  }
-  const def = `<defs><marker id="${id}" viewBox="0 0 ${w} ${h}" refX="${w}" refY="${h / 2}" markerWidth="${w}" markerHeight="${h}" orient="${orient}">${body}</marker></defs>`;
-  return { id, def };
+// A cap is painted inside its dash: the reference desktop app keeps the cadence
+// when the cap changes, so an SVG cap, which adds to both ends, has to be taken
+// off the dash and given to the gap.
+const lineDash = (dash: string, widthPx: number, cap: string | null): LineDash | null => {
+  const pattern = DASH_PATTERNS[dash];
+  if (!pattern) return null;
+  const capUnits = cap === 'rnd' || cap === 'sq' ? 1 : 0;
+  const units = pattern.split(' ').map(Number);
+  return {
+    array: units
+      // Some renderers skip a zero-length dash, and its caps with it.
+      .map((n, i) =>
+        Math.max(0.01, (n + (i % 2 === 0 ? -capUnits : capUnits)) * widthPx).toFixed(2),
+      )
+      .join(' '),
+    // The first dash starts where the line does, cap included; a dot is centred there.
+    offset: (units[0]! > 1 ? (-capUnits / 2) * widthPx : 0).toFixed(2),
+  };
 };
 
 // `gradientTransform` for a `rotWithShape="0"` gradient painted in the shape's
@@ -1171,10 +1093,9 @@ const buildArrowMarker = (
 const unrotatedGradientTransform = (
   grad: ReadGradientFill,
   shape: SlideShapeData | null,
-  pres: PresentationData | undefined,
+  bounds: Box,
 ): string => {
-  const bounds = shape && (pres ? getShapeBoundsResolved(pres, shape) : getShapeBounds(shape));
-  if (grad.rotateWithShape !== false || !shape || !bounds || bounds.w <= 0 || bounds.h <= 0) {
+  if (grad.rotateWithShape !== false || !shape || bounds.w <= 0 || bounds.h <= 0) {
     return '';
   }
   // The reference desktop app on Mac anchors a non-rotating gradient to the rotated shape's
@@ -1204,6 +1125,7 @@ const paint = (
   stroke: ShapeStroke,
   theme: PresentationTheme | null,
   isPlaceholder: boolean,
+  bounds: Box,
   pres?: PresentationData,
 ): PaintResult => {
   let fillColor: string;
@@ -1234,7 +1156,7 @@ const paint = (
         : getShapeGradientFill(shape)
       : null;
     if (grad) {
-      const transform = unrotatedGradientTransform(grad, shape, pres);
+      const transform = unrotatedGradientTransform(grad, shape, bounds);
       const built = gradientDef(grad, theme, transform);
       defs = built.defs;
       fillColor = built.fillAttr;
@@ -1256,7 +1178,8 @@ const paint = (
       fillColor = '#BFDBFE';
     }
   } else if (fill.kind === 'image') {
-    fillColor = '#DDD6FE';
+    // `renderPicture` draws it. Nothing may show where the picture does not reach.
+    fillColor = 'none';
   } else {
     // Unresolved fills remain transparent, matching the reference desktop app and LibreOffice
     // rendering of unstyled text boxes, content placeholders, and bare autoshapes
@@ -1271,7 +1194,7 @@ const paint = (
   let strokeColor = 'none';
   let strokeWidth = 0;
   const strokeAttrParts: string[] = [];
-  let markerAttrs = '';
+  let line: LineStyle | null = null;
   // Arrowheads are solid; a gradient line's ends take its end stops' colors.
   let headColor = strokeColor;
   let tailColor = strokeColor;
@@ -1283,8 +1206,7 @@ const paint = (
     tailColor = strokeColor;
   } else if (stroke.kind === 'gradient') {
     const grad = shape ? getShapeStrokeGradient(shape, pres) : null;
-    const bounds = shape && (pres ? getShapeBoundsResolved(pres, shape) : getShapeBounds(shape));
-    if (grad && bounds) {
+    if (grad) {
       const stopColor = (stop: ReadGradientFill['stops'][number] | undefined): string =>
         stop ? (stop.resolvedColor ?? resolveColor(stop.color, theme, '#9CA3AF')) : '#9CA3AF';
       const ordered = [...grad.stops].sort((a, b) => a.offset - b.offset);
@@ -1296,7 +1218,7 @@ const paint = (
       // the stroke), so such lines paint against a box one line wide.
       const built =
         bounds.w > 0 && bounds.h > 0
-          ? gradientDef(grad, theme, unrotatedGradientTransform(grad, shape, pres))
+          ? gradientDef(grad, theme, unrotatedGradientTransform(grad, shape, bounds))
           : gradientDef(grad, theme, '', {
               x: (bounds.w > 0 ? bounds.x : bounds.x - widthEmu / 2) / EMU_PER_PX,
               y: (bounds.h > 0 ? bounds.y : bounds.y - widthEmu / 2) / EMU_PER_PX,
@@ -1314,51 +1236,44 @@ const paint = (
       if (opacity !== null && opacity < 1) {
         strokeAttrParts.push(`stroke-opacity="${opacity.toFixed(3)}"`);
       }
-      const dash = getShapeStrokeDash(shape, pres);
-      if (dash && dash !== 'solid') {
-        const pattern = DASH_PATTERNS[dash];
-        if (pattern) {
-          // Scale by stroke width in CSS pixels so the cadence matches the reference desktop app.
-          const swPx = strokeWidth / EMU_PER_PX;
-          const arr = pattern
-            .split(' ')
-            .map((n) => (Number.parseFloat(n) * swPx).toFixed(2))
-            .join(' ');
-          strokeAttrParts.push(`stroke-dasharray="${arr}"`);
-        }
-      }
       const cap = getShapeStrokeCap(shape, pres);
+      const dash = getShapeStrokeDash(shape, pres);
+      const dashes = dash ? lineDash(dash, strokeWidth / EMU_PER_PX, cap) : null;
+      if (dashes) {
+        strokeAttrParts.push(`stroke-dasharray="${dashes.array}"`);
+        if (Number(dashes.offset) !== 0)
+          strokeAttrParts.push(`stroke-dashoffset="${dashes.offset}"`);
+      }
       if (cap === 'rnd') strokeAttrParts.push('stroke-linecap="round"');
       else if (cap === 'sq') strokeAttrParts.push('stroke-linecap="square"');
-      else if (cap === 'flat') strokeAttrParts.push('stroke-linecap="butt"');
       const join = getShapeStrokeJoin(shape, pres);
-      if (join === 'round') strokeAttrParts.push('stroke-linejoin="round"');
-      else if (join === 'bevel') strokeAttrParts.push('stroke-linejoin="bevel"');
-      else if (join === 'miter') strokeAttrParts.push('stroke-linejoin="miter"');
-      const cmpd = getShapeStrokeCompound(shape, pres);
-      if (cmpd === 'dbl') {
-        // Approximate a double line by widening + a transparent stripe down
-        // the middle. SVG has no native compound-line primitive.
-        strokeWidth = Math.max(strokeWidth, 19_050);
-      }
-      const head = getShapeStrokeArrow(shape, 'head', pres);
-      const tail = getShapeStrokeArrow(shape, 'tail', pres);
-      if (head && head.type !== 'none') {
-        const m = buildArrowMarker(
-          head.type,
-          head.width,
-          head.length,
-          headColor,
-          'auto-start-reverse',
-        );
-        defs += m.def;
-        markerAttrs += ` marker-start="url(#${m.id})"`;
-      }
-      if (tail && tail.type !== 'none') {
-        const m = buildArrowMarker(tail.type, tail.width, tail.length, tailColor, 'auto');
-        defs += m.def;
-        markerAttrs += ` marker-end="url(#${m.id})"`;
-      }
+      if (join === 'bevel') strokeAttrParts.push('stroke-linejoin="bevel"');
+      else if (join === 'miter')
+        strokeAttrParts.push('stroke-linejoin="miter" stroke-miterlimit="8"');
+      // Corners are round unless the line says otherwise; SVG's default is a miter.
+      else strokeAttrParts.push('stroke-linejoin="round"');
+      const end = (which: 'head' | 'tail', color: string): LineEnd | null => {
+        const arrow = getShapeStrokeArrow(shape, which, pres);
+        if (arrow === null || arrow.type === 'none') return null;
+        return {
+          type: arrow.type,
+          width: arrow.width ?? 'med',
+          length: arrow.length ?? 'med',
+          color,
+        };
+      };
+      const style: LineStyle = {
+        stroke: strokeColor,
+        widthPx: strokeWidth / EMU_PER_PX,
+        attrs: strokeAttrParts.join(' '),
+        cap: cap ?? 'flat',
+        dash: dashes,
+        opacity: opacity ?? 1,
+        compound: getShapeStrokeCompound(shape, pres),
+        head: end('head', headColor),
+        tail: end('tail', tailColor),
+      };
+      if (needsLinePath(style)) line = style;
     }
   }
   return {
@@ -1368,7 +1283,7 @@ const paint = (
     strokeWidth,
     defs,
     strokeAttrs: strokeAttrParts.join(' '),
-    markerAttrs,
+    line,
   };
 };
 
@@ -1380,6 +1295,7 @@ const ALIGNMENT_TO_CSS: Record<string, string> = {
   center: 'center',
   right: 'right',
   justify: 'justify',
+  distribute: 'justify',
 };
 
 const ANCHOR_TO_CSS: Record<string, string> = {
@@ -1398,8 +1314,6 @@ const placeholderDefaultPt = (phType: string | null): number => {
   if (phType === 'ftr' || phType === 'dt' || phType === 'sldNum') return 12;
   return DEFAULT_BODY_PT; // 18pt
 };
-
-const bulletChar = (level: number): string => (level <= 0 ? '•' : level === 1 ? '◦' : '▪');
 
 // `text-shadow` takes one color per layer and no separate opacity, so an
 // effect's `<a:alpha>` has to travel inside the color.
@@ -1453,17 +1367,15 @@ const renderRun = (
   }
   const styles: string[] = [];
   styles.push(`font-size:${(effectivePt * PX_PER_PT).toFixed(2)}px`);
-  // The reference desktop app uses tight line-height (~1.0) by default for placeholders;
-  // the previous 1.2 left enough vertical slack to push the top/bottom of
-  // glyphs outside short placeholders.
   styles.push(
     suppressLineHeight
       ? 'line-height:0;vertical-align:top'
       : lineHeightOverride !== undefined
         ? `line-height:${lineHeightOverride}`
-        : 'line-height:1.05',
+        : `line-height:${LINE_HEIGHT}`,
   );
-  if (format?.font) styles.push(...fontFamilyStyles(format.font));
+  const family = runFontFamily(format);
+  if (family !== null) styles.push(`font-family:${escapeXml(family)}`);
   if (format?.bold) styles.push('font-weight:700');
   if (format?.italic) styles.push('font-style:italic');
   const underline = format?.underline;
@@ -1496,7 +1408,6 @@ const renderRun = (
     styles.push(`font-size:${(effectivePt * PX_PER_PT * 0.65).toFixed(2)}px`);
   }
   if (format?.cap === 'all') styles.push('text-transform:uppercase');
-  else if (format?.cap === 'small') styles.push('font-variant:small-caps');
   if (format?.kern !== undefined)
     styles.push(
       `font-kerning:${format.kern > 0 && effectivePt >= format.kern / 100 ? 'normal' : 'none'}`,
@@ -1540,10 +1451,19 @@ const renderRun = (
   // Explicit `\n` in the run text comes from <a:br> line breaks; project
   // each to an HTML <br/> so the foreignObject's CSS layout honours it.
   // Everything else is escaped as XML text.
-  const html = text
-    .split('\n')
-    .map((part) => escapeXml(part))
-    .join('<br/>');
+  const escapeText =
+    format?.cap === 'small'
+      ? (part: string) =>
+          part
+            .split(/(\p{Ll}+)/u)
+            .map((letters, i) =>
+              i % 2 === 0
+                ? escapeXml(letters)
+                : `<span style="font-size:${SMALL_CAPS_LOWERCASE_RATIO}em;text-transform:uppercase">${escapeXml(letters)}</span>`,
+            )
+            .join('')
+      : escapeXml;
+  const html = text.split('\n').map(escapeText).join('<br/>');
   const content = !hasUnderline
     ? html
     : underline === 'words'
@@ -1561,16 +1481,20 @@ const renderRun = (
   return `<span style="${styles.join(';')}">${content}</span>`;
 };
 
-// CSS line-height factor we render text at. Keep in sync with the
-// `line-height` declaration in renderRun.
-const LINE_HEIGHT = 1.05;
+// The reference desktop app sets single-spaced lines 1.2 font sizes apart
+// whatever the face, and scales `<a:spcPct>` from there.
+const LINE_HEIGHT = SINGLE_LINE_HEIGHT;
 
 // DrawingML has no setting for space between CJK and Latin text (`a:pPr` only
 // has eaLnBrk / latinLnBrk / hangingPunct, which govern line breaking), and the
 // reference desktop app inserts none. CSS `text-autospace` may default to
 // adding it, which would widen browser-laid text past what the SVG layout and
 // auditTextLayout measure.
-const NO_AUTOSPACE = 'text-autospace:no-autospace;';
+// Nor does it close up the space around full-width punctuation, which a browser
+// may do by default.
+const NO_AUTOSPACE = 'text-autospace:no-autospace;text-spacing-trim:space-all;';
+
+const cssLineHeight = (lines: number): string => String(Number((LINE_HEIGHT * lines).toFixed(4)));
 
 // `<a:normAutofit/>` shrink-to-fit search bounds. The reference desktop app reduces the font
 // in discrete steps until the body fits its box; we sweep from 1.0 down to the
@@ -1728,10 +1652,6 @@ export const verticalLayoutOf = (
       return 'none';
   }
 };
-
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const graphemesOf = (text: string): string[] =>
-  Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
 
 const isSmallCapsLowercase = (grapheme: string): boolean =>
   grapheme.toLowerCase() === grapheme && grapheme.toUpperCase() !== grapheme;
@@ -2111,12 +2031,11 @@ const buildBullet = (a: SvgTextArgs, para: ParaData, pi: number): BulletInput | 
     para.bulletStyle === 'bullet' ||
     explicitChar !== null ||
     numberLabel !== null ||
-    para.bulletIsPicture ||
-    (para.bulletStyle !== 'none' && para.level > 0);
+    para.bulletIsPicture;
   if (!showBullet) return null;
   // Picture bullet with resolved bytes → render the image; otherwise the
   // "■" glyph stands in (bytes unavailable, e.g. inherited buBlip).
-  const char = para.bulletIsPicture ? '■' : (numberLabel ?? explicitChar ?? bulletChar(para.level));
+  const char = para.bulletIsPicture ? '■' : (numberLabel ?? explicitChar ?? '•');
   // An un-sized bullet (no buSzPct/buSzPts in the cascade) is 100% of the
   // paragraph's FIRST RUN size, not the placeholder default — a 32pt run gets a
   // 32pt bullet even on an 18pt-default body. Fall back to defaultPt only for an
@@ -2238,18 +2157,13 @@ export const resolveTextBodyModel = (
       columns: getShapeTextColumns(shape),
       wrap: null,
       vert: getShapeTextDirection(shape),
+      upright: null,
       margins: getShapeTextMargins(shape) ?? { left: null, top: null, right: null, bottom: null },
     };
   }
-  // Default text alignment depends on the shape kind, matching the reference desktop app and
-  // LibreOffice: autoshapes (preset geometry that is neither a placeholder nor
-  // a text box) center text horizontally and anchor it middle by default,
-  // whereas text boxes and placeholder bodies default to left / top. Authored
-  // algn / anchor still win.
-  const isAutoshape = !isShapePlaceholder(shape) && !isShapeTextBox(shape);
-  const defaultAlign = isAutoshape ? 'center' : 'left';
-  const defaultAnchor: 'top' | 'center' | 'bottom' = isAutoshape ? 'center' : 'top';
-  const anchor = effectiveBody.anchor ?? defaultAnchor;
+  // An unstated anchor is the top and an unstated alignment the left, for an
+  // autoshape too: the shapes the reference desktop app inserts state their centring.
+  const anchor = effectiveBody.anchor ?? 'top';
   const margins = effectiveBody.margins;
   const lIns = margins.left ?? DEFAULT_INSET_X;
   const tIns = margins.top ?? DEFAULT_INSET_Y;
@@ -2264,7 +2178,7 @@ export const resolveTextBodyModel = (
   } = resolveTextBodyRect(
     bounds,
     { left: lIns, top: tIns, right: rIns, bottom: bIns },
-    shapeTextRect(shape),
+    shapeTextRect(shape, bounds),
   );
   if (innerW <= 0 || innerH <= 0) return null;
 
@@ -2289,6 +2203,11 @@ export const resolveTextBodyModel = (
   // pure-SVG path can consume the same resolved model.
   const paraData: ParaData[] = [];
   let hasAnyText = false;
+  // The reference desktop app rounds a shrunk size to whole points. The scale is
+  // applied when the text is laid out, so take it back out here.
+  const savedScale = effectiveBody.autoFitParams?.fontScale ?? 1;
+  const shrunkSize = (pt: number): number =>
+    savedScale === 1 ? pt : Math.max(1, Math.round(pt * savedScale)) / savedScale;
   for (let p = 0; p < paragraphCount; p++) {
     // Resolve paragraph properties through the layout/master cascade so
     // placeholders inherit their default alignment / line-spacing / indent
@@ -2307,11 +2226,13 @@ export const resolveTextBodyModel = (
         lineSpacing: null,
         spcBefPts: null,
         spcAftPts: null,
+        spcBefPct: null,
+        spcAftPct: null,
         rtl: null,
         bullet: null,
       };
     }
-    const align = effective.align ?? defaultAlign;
+    const align = effective.align ?? 'left';
     const level = effective.level;
     // The literal slide-level bullet wins; otherwise the cascade supplies the
     // inherited one (master bodyStyle authors "•" for body placeholders).
@@ -2420,7 +2341,7 @@ export const resolveTextBodyModel = (
       } else {
         fmt = getShapeRunFormatEffective(pres, shape, p, { fieldIndex: fieldIndex++ });
       }
-      const sizePt = fmt?.size ?? defaultPt;
+      const sizePt = shrunkSize(fmt?.size ?? defaultPt);
       if (txt) hasAnyText = true;
       runs.push({
         text: txt,
@@ -2431,6 +2352,12 @@ export const resolveTextBodyModel = (
         ...(hrefTip !== undefined ? { hrefTip } : {}),
       });
     }
+    const spacing = paragraphSpacingPts(
+      { ...effective, spcBefPts, spcAftPts },
+      p,
+      paragraphCount,
+      runs.find((run) => run.text !== '\n' && run.text !== '')?.sizePt ?? defaultPt,
+    );
     paraData.push({
       ...(runs.length === 0
         ? { emptySizePt: getShapeRunFormatEffective(pres, shape, p, null).size ?? defaultPt }
@@ -2446,8 +2373,7 @@ export const resolveTextBodyModel = (
       bulletImageHref,
       runs,
       lineSpacing,
-      spcBefPts,
-      spcAftPts,
+      ...spacing,
       indent,
     });
   }
@@ -2467,11 +2393,6 @@ export const resolveTextBodyModel = (
   const authoredAutofit = effectiveBody.autoFitParams;
   let autoFitScale = authoredAutofit?.fontScale ?? 1;
   const lineHeightScale = 1 - (authoredAutofit?.lnSpcReduction ?? 0);
-
-  // Apply line-height reduction by tightening per-line spacing. We
-  // pass it through to renderRun via a closed-over factor.
-  const effectiveLineHeight = LINE_HEIGHT * lineHeightScale;
-  void effectiveLineHeight; // currently unused — kept for forward compat
 
   const numberLabels = paragraphNumberLabels(paraData);
 
@@ -2609,6 +2530,7 @@ const renderHtmlParagraphs = (
   defaultPt: number,
   defaultColor: string,
   wrap = true,
+  lineHeightScale = 1,
 ): string[] => {
   // Second pass — emit runs with scaled sizes.
   const paragraphs: string[] = [];
@@ -2651,10 +2573,10 @@ const renderHtmlParagraphs = (
         run.fmt?.size === undefined,
         run.text === '\n' && /[^\n]$/.test(para.runs[runIndex - 1]?.text ?? ''),
         para.lineSpacing?.kind === 'pct'
-          ? para.lineSpacing.value.toFixed(3)
+          ? cssLineHeight(para.lineSpacing.value * lineHeightScale)
           : para.lineSpacing?.kind === 'pts'
             ? '0'
-            : undefined,
+            : cssLineHeight(lineHeightScale),
       );
       const href = run.href ? safeLinkHref(run.href) : undefined;
       if (!href) return span;
@@ -2670,7 +2592,7 @@ const renderHtmlParagraphs = (
       para.runs.find((run) => run.text !== '\n' && run.text !== '')?.sizePt ?? defaultPt;
     let lineHeightCss = para.emptySizePt !== undefined ? `line-height:${LINE_HEIGHT}` : '';
     if (para.lineSpacing?.kind === 'pct') {
-      lineHeightCss = `line-height:${para.lineSpacing.value.toFixed(3)}`;
+      lineHeightCss = `line-height:${cssLineHeight(para.lineSpacing.value * lineHeightScale)}`;
     } else if (para.lineSpacing?.kind === 'pts') {
       lineHeightCss = `line-height:${(para.lineSpacing.value * PX_PER_PT * autoFitScale).toFixed(2)}px`;
     }
@@ -2721,6 +2643,18 @@ const renderHtmlParagraphs = (
       marginBottomCss,
       'padding:0',
       `text-align:${ALIGNMENT_TO_CSS[para.align] ?? 'left'}`,
+      ...(para.align === 'distribute'
+        ? ['text-align-last:justify', 'text-justify:inter-character']
+        : para.align === 'justify'
+          ? ['text-justify:inter-word']
+          : []),
+      // Unwrapped text runs past both sides of its box, or one, by alignment.
+      ...(wrap
+        ? []
+        : [
+            'inline-size:max-content',
+            `align-self:${para.align === 'center' ? 'center' : para.align === 'right' ? 'flex-end' : 'flex-start'}`,
+          ]),
       lineHeightCss,
       // Logical sides keep indents along the line direction in vertical text.
       leftPx > 0 ? `padding-inline-start:${leftPx.toFixed(2)}px` : '',
@@ -2742,13 +2676,15 @@ const renderHtmlParagraphs = (
       (para.bulletStyle === 'bullet' ||
         explicitChar !== null ||
         numberLabel !== null ||
-        para.bulletIsPicture ||
-        (para.bulletStyle !== 'none' && para.level > 0));
+        para.bulletIsPicture);
     // An un-sized bullet is 100% of the paragraph's first-run size (not the
     // placeholder default) — must match buildBullet on the SVG path so the
     // browser preview and the rasterized SVG agree.
     const firstRunBulletPt = firstRunPt;
     const baseBulletPx = firstRunBulletPt * PX_PER_PT * autoFitScale;
+    // The marker fills the hanging indent, so the text starts at the margin, or
+    // right behind a marker too wide for that. Its size never spreads the lines.
+    const markerBox = `display:inline-block;min-inline-size:${Math.max(0, -firstLinePx).toFixed(2)}px;text-indent:0;text-align:start;text-align-last:start;line-height:0;white-space:pre`;
     if (showBullet && para.bulletImageHref) {
       // Picture bullet with resolved bytes — inline it as an <img> sized
       // to the bullet's font box so it sits where the glyph would.
@@ -2761,21 +2697,15 @@ const renderHtmlParagraphs = (
       const imgStyles = [
         `width:${bulletPx.toFixed(2)}px`,
         `height:${bulletPx.toFixed(2)}px`,
-        'display:inline-block',
         'vertical-align:baseline',
-        `margin-right:${(0.4 * defaultPt * PX_PER_PT * autoFitScale).toFixed(2)}px`,
       ];
-      prefix = `<img src="${para.bulletImageHref}" alt="" style="${imgStyles.join(';')}"/>`;
+      prefix = `<span style="${markerBox}"><img src="${para.bulletImageHref}" alt="" style="${imgStyles.join(';')}"/></span>`;
     } else if (showBullet) {
       // Picture bullet whose bytes are unavailable falls back to a filled
       // square so users see a distinct glyph rather than the round bullet.
-      const char = para.bulletIsPicture
-        ? '■'
-        : (numberLabel ?? explicitChar ?? bulletChar(para.level));
+      const char = para.bulletIsPicture ? '■' : (numberLabel ?? explicitChar ?? '•');
       // Bullet style overrides: color, size %, fixed pt size, font face.
-      const bulletStyles: string[] = [
-        `margin-right:${(0.4 * defaultPt * PX_PER_PT * autoFitScale).toFixed(2)}px`,
-      ];
+      const bulletStyles: string[] = [markerBox];
       bulletStyles.push(`color:${bulletFillOf(para, theme, defaultColor)}`);
       if (para.bulletDetail.sizePct !== null) {
         // Keep HTML preview sizing identical to the SVG path. A percentage
@@ -2861,6 +2791,7 @@ const renderTextBody = (
     defaultPt,
     defaultColor,
     effectiveBody.wrap !== 'none',
+    model.lineHeightScale,
   );
 
   const justify = ANCHOR_TO_CSS[anchor] ?? 'flex-start';
@@ -2875,7 +2806,9 @@ const renderTextBody = (
   // CSS tab-size only represents a repeating interval, not authored positions
   // or right/center/decimal alignment. Use the shared layout for these bodies,
   // and for equations, which only the SVG engine draws.
-  if (ctx.mode === 'svg' || customTabs || paraData.some(hasMath)) {
+  const warp = getShapeTextWarp(shape);
+  const warped = warp !== null && isDrawableWarp(warp);
+  if (ctx.mode === 'svg' || customTabs || warped || paraData.some(hasMath)) {
     const svgLineScale = 1 - (authoredAutofit?.lnSpcReduction ?? 0);
     const svgVert = verticalLayoutOf(effectiveBody.vert ?? getShapeTextDirection(shape));
     // numCol only applies to horizontal text — see the engine's combination note.
@@ -2915,6 +2848,20 @@ const renderTextBody = (
       columns: svgColumns,
       bevel,
     };
+    if (warped) {
+      if (output === 'effects') return '';
+      return warpedTextSvg(
+        buildSvgTextInput({ ...svgArgsBase, autoFitScale }),
+        warp,
+        {
+          x: bounds.x / EMU_PER_PX,
+          y: bounds.y / EMU_PER_PX,
+          w: bounds.w / EMU_PER_PX,
+          h: bounds.h / EMU_PER_PX,
+        },
+        svgArgsBase.measure,
+      );
+    }
     if (output === 'effects') {
       const effectArgs: SvgTextArgs = {
         ...svgArgsBase,
@@ -2969,10 +2916,9 @@ const renderTextBody = (
   const extraTransform = vertical.transform ? `;transform:${vertical.transform}` : '';
   // B4 — multi-column text bodies. `<a:bodyPr numCol="N" spcCol="EMU"/>`
   // splits the text body into N equal columns separated by `spcCol`.
-  // CSS `column-count` / `column-gap` map directly.
+  // They fill one after another, down to the bottom of the box.
   const columns = textColumnsStyle(effectiveBody.columns);
-  const colStyles = columns ? `;${columns}` : '';
-  const vertStyles = (writingMode ? `;${writingMode}${extraTransform}` : '') + colStyles;
+  const vertStyles = writingMode ? `;${writingMode}${extraTransform}` : '';
   // `<a:bodyPr wrap="none"/>` forces a single line (no word-wrap).
   // Default (`'square'` or absent) wraps on word boundaries via
   // `word-break:break-word`.
@@ -2982,7 +2928,9 @@ const renderTextBody = (
   // Without this, the surrounding SVG viewport silently crops any text
   // that overshoots — exactly the title-tops-cut-off symptom users
   // hit when the autofit scale wasn't enough.
-  const content = paragraphs.join('');
+  const content = columns
+    ? `<div style="${columns};column-fill:auto;max-height:100%">${paragraphs.join('')}</div>`
+    : paragraphs.join('');
   const offsetStyle = `translate:${model.anchorOffset.x}px ${model.anchorOffset.y}px;`;
   const body = `<div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;flex-direction:column;justify-content:${justify};width:100%;height:100%;box-sizing:border-box;overflow:visible;font-family:${effectiveDefaultFont};color:${defaultColor};${NO_AUTOSPACE}${offsetStyle}${wrapStyle}${vertStyles}">${content}</div>`;
   const foreign = `<foreignObject x="${E(innerX)}" y="${E(innerY)}" width="${E(innerW)}" height="${E(innerH)}" overflow="visible">${body}</foreignObject>`;
@@ -3091,7 +3039,7 @@ export const renderTextEffectsSvg = (
   const theme = getPresentationTheme(pres);
   const localBounds = { x: 0, y: 0, w: bounds.w, h: bounds.h };
   const ctx: LayoutCtx = {
-    groupScale: { sx: 1, sy: 1 },
+    group: null,
     groupReflected: false,
     mode: 'foreignObject',
     measure: opts.measureText ?? browserTextMeasurer() ?? defaultMeasurer,
@@ -3133,7 +3081,7 @@ const renderTableCellEffectsSvgInternal = (
   const anchor = getTableCellAnchor(cell) ?? 'top';
   const localBounds = { x: 0, y: 0, w: bounds.w, h: bounds.h };
   const ctx: LayoutCtx = {
-    groupScale: { sx: 1, sy: 1 },
+    group: null,
     groupReflected: false,
     mode: 'foreignObject',
     measure: opts.measureText ?? browserTextMeasurer() ?? defaultMeasurer,
@@ -6029,8 +5977,12 @@ const cellParaData = (
       bulletImageHref: bulletImageBytes ? bytesToDataUrl(bulletImageBytes) : null,
       runs,
       lineSpacing: properties.lineSpacing,
-      spcBefPts: properties.spcBefPts,
-      spcAftPts: properties.spcAftPts,
+      ...paragraphSpacingPts(
+        properties,
+        index,
+        paragraphs.length,
+        runs.find((run) => run.text !== '\n' && run.text !== '')?.sizePt ?? DEFAULT_BODY_PT,
+      ),
       indent: {
         leftEmu: properties.marL,
         rightEmu: properties.marR,
@@ -6322,13 +6274,8 @@ const renderTable = (
       // Scaled by the border's width so the dash visually matches the reference desktop app.
       const dashAttr = (dash: string | null | undefined, widthPx: number): string => {
         if (!dash || dash === 'solid') return '';
-        const pat = DASH_PATTERNS[dash];
-        if (!pat) return '';
-        const arr = pat
-          .split(' ')
-          .map((n) => (Number.parseFloat(n) * widthPx).toFixed(2))
-          .join(' ');
-        return ` stroke-dasharray="${arr}"`;
+        const dashes = lineDash(dash, widthPx, null);
+        return dashes === null ? '' : ` stroke-dasharray="${dashes.array}"`;
       };
       const edge = (
         side: keyof Pick<typeof borders, 'left' | 'right' | 'top' | 'bottom'>,
@@ -6492,10 +6439,11 @@ const arcToCubicSegments = (
 const geometryPathData = (path: GeomPath, x: number, y: number, w: number, h: number): string => {
   const cw = path.w ?? w;
   const ch = path.h ?? h;
-  // A zero-extent coordinate space can't be scaled (would divide by 0).
-  if (cw === 0 || ch === 0) return '';
-  const sx = w / cw;
-  const sy = h / ch;
+  // A path's own zero-extent coordinate space can't be scaled. A flat shape
+  // (a horizontal or vertical line) has nothing to scale on that axis.
+  if (path.w === 0 || path.h === 0) return '';
+  const sx = cw === 0 ? 1 : w / cw;
+  const sy = ch === 0 ? 1 : h / ch;
   const fx = (gx: number): string => ((x + gx * sx) / EMU_PER_PX).toFixed(2);
   const fy = (gy: number): string => ((y + gy * sy) / EMU_PER_PX).toFixed(2);
   const pt = (gx: number, gy: number): string => `${fx(gx)},${fy(gy)}`;
@@ -6707,12 +6655,7 @@ const customGeometryToSvg = (
   y: number,
   w: number,
   h: number,
-  fill: string,
-  fillExtra: string,
-  stroke: string,
-  strokeWidthEmu: number,
-  strokeExtra: string,
-  markerExtra: string,
+  { fill, fillAttrs: fillExtra, stroke, strokeWidth, strokeAttrs: strokeExtra, line }: PaintResult,
 ): string => {
   const out: string[] = [];
   for (const path of geom.paths) {
@@ -6720,13 +6663,20 @@ const customGeometryToSvg = (
     if (d === '') continue;
     const filled = path.fill !== 'none' && fill !== 'none';
     const strokeAttrs = path.stroke
-      ? ` stroke="${stroke}" stroke-width="${E(strokeWidthEmu)}"${strokeExtra}${markerExtra}`
+      ? ` stroke="${stroke}" stroke-width="${E(strokeWidth)}"${strokeExtra ? ` ${strokeExtra}` : ''}`
       : ' stroke="none"';
-    if (filled && path.fill !== 'norm') {
+    const shade = filled && path.fill !== 'norm' ? PATH_SHADE[path.fill] : null;
+    if (shade !== null || line !== null) {
       // Fill, then the shade, then the outline on top of both.
-      out.push(`<path d="${d}" fill="${fill}"${fillExtra} stroke="none" fill-rule="evenodd"/>`);
-      out.push(`<path d="${d}" ${PATH_SHADE[path.fill]} stroke="none" fill-rule="evenodd"/>`);
-      if (path.stroke) out.push(`<path d="${d}" fill="none"${strokeAttrs}/>`);
+      if (filled)
+        out.push(`<path d="${d}" fill="${fill}"${fillExtra} stroke="none" fill-rule="evenodd"/>`);
+      if (shade !== null) out.push(`<path d="${d}" ${shade} stroke="none" fill-rule="evenodd"/>`);
+      if (path.stroke)
+        out.push(
+          line !== null
+            ? strokePathSvg(d, line, mintId)
+            : `<path d="${d}" fill="none"${strokeAttrs}/>`,
+        );
       continue;
     }
     const fillAttrs = filled ? `fill="${fill}"${fillExtra}` : 'fill="none"';
@@ -6745,12 +6695,11 @@ const renderShapeContent = (
   // placeholders routinely defer geometry to the master, so the literal
   // `getShapeBounds` returns null for them and the preview would hide
   // every title / body / footer slot.
-  const bounds = getShapeBoundsResolved(pres, shape);
-  if (!bounds) return '';
-  const x = bounds.x as number;
-  const y = bounds.y as number;
-  const w = bounds.w as number;
-  const h = bounds.h as number;
+  const authored = getShapeBoundsResolved(pres, shape);
+  if (!authored) return '';
+  const rotation = getShapeRotation(shape);
+  const bounds = placeInGroup(authored, rotation, ctx.group);
+  const { x, y, w, h } = bounds;
   const kind = getShapeKind(shape);
   // Connectors (lines) are legitimately zero-height when horizontal or
   // zero-width when vertical — only a true point (both zero) is degenerate.
@@ -6759,7 +6708,6 @@ const renderShapeContent = (
 
   const fill = getShapeFillEffective(pres, shape);
   const stroke = getShapeStrokeEffective(pres, shape);
-  const rotation = getShapeRotation(shape);
   const flip = getShapeFlip(shape) ?? { horizontal: false, vertical: false };
   const phType = getShapePlaceholderType(shape);
   const cx = x + w / 2;
@@ -6781,7 +6729,9 @@ const renderShapeContent = (
   // flip.horizontal never needs this — mirroring left-right keeps reading
   // direction (and text-upright-ness) unchanged. Verified against real
   // LibreOffice output across rotation × {none, flipH, flipV, both}.
-  const textRotation = (flip.vertical ? rotation + 180 : rotation) % 360;
+  const upright =
+    rotation !== 0 && kind === 'shape' && getShapeBodyPrEffective(pres, shape).upright === true;
+  const textRotation = upright ? 0 : (flip.vertical ? rotation + 180 : rotation) % 360;
   const textTransforms: string[] = [];
   if (textRotation !== 0) textTransforms.push(`rotate(${textRotation} ${E(cx)} ${E(cy)})`);
   // Cancel ancestor reflection in the text's local axes, before its rotation.
@@ -6791,26 +6741,17 @@ const renderShapeContent = (
   if (ctx.groupReflected) textTransforms.push(`translate(${E(2 * cx)} 0) scale(-1 1)`);
   const textTransform = textTransforms.length > 0 ? ` transform="${textTransforms.join(' ')}"` : '';
 
-  // A group's scale moves and resizes its children but leaves their text at the
-  // authored point size — resizing a group in the reference desktop app never reflows the type,
-  // and LibreOffice renders it the same way. Laying the text out inside the
-  // group-scaled rect and cancelling the scale back out keeps the box where the
-  // geometry is while the glyphs stay undistorted; a non-uniform group scale
-  // would otherwise squash them (`<a:ext cy>` far under `<a:chExt cy>` is what
-  // Google Slides writes for a hand-resized group).
-  const { sx: gsx, sy: gsy } = ctx.groupScale;
-  const groupScaled = gsx !== 1 || gsy !== 1;
-  const textBounds = groupScaled
-    ? { x: x * gsx, y: y * gsy, w: w * gsx, h: h * gsy }
-    : { x, y, w, h };
-  const rawTextOverlay =
-    kind === 'shape' || kind === 'graphicFrame'
-      ? renderTextBody(pres, shape, textBounds, theme, phType, ctx)
-      : '';
   const textOverlay =
-    rawTextOverlay !== '' && groupScaled
-      ? `<g transform="scale(${(1 / gsx).toFixed(6)} ${(1 / gsy).toFixed(6)})">${rawTextOverlay}</g>`
-      : rawTextOverlay;
+    kind === 'shape' || kind === 'graphicFrame'
+      ? renderTextBody(
+          pres,
+          shape,
+          upright ? uprightTextBox(bounds, rotation) : bounds,
+          theme,
+          phType,
+          ctx,
+        )
+      : '';
 
   if (kind === 'picture') {
     return renderPicture(
@@ -6824,7 +6765,7 @@ const renderShapeContent = (
       textOverlay,
       getShapeImageBytes(shape),
       getShapeImageFormat(shape),
-      paint(shape, fill, stroke, theme, false, pres),
+      paint(shape, fill, stroke, theme, false, bounds, pres),
     );
   }
 
@@ -6844,168 +6785,41 @@ const renderShapeContent = (
       textOverlay,
       getShapeImageFillBytes(shape),
       getShapeImageFormat(shape),
-      paint(shape, fill, stroke, theme, false, pres),
+      paint(shape, fill, stroke, theme, false, bounds, pres),
     );
   }
 
   if (kind === 'connector') {
-    const p = paint(shape, fill, stroke, theme, false, pres);
-    const sw = p.strokeWidth || 19_050;
-    let x1 = x;
-    let y1 = y;
-    let x2 = x + w;
-    let y2 = y + h;
-    if (flip.horizontal) {
-      x1 = x + w;
-      x2 = x;
-    }
-    if (flip.vertical) {
-      y1 = y + h;
-      y2 = y;
-    }
-    // Connectors encode their flip as which endpoint is x1/y1 vs x2/y2
-    // (above), not as a transform — `transform` (built earlier) still
-    // carries the flip's translate+scale for shapes/pictures, which would
-    // double-apply the flip here and reverse the line back to unflipped.
-    // Rotation, unlike flip, isn't reflected in x1/y1/x2/y2, so it's the only
-    // part of `transform` a connector still needs.
-    const connectorTransform =
-      rotation !== 0 ? ` transform="rotate(${rotation} ${E(cx)} ${E(cy)})"` : '';
-    const strokeColor =
-      p.stroke === 'none' ? resolveColor('scheme:tx1', theme, '#1F2937') : p.stroke;
-    const sa = p.strokeAttrs ? ` ${p.strokeAttrs}` : '';
-    const ma = p.markerAttrs ?? '';
-    // Connectors default to a round cap/join, but an explicit cap/join from
-    // <a:ln cap="…"> / <a:round/> already sits in strokeAttrs — emitting the
-    // default alongside it would repeat the attribute and break SVG parsing.
-    const capDefault = sa.includes('stroke-linecap') ? '' : ' stroke-linecap="round"';
-    const joinDefault = sa.includes('stroke-linejoin') ? '' : ' stroke-linejoin="round"';
-    // B8 — bent / curved connector routing. Per ECMA-376 §20.1.9.18,
-    // bentConnector{2,3,4,5} are L-shaped, step, and double-step paths;
-    // curvedConnector{2,3,4,5} are quadratic / cubic Bézier curves. We
-    // route them between the bounding box's diagonal endpoints in
-    // CSS-px so the cadence matches the reference desktop app within visual tolerance.
-    const preset = getShapePreset(shape) ?? 'line';
-    if (preset === 'straightConnector1' || preset === 'line') {
-      return `${p.defs}<line x1="${E(x1)}" y1="${E(y1)}" x2="${E(x2)}" y2="${E(y2)}" stroke="${strokeColor}" stroke-width="${E(sw)}"${capDefault}${sa}${ma}${connectorTransform}/>`;
-    }
-    // For bent / curved, we work in CSS px to keep the path math readable.
-    const px1 = x1 / EMU_PER_PX;
-    const py1 = y1 / EMU_PER_PX;
-    const px2 = x2 / EMU_PER_PX;
-    const py2 = y2 / EMU_PER_PX;
-    let d = `M${px1.toFixed(2)} ${py1.toFixed(2)}`;
-    if (preset === 'bentConnector2') {
-      // Single L: horizontal then vertical.
-      d += ` L${px2.toFixed(2)} ${py1.toFixed(2)} L${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else if (preset === 'bentConnector3') {
-      // Z-bend: horizontal halfway, vertical, horizontal to endpoint.
-      const midX = (px1 + px2) / 2;
-      d += ` L${midX.toFixed(2)} ${py1.toFixed(2)} L${midX.toFixed(2)} ${py2.toFixed(2)} L${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else if (preset === 'bentConnector4') {
-      // Two-step: H halfway, V halfway, H, V to endpoint.
-      const mx = (px1 + px2) / 2;
-      const my = (py1 + py2) / 2;
-      d += ` L${mx.toFixed(2)} ${py1.toFixed(2)} L${mx.toFixed(2)} ${my.toFixed(2)} L${px2.toFixed(2)} ${my.toFixed(2)} L${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else if (preset === 'bentConnector5') {
-      // Three-step: same pattern, one more segment.
-      const q1x = px1 + (px2 - px1) / 3;
-      const q2x = px1 + (2 * (px2 - px1)) / 3;
-      const my = (py1 + py2) / 2;
-      d += ` L${q1x.toFixed(2)} ${py1.toFixed(2)} L${q1x.toFixed(2)} ${my.toFixed(2)} L${q2x.toFixed(2)} ${my.toFixed(2)} L${q2x.toFixed(2)} ${py2.toFixed(2)} L${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else if (preset === 'curvedConnector2') {
-      // Single quadratic curve through the corner.
-      d += ` Q${px2.toFixed(2)} ${py1.toFixed(2)} ${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else if (
-      preset === 'curvedConnector3' ||
-      preset === 'curvedConnector4' ||
-      preset === 'curvedConnector5'
-    ) {
-      // S-curve: cubic Bézier with control points at one-third / two-thirds.
-      const c1x = px1 + (px2 - px1) / 3;
-      const c2x = px1 + (2 * (px2 - px1)) / 3;
-      d += ` C${c1x.toFixed(2)} ${py1.toFixed(2)} ${c2x.toFixed(2)} ${py2.toFixed(2)} ${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    } else {
-      // Unknown connector preset — fall back to a straight line.
-      d += ` L${px2.toFixed(2)} ${py2.toFixed(2)}`;
-    }
-    return `${p.defs}<path d="${d}" fill="none" stroke="${strokeColor}" stroke-width="${E(sw)}"${capDefault}${joinDefault}${sa}${ma}${connectorTransform}/>`;
+    const p = paint(shape, { kind: 'none' }, stroke, theme, false, bounds, pres);
+    const geometry =
+      getPresetGeometry(
+        getShapePreset(shape) ?? 'line',
+        { w: emu(w), h: emu(h) },
+        getShapeAdjustValues(shape),
+      ) ?? getPresetGeometry('line', { w: emu(w), h: emu(h) }, {});
+    if (geometry === null) return '';
+    return `${p.defs}<g${transform}>${customGeometryToSvg(geometry, x, y, w, h, p)}</g>`;
   }
 
   if (kind === 'group') {
-    // Recurse into the group's children. Their bounds live in the
-    // group's internal coordinate system; an SVG transform maps that
-    // onto the slide. Children are rendered the same way as
-    // top-level shapes — nested groups recurse naturally.
     const xform = getGroupTransform(shape);
     const children = getGroupChildren(shape);
     if (children.length === 0) return '';
-    const tParts: string[] = [];
-    const inverseParts: string[] = [];
-    let groupScaleX = 1;
-    let groupScaleY = 1;
-    // B7 — group-level rotation / flip. The group's <a:xfrm rot=…
-    // flipH=… flipV=…> applies to the whole subtree, around the group's
-    // outer-rect center. Compose those transforms first, then the
-    // translate+scale that maps internal coords onto slide coords.
-    if (xform && rotation !== 0) {
-      const cxG = ((xform.outer.x as number) + (xform.outer.w as number) / 2) / EMU_PER_PX;
-      const cyG = ((xform.outer.y as number) + (xform.outer.h as number) / 2) / EMU_PER_PX;
-      tParts.push(`rotate(${rotation} ${cxG.toFixed(2)} ${cyG.toFixed(2)})`);
-      inverseParts.unshift(`rotate(${-rotation} ${cxG.toFixed(2)} ${cyG.toFixed(2)})`);
-    }
-    if (xform && flip.horizontal) {
-      const cxG = ((xform.outer.x as number) + (xform.outer.w as number) / 2) / EMU_PER_PX;
-      tParts.push(`translate(${(2 * cxG).toFixed(2)} 0) scale(-1 1)`);
-      inverseParts.unshift(`translate(${(2 * cxG).toFixed(2)} 0) scale(-1 1)`);
-    }
-    if (xform && flip.vertical) {
-      const cyG = ((xform.outer.y as number) + (xform.outer.h as number) / 2) / EMU_PER_PX;
-      tParts.push(`translate(0 ${(2 * cyG).toFixed(2)}) scale(1 -1)`);
-      inverseParts.unshift(`translate(0 ${(2 * cyG).toFixed(2)}) scale(1 -1)`);
-    }
-    if (xform) {
-      const ox = xform.outer.x as number;
-      const oy = xform.outer.y as number;
-      const ow = xform.outer.w as number;
-      const oh = xform.outer.h as number;
-      const ix = xform.inner.x as number;
-      const iy = xform.inner.y as number;
-      const iw = (xform.inner.w as number) || 1;
-      const ih = (xform.inner.h as number) || 1;
-      groupScaleX = ow / iw;
-      groupScaleY = oh / ih;
-      const sx = groupScaleX.toFixed(6);
-      const sy = groupScaleY.toFixed(6);
-      // translate first, then scale, so the child's natural coords
-      // (px) project: ox/EMU_PER_PX + (cx - ix) * sx / EMU_PER_PX,
-      // which factors as translate(ox/EMU - ix*sx/EMU) scale(sx).
-      const tx = ((ox - ix * (ow / iw)) / EMU_PER_PX).toFixed(2);
-      const ty = ((oy - iy * (oh / ih)) / EMU_PER_PX).toFixed(2);
-      tParts.push(`translate(${tx} ${ty})`, `scale(${sx} ${sy})`);
-      inverseParts.unshift(
-        `scale(${1 / Number(sx)} ${1 / Number(sy)}) translate(${-Number(tx)} ${-Number(ty)})`,
-      );
-    }
-    const groupTransform = tParts.length > 0 ? ` transform="${tParts.join(' ')}"` : '';
-    const childCtx: LayoutCtx =
-      tParts.length === 0
-        ? ctx
-        : {
-            ...ctx,
-            inverseGroupTransform: `${inverseParts.join(' ')} ${ctx.inverseGroupTransform}`,
-            groupReflected:
-              ctx.groupReflected !== Boolean(xform && flip.horizontal !== flip.vertical),
-            groupScale: {
-              sx: ctx.groupScale.sx * groupScaleX,
-              sy: ctx.groupScale.sy * groupScaleY,
-            },
-          };
+    const inverse: string[] = [];
+    if (flip.vertical) inverse.push(`translate(0 ${E(2 * cy)}) scale(1 -1)`);
+    if (flip.horizontal) inverse.push(`translate(${E(2 * cx)} 0) scale(-1 1)`);
+    if (rotation !== 0) inverse.push(`rotate(${-rotation} ${E(cx)} ${E(cy)})`);
+    const childCtx: LayoutCtx = {
+      ...ctx,
+      inverseGroupTransform: `${inverse.join(' ')} ${ctx.inverseGroupTransform}`,
+      groupReflected: ctx.groupReflected !== (flip.horizontal !== flip.vertical),
+      group: xform ? { outer: bounds, inner: xform.inner } : ctx.group,
+    };
     const childrenSvg = children.map((c) => renderShape(c, pres, theme, childCtx)).join('');
-    return `<g${groupTransform}>${childrenSvg}</g>`;
+    return `<g${transform}>${childrenSvg}</g>`;
   }
 
-  const p = paint(shape, fill, stroke, theme, phType !== null, pres);
+  const p = paint(shape, fill, stroke, theme, phType !== null, bounds, pres);
   if (fill.kind === 'background') {
     ctx.background.id ||= mintId();
     const id = mintId();
@@ -7068,14 +6882,10 @@ const renderShapeContent = (
 
   const fa = p.fillAttrs;
   const sa = p.strokeAttrs ? ` ${p.strokeAttrs}` : '';
-  const ma = p.markerAttrs ?? '';
   // Custom geometry (<a:custGeom>) overrides the preset path entirely.
   // getShapePreset returns null for it, so only the no-preset case probes.
   const customGeom = rawPreset === null ? getShapeCustomGeometry(shape) : null;
-  let geomSvg =
-    customGeom !== null
-      ? customGeometryToSvg(customGeom, x, y, w, h, p.fill, fa, p.stroke, p.strokeWidth, sa, ma)
-      : '';
+  let geomSvg = customGeom !== null ? customGeometryToSvg(customGeom, x, y, w, h, p) : '';
   // No preset and no rendered custom geometry means either a custGeom that
   // failed to evaluate (a true fallback — marked) or no geometry at all
   // (placeholders inherit theirs from the layout, which is almost always a
@@ -7089,7 +6899,11 @@ const renderShapeContent = (
   if (geomSvg !== '') {
     // geomSvg already holds the rendered custom geometry.
   } else if (sketch !== null && p.stroke !== 'none') {
-    const geometry = getPresetGeometry(preset, bounds, getShapeAdjustValues(shape));
+    const geometry = getPresetGeometry(
+      preset,
+      { w: emu(w), h: emu(h) },
+      getShapeAdjustValues(shape),
+    );
     if (geometry !== null) {
       geomSvg = customGeometryToSvg(
         sketchGeometry(geometry, sketch, w, h, getShapeId(shape)),
@@ -7097,40 +6911,26 @@ const renderShapeContent = (
         y,
         w,
         h,
-        p.fill,
-        fa,
-        p.stroke,
-        p.strokeWidth,
-        sa,
-        ma,
+        p,
       );
     }
   }
   if (geomSvg !== '') {
     // geomSvg already holds the rendered geometry.
-  } else if (preset === 'rect') {
-    geomSvg = `<rect x="${E(x)}" y="${E(y)}" width="${E(w)}" height="${E(h)}" fill="${p.fill}"${fa} stroke="${p.stroke}" stroke-width="${E(p.strokeWidth)}"${sa}${ma}/>`;
+  } else if (preset === 'rect' && p.line === null) {
+    geomSvg = `<rect x="${E(x)}" y="${E(y)}" width="${E(w)}" height="${E(h)}" fill="${p.fill}"${fa} stroke="${p.stroke}" stroke-width="${E(p.strokeWidth)}"${sa}/>`;
   } else {
-    const geometry = getPresetGeometry(preset, bounds, getShapeAdjustValues(shape));
-    if (geometry !== null)
-      geomSvg = customGeometryToSvg(
-        geometry,
-        x,
-        y,
-        w,
-        h,
-        p.fill,
-        fa,
-        p.stroke,
-        p.strokeWidth,
-        sa,
-        ma,
-      );
+    const geometry = getPresetGeometry(
+      preset,
+      { w: emu(w), h: emu(h) },
+      getShapeAdjustValues(shape),
+    );
+    if (geometry !== null) geomSvg = customGeometryToSvg(geometry, x, y, w, h, p);
     if (geomSvg === '') {
       // A preset name ECMA-376 does not define — fall back to a rectangle,
       // tagged with the name. The `<title>` shows on hover; the
       // `data-pptx-preset` attribute is for DevTools inspection.
-      geomSvg = `<rect x="${E(x)}" y="${E(y)}" width="${E(w)}" height="${E(h)}" fill="${p.fill}"${fa} stroke="${p.stroke}" stroke-width="${E(p.strokeWidth)}"${sa}${ma} data-pptx-preset="${escapeXml(preset)}"><title>${escapeXml(`preset: ${preset}`)}</title></rect>`;
+      geomSvg = `<rect x="${E(x)}" y="${E(y)}" width="${E(w)}" height="${E(h)}" fill="${p.fill}"${fa} stroke="${p.stroke}" stroke-width="${E(p.strokeWidth)}"${sa} data-pptx-preset="${escapeXml(preset)}"><title>${escapeXml(`preset: ${preset}`)}</title></rect>`;
     }
   }
 
@@ -7506,7 +7306,7 @@ const renderSurface = (
   const position = slide ? getSlides(pres).indexOf(slide) : 0;
   activeSlideNumber = String(getPresentationFirstSlideNumber(pres) + (position < 0 ? 0 : position));
   const ctx: LayoutCtx = {
-    groupScale: { sx: 1, sy: 1 },
+    group: null,
     groupReflected: false,
     mode: opts.textLayout ?? 'foreignObject',
     measure: opts.measureText ?? defaultMeasurer,

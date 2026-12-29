@@ -1,4 +1,5 @@
 import {
+  emu,
   getPresetGeometry,
   getShapeAdjustValues,
   getShapeBounds,
@@ -22,14 +23,19 @@ export interface TextRectFractions {
  * triangle's lower middle, an arrow's shaft). `null` lays text into the whole
  * box: a shape that inherits its geometry, or whose rectangle has no room.
  *
- * The rectangle is in the shape's own `<a:ext>` space, so dividing by that —
- * not by on-screen bounds, which carry a group's or autofit's scale — is what
- * lets the result travel with the shape.
+ * `size` is what the shape is drawn at when that is not its own `<a:ext>`: a
+ * resized group redraws its children's geometry, corner radii and all, at the
+ * size they end up.
  */
-export function shapeTextRect(shape: SlideShapeData): TextRectFractions | null {
-  const extent = getShapeBounds(shape);
-  if (extent === null || extent.w <= 0 || extent.h <= 0) return null;
+export function shapeTextRect(
+  shape: SlideShapeData,
+  size: { readonly w: number; readonly h: number } | null = getShapeBounds(shape),
+): TextRectFractions | null {
   const preset = getShapePreset(shape);
+  // Custom geometry arrives evaluated at the shape's own size.
+  const drawn = preset === null ? getShapeBounds(shape) : size;
+  if (drawn === null || drawn.w <= 0 || drawn.h <= 0) return null;
+  const extent = { w: emu(drawn.w), h: emu(drawn.h) };
   const geometry =
     preset === null
       ? getShapeCustomGeometry(shape)

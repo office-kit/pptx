@@ -66,9 +66,9 @@ it('edits cell paragraphs without replacing rich text and round-trips their visi
   expect(getTableCellText(getTableCells(loadedTable)[0]![1]!)).toBe('Untouched');
   for (const textLayout of ['svg', 'foreignObject'] as const) {
     const svg = renderSlideToSvg(loaded, loadedSlide, { textLayout });
-    expect(svg).toContain('◦');
+    expect(svg).toContain('•');
     if (textLayout === 'foreignObject') {
-      expect(svg).toContain('line-height:1.500');
+      expect(svg).toContain('line-height:1.8');
       expect(svg).toContain('margin-top:10.67px');
     }
     expect(svg).toContain('English');

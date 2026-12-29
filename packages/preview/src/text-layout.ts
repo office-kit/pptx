@@ -12,6 +12,7 @@
 // wraps fontkit (see site/fidelity/measure.ts). All geometry is in CSS px.
 
 import { safeLinkHref } from './link-href.ts';
+import { SINGLE_LINE_HEIGHT } from './text-body-style.ts';
 
 // ---------------------------------------------------------------------------
 // Public injection contract.
@@ -145,13 +146,16 @@ export const defaultMeasurer: TextMeasurer = (text, spec) => {
   return { widthPx: w };
 };
 
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export const graphemesOf = (text: string): string[] =>
+  Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
+
 // Vertical-metric fallback when the measurer returns width only. Calibri /
 // Carlito sit near ascent 0.9em / descent 0.22em / gap 0.08em including the
 // internal leading. The scored harness path always supplies real metrics, so
 // this only drives the browser heuristic preview.
 const FALLBACK_ASCENT = 0.9;
 const FALLBACK_DESCENT = 0.22;
-const FALLBACK_LINEGAP = 0.08;
 
 // First-baseline leading calibration — see the use site. LibreOffice and the reference desktop app
 // place the first baseline a fraction of a line's (ascent+descent) BELOW the
@@ -433,7 +437,7 @@ export interface Line {
   readonly paraIndex: number;
   ascent: number;
   descent: number;
-  lineGap: number;
+  sizePx: number;
   topY: number;
   advance: number;
   anchorX: number;
@@ -553,7 +557,7 @@ export interface LayoutCore {
 // audit API, which reads the raw placements instead of emitting SVG.
 export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutCore => {
   const widthCache = new Map<string, number>();
-  const metricCache = new Map<string, { a: number; d: number; g: number }>();
+  const metricCache = new Map<string, { a: number; d: number }>();
   const key = (text: string, s: FontSpec): string =>
     `${s.family}|${s.sizePx}|${s.bold}|${s.italic}|${s.letterSpacingPx}|${s.kerning ?? true}|${text}`;
   const mWidth = (text: string, s: FontSpec): number => {
@@ -565,7 +569,7 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
     }
     return w;
   };
-  const mMetrics = (piece: PieceInput): { a: number; d: number; g: number } => {
+  const mMetrics = (piece: PieceInput): { a: number; d: number } => {
     const s = specOf(piece);
     const k = `${s.family}|${s.sizePx}|${s.bold}|${s.italic}`;
     let m = metricCache.get(k);
@@ -573,11 +577,10 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
       const r = measure('Mg', s);
       m =
         r.ascentPx !== undefined && r.descentPx !== undefined
-          ? { a: r.ascentPx, d: r.descentPx, g: r.lineGapPx ?? 0 }
+          ? { a: r.ascentPx, d: r.descentPx }
           : {
               a: piece.sizePx * FALLBACK_ASCENT,
               d: piece.sizePx * FALLBACK_DESCENT,
-              g: piece.sizePx * FALLBACK_LINEGAP,
             };
       metricCache.set(k, m);
     }
@@ -600,13 +603,14 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
       const firstLeft = wrapLeft + para.firstIndentPx;
       const hasText = para.pieces.some((p) => !p.isBreak && p.text !== '');
       const bullet = para.bullet && hasText ? para.bullet : null;
-      // Picture bullets reserve a square of `sizePx` plus a trailing space;
-      // glyph bullets reserve the measured "<glyph> " width.
       const bulletLead = bullet
         ? bullet.imageHref
-          ? bullet.sizePx + mWidth(' ', bulletSpec(bullet))
-          : mWidth(`${bullet.text} `, bulletSpec(bullet))
+          ? bullet.sizePx
+          : mWidth(bullet.text, bulletSpec(bullet))
         : 0;
+      // A bullet fills the hanging indent, so the text starts at the margin and
+      // lines up with the wrapped lines, or right behind a bullet too wide for that.
+      const firstTextLeft = bullet ? Math.max(wrapLeft, firstLeft + bulletLead) : firstLeft;
 
       // Find break opportunities across formatting boundaries, then map each
       // segment back to its original runs so punctuation keeps its neighbor.
@@ -652,8 +656,8 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
           // because only part of the current line remains. Keep CJK clauses
           // on their existing kinsoku path.
           const canBreak = EAST_ASIAN_CHAR.test(segment)
-            ? width > avail - bulletLead
-            : para.latinLineBreak === true || width > avail - bulletLead;
+            ? width > avail
+            : para.latinLineBreak === true || width > avail;
           if (input.wrap && canBreak && [...segment].length > 1) {
             // An overlong word breaks after its hyphens and slashes (UAX #14) first;
             // only a part still too wide for the line is split between letters.
@@ -661,7 +665,7 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
             let chunk: Token[] = [];
             let chunkWidth = 0;
             const flushChunk = (): void => {
-              const keepWhole = chunk.length > 1 && chunkWidth <= avail - bulletLead;
+              const keepWhole = chunk.length > 1 && chunkWidth <= avail;
               chunk.forEach((token, ci) =>
                 tokens.push(keepWhole && ci > 0 ? { ...token, continuesSegment: true } : token),
               );
@@ -745,10 +749,10 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
       const wrapped = wrapTokens(
         tokens,
         input.wrap,
-        wrapRight - firstLeft - bulletLead,
+        wrapRight - firstTextLeft,
         avail,
         para,
-        firstLeft + bulletLead - wrapLeft,
+        firstTextLeft - wrapLeft,
       );
       const paraLines: Token[][] = wrapped.length > 0 ? wrapped : [[]];
 
@@ -756,7 +760,7 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
         const toks = paraLines[li]!;
         let ascent = 0;
         let descent = 0;
-        let lineGap = 0;
+        let sizePx = 0;
         for (const t of toks) {
           if (t.isSpace || t.isBreak) continue;
           const m = mMetrics(t.piece);
@@ -765,7 +769,7 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
           const d = Math.max(m.d, t.piece.inlineBox?.descent ?? 0);
           if (a > ascent) ascent = a;
           if (d > descent) descent = d;
-          if (m.g > lineGap) lineGap = m.g;
+          if (t.piece.sizePx > sizePx) sizePx = t.piece.sizePx;
         }
         // The reference desktop app uses a break's font metrics for an otherwise empty line,
         // but a formatted break does not enlarge a line that already has text.
@@ -774,27 +778,21 @@ export const layoutCore = (input: TextBodyInput, measure: TextMeasurer): LayoutC
           const metrics = mMetrics(emptyLineBreak.piece);
           ascent = metrics.a;
           descent = metrics.d;
-          lineGap = metrics.g;
+          sizePx = emptyLineBreak.piece.sizePx;
         }
         if (ascent === 0) {
           ascent = para.fallbackSizePx * FALLBACK_ASCENT;
           descent = para.fallbackSizePx * FALLBACK_DESCENT;
-          lineGap = para.fallbackSizePx * FALLBACK_LINEGAP;
+          sizePx = para.fallbackSizePx;
         }
         const isFirst = li === 0;
-        // Bulleted hanging indent (firstIndent < 0): the reference desktop app puts the
-        // bullet at marL+indent and starts the text at marL itself, so the
-        // first line aligns with the wrapped lines. The bullet-width floor
-        // keeps a bullet wider than the hang from overlapping its text.
-        const lineLeft = bullet
-          ? Math.max(wrapLeft, firstLeft + bulletLead)
-          : (isFirst ? firstLeft : wrapLeft) + bulletLead;
+        const lineLeft = isFirst ? firstTextLeft : wrapLeft;
         const line: Line = {
           tokens: toks,
           paraIndex,
           ascent,
           descent,
-          lineGap,
+          sizePx,
           topY: cursorY,
           advance: 0,
           anchorX: lineLeft,
@@ -1185,18 +1183,14 @@ const lineText = (
 
 const topPad = (line: Line): number => {
   // Half-leading: spread (advance - (ascent+descent)) above and below the
-  // glyph box. For the natural advance this is lineGap/2.
-  const lead = line.advance - (line.ascent + line.descent);
-  return lead > 0 ? lead / 2 : 0;
+  // glyph box.
+  return (line.advance - (line.ascent + line.descent)) / 2;
 };
 
 const lineAdvance = (line: Line, para: ParaInput): number => {
-  // Natural single-line height = ascent + descent + lineGap. The measurer
-  // supplies the metric set the renderer (LibreOffice / GDI) actually uses:
-  // win metrics (ascent = usWinAscent, lineGap 0) unless the font sets
-  // USE_TYPO_METRICS, in which case typo metrics + typoLineGap. The baseline
-  // sits at lineTop + ascent.
-  const natural = line.ascent + line.descent + line.lineGap;
+  // Only an equation taller than its text spreads a line beyond single spacing.
+  const inlineHeight = line.tokens.some((t) => t.piece.inlineBox) ? line.ascent + line.descent : 0;
+  const natural = Math.max(line.sizePx * SINGLE_LINE_HEIGHT, inlineHeight);
   let adv: number;
   if (para.lineSpacing?.kind === 'pct') adv = para.lineSpacing.value * natural;
   else if (para.lineSpacing?.kind === 'pts') adv = para.lineSpacing.px;
@@ -1599,7 +1593,7 @@ const SUPER_SUB_SIZE_RATIO = 0.65;
 // source letters as smaller capitals. OOXML leaves the exact face-specific
 // scale to the renderer, so this is an explicit preview approximation rather
 // than a claim about the reference desktop app's font metrics.
-const SMALL_CAPS_LOWERCASE_RATIO = 0.8;
+export const SMALL_CAPS_LOWERCASE_RATIO = 0.8;
 const renderedSizePxOf = (p: PieceInput): number =>
   p.sizePx *
   (p.baseline !== 0 ? SUPER_SUB_SIZE_RATIO : 1) *

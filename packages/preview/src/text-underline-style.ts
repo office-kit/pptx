@@ -23,12 +23,13 @@ export function textUnderlineStyle(
 ): string {
   if (underline === undefined || underline === false || underline === 'none') return '';
   const heavy = underline === 'heavy' || String(underline).endsWith('Heavy');
-  const thickness = heavy ? ';text-decoration-thickness:0.1em' : '';
+  // The reference desktop app draws the line straight through descenders.
+  const thickness = `;text-decoration-skip-ink:none${heavy ? ';text-decoration-thickness:0.1em' : ''}`;
   const decorationColor = includeDecorationColor
     ? `;text-decoration-color:${escapeXml(color)}`
     : '';
   if (underline === 'dbl')
-    return `text-decoration:underline;text-decoration-style:double${decorationColor}`;
+    return `text-decoration:underline;text-decoration-style:double${decorationColor}${thickness}`;
   if (underline === 'wavy' || underline === 'wavyHeavy')
     return `text-decoration:underline;text-decoration-style:wavy${decorationColor}${thickness}`;
   const custom =

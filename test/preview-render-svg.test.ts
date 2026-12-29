@@ -98,13 +98,12 @@ describe('renderSlideToSvg', () => {
     expect(svg).toContain('url(#');
   });
 
-  // Scoped to the <pattern> tile's own body, not the whole SVG — counting
-  // every <path> in the document would also catch unrelated shape geometry
-  // or defs, making the assertion pass or fail for the wrong reason.
-  const pathCountInPattern = (svg: string): number => {
+  // Scoped to the <pattern> tile's own body: counting over the document would
+  // also catch unrelated shape geometry.
+  const dotsInPattern = (svg: string): number => {
     const m = /<pattern[^>]*>([\s\S]*?)<\/pattern>/.exec(svg);
     if (!m) throw new Error('no <pattern> element found');
-    return (m[1]!.match(/<path/g) ?? []).length;
+    return [...m[1]!.matchAll(/h(\d+)v1h-\d+z/g)].reduce((sum, run) => sum + Number(run[1]), 0);
   };
 
   it('pattern fill emits a <pattern> def that the shape references', async () => {
@@ -120,9 +119,8 @@ describe('renderSlideToSvg', () => {
     const svg = renderSlideToSvg(pres, slide);
     expect(countTags(svg, 'pattern')).toBeGreaterThan(0);
     expect(svg).toContain('url(#');
-    // pct50 is LibreOffice's substitution for this fill: a dense 45°/135°
-    // crosshatch (two diagonal <path> line families), not a dot/checker screen.
-    expect(pathCountInPattern(svg)).toBe(2);
+    // pct50 is a checkerboard: half of the 8 × 8 tile.
+    expect(dotsInPattern(svg)).toBe(32);
   });
 
   it('pattern fill density scales with the pct preset', async () => {
@@ -138,19 +136,9 @@ describe('renderSlideToSvg', () => {
       setShapePatternFill(shape, { preset, foreground: '#000000', background: '#FFFFFF' });
       return renderSlideToSvg(pres, slide);
     };
-    const tileSize = (svg: string): number => {
-      const m = /<pattern[^>]*\bwidth="([\d.]+)"/.exec(svg);
-      if (!m) throw new Error('no <pattern> tile found');
-      return Number(m[1]);
-    };
-    const svg5 = await render('pct5');
-    const svg50 = await render('pct50');
-    // Below ~30% density: a single sparse diagonal hatch. At/above it: a full
-    // crosshatch with a tighter pitch — both the direction count and the tile
-    // (pitch) shrink as density rises.
-    expect(pathCountInPattern(svg5)).toBe(1);
-    expect(pathCountInPattern(svg50)).toBe(2);
-    expect(tileSize(svg50)).toBeLessThan(tileSize(svg5));
+    const presets = ['pct5', 'pct25', 'pct50', 'pct75', 'pct90'] as const;
+    const dots = await Promise.all(presets.map(async (p) => dotsInPattern(await render(p))));
+    expect(dots).toEqual([2, 16, 32, 56, 62]);
   });
 
   it('foreignObject mode wraps text body in <foreignObject>', async () => {
@@ -187,7 +175,7 @@ describe('renderSlideToSvg', () => {
     expect(svg).not.toContain('text-decoration:underline line-through');
     // A nested inner span carries just the wavy underline.
     expect(svg).toContain(
-      '<span style="text-decoration:underline;text-decoration-style:wavy">both</span>',
+      '<span style="text-decoration:underline;text-decoration-style:wavy;text-decoration-skip-ink:none">both</span>',
     );
   });
 
@@ -226,7 +214,7 @@ describe('renderSlideToSvg', () => {
     setShapeRunFormat(box, 0, 0, { underline: 'words' });
     const svg = renderSlideToSvg(pres, slide, { textLayout: 'foreignObject' });
     expect(svg).toContain(
-      '<span style="text-decoration:underline">one</span> <span style="text-decoration:underline">two</span>',
+      '<span style="text-decoration:underline;text-decoration-skip-ink:none">one</span> <span style="text-decoration:underline;text-decoration-skip-ink:none">two</span>',
     );
   });
 
@@ -421,43 +409,33 @@ describe('renderSlideToSvg', () => {
   });
 
   it('diagonal connector requiring both flips keeps its authored direction', async () => {
-    // from is below-and-right of to, so addSlideLine's connector builder sets
-    // both flip.horizontal and flip.vertical to encode the diagonal as
-    // x1/y1/x2/y2 swaps (see connector-builder.ts). renderShape's shared
-    // `transform` string separately carries a flip translate+scale for
-    // shapes/pictures — appending that same string to a connector would
-    // double-apply the flip and reverse the line back to the opposite
-    // diagonal, landing any arrowhead away from its target.
+    // from is below-and-right of to, so addSlideLine stores the box with both
+    // flips set. The path runs from the box's own top left corner and the flip
+    // transform turns it round, so its start lands on `from`.
     const { pres, slide } = await blankSlide();
     addSlideLine(slide, {
       from: { x: inches(7), y: inches(5) },
       to: { x: inches(2), y: inches(1) },
     });
     const svg = renderSlideToSvg(pres, slide);
-    const m = /<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"[^>]*\/>/.exec(svg);
-    if (!m) throw new Error('no <line> element found');
-    const [x1, y1, x2, y2] = m.slice(1).map(Number);
-    expect(x1).toBeCloseTo(7 * 96, 0); // 96 CSS px/inch at 96 DPI
-    expect(y1).toBeCloseTo(5 * 96, 0);
-    expect(x2).toBeCloseTo(2 * 96, 0);
-    expect(y2).toBeCloseTo(1 * 96, 0);
-    // No rotation is set, so the (rotation-only) connector transform must be
-    // absent — if it carried the flip too, the line would still assert x1/y1
-    // as the raw (pre-transform) numbers above but render reversed on screen.
-    expect(m[0]).not.toContain('transform=');
+    expect(svg).toContain('d="M192.00,96.00 L672.00,480.00"');
+    expect(svg).toContain(
+      'transform="translate(864.00 0) scale(-1 1) translate(0 576.00) scale(1 -1)"',
+    );
   });
 
-  it('line connector with arrow head: emits a <marker> def', async () => {
+  it('draws an arrow head at its end of the line and stops the stroke inside it', async () => {
     const { pres, slide } = await blankSlide();
     const line = addSlideLine(slide, {
       from: { x: inches(1), y: inches(2) },
       to: { x: inches(4), y: inches(2) },
-      // A solid stroke color is required for the renderer to emit marker defs.
       color: '#000000',
     });
     setShapeStrokeArrow(line, 'head', { type: 'triangle' });
     const svg = renderSlideToSvg(pres, slide);
-    expect(countTags(svg, 'marker')).toBeGreaterThan(0);
+    // A thin line's head is sized as if the line were 2pt wide.
+    expect(svg).toContain('<path d="M96.00,192.00 L104.00,196.00 L104.00,188.00 Z" fill="#000000"');
+    expect(svg).toContain('d="M103.60,192.00 L384.00,192.00"');
   });
 
   it('setShapeRotation: rotate(...) transform present in output', async () => {

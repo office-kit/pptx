@@ -27,7 +27,7 @@
   let selection = { start: 0, end: 0 };
   let rendered = '';
   let renderedZoom = 0;
-  const previewFontFallback = 'Calibri, "Helvetica Neue", Arial, sans-serif';
+  const previewFontFallback = 'Calibri, Carlito, "Helvetica Neue", Arial, sans-serif';
   export function getSelection() { return element && activeElementOf(element) === element ? richTextSelection(element) ?? selection : selection; }
   export function setSelectionRange(start: number, end: number) {
     selection = { start, end };
@@ -140,14 +140,17 @@
 
   .inline-edit :global([data-list-marker]::before) {
     content: attr(data-list-marker);
-    display: inline;
+    display: inline-block;
+    min-inline-size: var(--marker-width, 0);
+    text-indent: 0;
+    text-align: start;
+    text-align-last: start;
     white-space: pre;
     font-size: var(--marker-size, inherit);
     font-family: var(--marker-font, var(--ok-font));
     color: var(--marker-color, inherit);
-    line-height: var(--marker-line-height, normal);
+    line-height: 0;
     vertical-align: baseline;
-    margin-inline-end: var(--marker-margin, 0.4em);
     user-select: none;
   }
 </style>

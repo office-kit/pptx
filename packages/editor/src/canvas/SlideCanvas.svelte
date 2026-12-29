@@ -26,7 +26,6 @@
   import { copyTextRange, parseTextClipboard, TEXT_CLIPBOARD_TYPE } from '../core/text-clipboard.ts';
   import { projectTextEdits, replayTextEdits, type TextEdit } from '../core/text-edit-preview.ts';
   import { renderTextEffectsSvg, resolveTextBodyRect, shapeAutoFitScale, shapeTextAnchorOffset, shapeTextRect, textColumnsStyle, verticalTextStyle } from '@office-kit/pptx-preview';
-  import { shapeTextDefaults } from '../core/text-layout-defaults.ts';
   import { inlineTextHtml } from '../core/inline-text-html.ts';
   import { paragraphsInTextRange } from '../core/paragraph-selection.ts';
   import RichTextInput from '../ui/RichTextInput.svelte';
@@ -940,7 +939,16 @@
 
   const editBox = $derived.by(() => {
     const box = boxes.find(b => b.id === editing?.id);
-    if (!box || !editing?.cell) return box;
+    if (!box) return box;
+    if (!editing?.cell) {
+      if (!box.rotation || !getShapeBodyPrEffective(doc.pres, box.shape).upright) return box;
+      // Upright text is laid out in the level box the turned shape covers.
+      const turn = ((box.rotation % 180) + 180) % 180;
+      if (turn < 45 || turn >= 135) return { ...box, rotation: 0, upright: true };
+      const width = box.height * stageH / stageW;
+      const height = box.width * stageW / stageH;
+      return { ...box, rotation: 0, upright: true, width, height, left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2 };
+    }
     const cell = tableCellBoxes(box.shape).find(c => c.row === editing?.cell?.row && c.col === editing?.cell?.col);
     if (!cell) return undefined;
     const flip = getShapeFlip(box.shape);
@@ -990,9 +998,7 @@
 
     const [a, b, c, d] = scope.matrix;
     const reflected = a * d - b * c < 0;
-    const rotation = box.rotation + (getShapeFlip(box.shape)?.vertical ? 180 : 0);
-    // Table glyphs follow ancestor scaling; only their reflection is cancelled.
-    if (editing?.cell) return `${layoutBox(1, 1)} transform:rotate(${rotation}deg) scale(${reflected ? -zoom : zoom},${zoom}); transform-origin:center;`;
+    const rotation = box.rotation + (!('upright' in box) && getShapeFlip(box.shape)?.vertical ? 180 : 0);
     const { x: sx, y: sy } = scope.textScale;
     if (!sx || !sy) return base;
     // Match the preview's text layout: expand the layout box, cancel ancestor
@@ -1010,14 +1016,14 @@
     const margins = target ? getTableCellMargins(target) : body!.margins;
     const anchor = target
       ? getTableCellAnchor(target) ?? 'top'
-      : body!.anchor ?? shapeTextDefaults(shape).anchor;
+      : body!.anchor ?? 'top';
     let insets = { top: margins.top ?? 45720, right: margins.right ?? 91440, bottom: margins.bottom ?? 45720, left: margins.left ?? 91440 };
     if (!target && editBox && scope) {
       const w = editBox.width / 100 * metrics.widthEmu * scope.textScale.x;
       const h = editBox.height / 100 * metrics.heightEmu * scope.textScale.y;
       // Same rect the renderer lays text into, so the caret sits where the
       // glyphs will.
-      const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape));
+      const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape, { w, h }));
       insets = { left: rect.x, top: rect.y, right: w - rect.x - rect.w, bottom: h - rect.y - rect.h };
     }
     // The body turn is applied around the inner rectangle below. Keep the
@@ -1035,7 +1041,8 @@
     // moves beyond the shape. `pre` preserves explicit paragraph separators.
     const wrapping = body?.wrap === 'none' ? ' white-space:pre; overflow:visible;' : '';
     // Block alignment keeps literal paragraph separators and selection offsets intact.
-    return `padding:${padding}; align-content:${anchor === 'top' ? 'start' : anchor === 'bottom' ? 'safe end' : 'safe center'};${vertical ? ` ${vertical};` : ''}${columns ? ` ${columns};` : ''}${wrapping}`;
+    // Columns fill in turn, as painted, rather than evening out.
+    return `padding:${padding}; align-content:${anchor === 'top' ? 'start' : anchor === 'bottom' ? 'safe end' : 'safe center'};${vertical ? ` ${vertical};` : ''}${columns ? ` ${columns}; column-fill:auto;` : ''}${wrapping}`;
   });
 
   // The half turn for bottom-to-top text in a shape body or table cell.
@@ -1087,11 +1094,9 @@
     const box = editBox;
     const slide = doc.currentSlide;
     if (!shape || !box || !slide || !scope) return '';
-    // Table-cell editing keeps the ancestor group scale on the editing shell;
-    // the surrounding scope overlay applies that transform once. Shape text
-    // cancels it in textInputStyle, so its effects layout must include the
-    // scale, while table cells must stay in the unscaled local box.
-    const groupScale = editing?.cell ? { x: 1, y: 1 } : scope.textScale;
+    // textInputStyle cancels the ancestor group scale, so the effects are laid
+    // out at the size the text ends up.
+    const groupScale = scope.textScale;
     const bounds = {
       w: box.width / 100 * metrics.widthEmu * groupScale.x,
       h: box.height / 100 * metrics.heightEmu * groupScale.y,
@@ -1125,7 +1130,7 @@
       bottom: margins.bottom ?? 45720,
       left: margins.left ?? 91440,
     };
-    const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape));
+    const rect = resolveTextBodyRect({ x: 0, y: 0, w, h }, insets, shapeTextRect(shape, { w, h }));
     const originX = `${(rect.x + rect.w / 2) / w * 100}%`;
     const originY = `${(rect.y + rect.h / 2) / h * 100}%`;
     return `position:absolute; inset:0; transform:rotate(${bodyRotation + textBodyTurn}deg) ${textAnchorTranslation}; transform-origin:${originX} ${originY};`;
@@ -1181,7 +1186,7 @@
     doc.version;
     const target = pendingTextShape ? inlineParagraphTarget(pendingTextShape) : null;
     const properties = target?.indices.map(index => getParagraphPropertiesEffective(doc.pres, target.shape, index)) ?? [];
-    const defaultAlign = pendingTextShape && !editing?.cell ? shapeTextDefaults(pendingTextShape).align : 'left';
+    const defaultAlign = 'left' as const;
     function common(read: (p: typeof properties[number]) => string) {
       const values = properties.map(read);
       return values.every(value => value === values[0]) ? values[0] ?? '' : '';

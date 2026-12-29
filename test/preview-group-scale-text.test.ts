@@ -67,13 +67,13 @@ describe('renderSlideToSvg: group scale and child text', () => {
     expect(fontSizesIn(groupedSvg)).toEqual(fontSizesIn(plainSvg));
   });
 
-  it('cancels the group scale over the text so glyphs stay undistorted', async () => {
+  it('draws the children in place instead of scaling them', async () => {
     const { pres, slide } = await deckWith({ group: true });
     const svg = renderSlideToSvg(pres, slide);
 
-    // The group halves its children vertically; the text carries the inverse.
-    expect(svg).toContain('scale(1.000000 0.500000)');
-    expect(svg).toContain('<g transform="scale(1.000000 2.000000)">');
+    // A scale transform would distort glyphs, outlines and pattern dots, none
+    // of which the reference desktop app stretches with the group.
+    expect(svg).not.toContain('scale(');
   });
 
   it('lays the text out in the group-scaled rect', async () => {

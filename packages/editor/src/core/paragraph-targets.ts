@@ -11,7 +11,6 @@ import {
 } from '@office-kit/pptx';
 import type { EditorController } from './controller.svelte.ts';
 import { tableCellsInRange, tableSelectionBlock } from './table-selection.ts';
-import { shapeTextDefaults } from './text-layout-defaults.ts';
 import { t } from '../i18n/i18n.svelte.ts';
 
 export type ParagraphEdit = (
@@ -55,7 +54,7 @@ function selectionParagraphs(editor: EditorController): ParagraphTarget[] {
     Array.from({ length: getShapeParagraphCount(shape) }, (_, index) => ({
       shape,
       index,
-      defaultAlign: shapeTextDefaults(shape).align,
+      defaultAlign: 'left' as const,
     })),
   );
 }

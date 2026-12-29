@@ -11,7 +11,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import type { Manifest } from './manifest.ts';
 import { comparisonPage, type PageJob, type PageResult } from './page.ts';
@@ -74,18 +74,17 @@ const rasterizeReference = async (n: number): Promise<Uint8Array> => {
   return readFileSync(target);
 };
 
-// Rendering happens in a child process so `--watch` picks up a rebuilt package.
-const renderAll = async (): Promise<Map<number, string>> => {
-  const { stdout } = await run(
-    process.execPath,
-    [
-      join(import.meta.dirname, 'render-svg.ts'),
-      join(dir, 'fuzz.pptx'),
-      [...selected.keys()].join(','),
-    ],
-    { maxBuffer: 1024 ** 3 },
-  );
-  return new Map(JSON.parse(stdout) as [number, string][]);
+// The page runs the built packages, so with `--watch` a reload picks up a rebuild.
+const repo = resolve(import.meta.dirname, '../../..');
+const MODULES: Readonly<Record<string, string>> = {
+  '/module/pptx/': join(repo, 'dist'),
+  '/module/preview/': join(repo, 'packages/preview/dist'),
+  '/module/fflate/': join(repo, 'node_modules/fflate/esm'),
+};
+const IMPORTS = {
+  '@office-kit/pptx': '/module/pptx/index.js',
+  '@office-kit/pptx-preview': '/module/preview/index.js',
+  fflate: '/module/fflate/browser.js',
 };
 
 const readBody = async (request: IncomingMessage): Promise<string> => {
@@ -107,19 +106,23 @@ const finish = (results: CellResult[]): void => {
   console.log(`${lines.join('\n')}\nreport: ${join(dir, 'report.html')}`);
 };
 
-let svgs = new Map<number, string>();
 let results: CellResult[] = [];
 
 const server = createServer((request, response) => {
   const handle = async (): Promise<void> => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     const number = Number(path.split('/')[2]);
+    const moduleRoot = Object.keys(MODULES).find((root) => path.startsWith(root));
     if (path === '/') {
-      svgs = await renderAll();
       results = [];
-      response.setHeader('content-type', 'text/html').end(comparisonPage(jobs, raster));
-    } else if (path.startsWith('/svg/')) {
-      response.end(svgs.get(number));
+      response.setHeader('content-type', 'text/html').end(comparisonPage(jobs, raster, IMPORTS));
+    } else if (path === '/deck') {
+      response.end(readFileSync(join(dir, 'fuzz.pptx')));
+    } else if (moduleRoot !== undefined) {
+      response
+        .setHeader('content-type', 'text/javascript')
+        .setHeader('cache-control', 'no-store')
+        .end(readFileSync(join(MODULES[moduleRoot]!, basename(path))));
     } else if (path.startsWith('/reference/')) {
       response.setHeader('content-type', 'image/png').end(await rasterizeReference(number));
     } else if (path === '/result') {
