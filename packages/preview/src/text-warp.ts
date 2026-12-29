@@ -149,10 +149,13 @@ const FOLLOWED: Readonly<Record<string, { readonly start: number; readonly sweep
   textArchUp: { start: 180, sweep: 180 },
   textArchDown: { start: 180, sweep: -180 },
   textCircle: { start: 180, sweep: 360 },
+  // Its first line; the others run across the middle and along the bottom.
+  textButton: { start: 180, sweep: 180 },
 };
 
-export const isDrawableWarp = (warp: TextWarp): boolean =>
-  Object.hasOwn(ENVELOPES, warp.preset) || Object.hasOwn(FOLLOWED, warp.preset);
+export const isDrawableWarp = (warp: TextWarp, paragraphs: number): boolean =>
+  Object.hasOwn(ENVELOPES, warp.preset) ||
+  (Object.hasOwn(FOLLOWED, warp.preset) && (warp.preset !== 'textButton' || paragraphs === 1));
 
 interface Glyph {
   readonly text: string;

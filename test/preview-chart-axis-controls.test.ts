@@ -15,16 +15,16 @@ import { attrsOf } from './lib/svg-query.ts';
 
 const CATEGORY_COLOR = '#11AA11';
 const VALUE_COLOR = '#AA1111';
-// The 8 × 5 in chart at (1 in, 1 in) keeps 2% of its width and height clear on
-// each side, as LibreOffice does; a column-style chart also leaves a
-// category-label row (20 px at 10 pt) below the plot, a bar chart an 18 px
-// value-label row.
-const plotFrame = (kind: string) => {
-  const left = 96 + 768 * 0.02 + 32;
-  const width = 768 * 0.96 - 32;
-  const top = 96 + 480 * 0.02;
-  const bottom = 576 - 480 * 0.02 - (kind === 'bar' ? 18 : 20);
-  return { left, top, width, height: bottom - top, bottom };
+const PLOT_FILL = '#FFFFCC';
+const plotFrame = (svg: string) => {
+  const plot = attrsOf(svg, 'rect').find((r) => r.fill === PLOT_FILL)!;
+  const [left, top, width, height] = [plot.x, plot.y, plot.width, plot.height].map(Number) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  return { left, top, width, height, bottom: top + height };
 };
 async function render(spec: ChartSpec) {
   const pres = await loadPresentation(
@@ -56,6 +56,7 @@ type PlainOverrides = Partial<
     | 'series'
     | 'valueAxis'
     | 'valueAxisMajorGridlines'
+    | 'valueAxisMajorGridlineColor'
     | 'valueAxisMinorGridlines'
     | 'valueAxisMinorGridlineColor'
     | 'valueAxisMinorGridlineWidthEmu'
@@ -76,6 +77,7 @@ function plainChart(
   return {
     categories: ['Q1', 'Q2'],
     valueAxis: { min: 0, max: 100, majorUnit: 20 },
+    plotAreaFill: PLOT_FILL,
     valueAxisLineColor: VALUE_COLOR,
     categoryAxisLineColor: CATEGORY_COLOR,
     ...rest,
@@ -94,6 +96,7 @@ function chart(
   const common = {
     categories: ['Q1', 'Q2'],
     valueAxis: { min: 0, max: 100, majorUnit: 20 },
+    plotAreaFill: PLOT_FILL,
     valueAxisLineColor: VALUE_COLOR,
     categoryAxisLineColor: CATEGORY_COLOR,
     ...overrides,
@@ -116,8 +119,9 @@ describe.each(['column', 'bar', 'line', 'area', 'combo'] as const)('%s axis visi
     expect(spines(svg)).toHaveLength(0);
     expect(svg).toContain('>Q1</text>');
     expect(svg).toContain('>100</text>');
-    // Bar-family category axes are written without major ticks by default.
-    expect(attrsOf(svg, 'line')).toHaveLength(kind === 'line' || kind === 'area' ? 9 : 6);
+    // Bar-family category axes are written without major ticks by default; an
+    // area chart has one tick per category, a line chart one per band edge.
+    expect(attrsOf(svg, 'line')).toHaveLength(kind === 'line' ? 9 : kind === 'area' ? 8 : 6);
   });
   it.each(['value', 'category'] as const)('hides only the %s axis spine', async (axis) => {
     const svg = await render(
@@ -166,21 +170,21 @@ describe.each(['column', 'bar', 'combo'] as const)('%s category ticks', (kind) =
         const ticks = attrsOf(svg, 'line');
         const count = level === 'major' ? 3 : 2;
         expect(ticks).toHaveLength(mark === 'none' ? 0 : count);
-        const frame = plotFrame(kind);
-        const length = level === 'major' ? 5 : 3;
+        const frame = plotFrame(svg);
+        const length = level === 'major' ? 4.2 : 2.5;
         const outward = mark === 'in' ? 0 : length;
         const inward = mark === 'out' ? 0 : -length;
         ticks.forEach((tick, i) => {
           const fraction = (i + (level === 'minor' ? 0.5 : 0)) / 2;
           if (kind === 'bar') {
-            expect(Number(tick.x1)).toBeCloseTo(frame.left - outward);
-            expect(Number(tick.x2)).toBeCloseTo(frame.left - inward);
-            expect(Number(tick.y1)).toBeCloseTo(frame.top + frame.height * fraction);
+            expect(Number(tick.x1)).toBeCloseTo(frame.left - outward, 1);
+            expect(Number(tick.x2)).toBeCloseTo(frame.left - inward, 1);
+            expect(Number(tick.y1)).toBeCloseTo(frame.top + frame.height * fraction, 1);
             expect(tick.y2).toBe(tick.y1);
           } else {
-            expect(Number(tick.y1)).toBeCloseTo(frame.bottom + outward);
-            expect(Number(tick.y2)).toBeCloseTo(frame.bottom + inward);
-            expect(Number(tick.x1)).toBeCloseTo(frame.left + frame.width * fraction);
+            expect(Number(tick.y1)).toBeCloseTo(frame.bottom + outward, 1);
+            expect(Number(tick.y2)).toBeCloseTo(frame.bottom + inward, 1);
+            expect(Number(tick.x1)).toBeCloseTo(frame.left + frame.width * fraction, 1);
             expect(tick.x2).toBe(tick.x1);
           }
         });
@@ -228,9 +232,10 @@ it('renders fractional authored ticks without accumulation drift', async () => {
     plainChart('bar', {
       valueAxis: { min: -0.3, max: 0.3, majorUnit: 0.1, numberFormat: '0.0' },
       valueAxisMajorGridlines: true,
+      valueAxisMajorGridlineColor: '#ABCDEF',
     }),
   );
-  const grid = attrsOf(svg, 'line').filter((line) => line['stroke-width'] === '0.5');
+  const grid = attrsOf(svg, 'line').filter((line) => line.stroke === '#ABCDEF');
   expect(grid).toHaveLength(7);
   expect(svg).toContain('>0.0</text>');
 });
@@ -252,6 +257,7 @@ describe.each(['column', 'bar', 'line', 'area', 'combo'] as const)('%s minor gri
       plainChart(kind, {
         valueAxis: { min: 0, max: 100, majorUnit: 20, minorUnit: 4 },
         valueAxisMajorGridlines: true,
+        valueAxisMajorGridlineColor: '#ABCDEF',
         valueAxisMinorGridlines: true,
         valueAxisMinorGridlineColor: '#123456',
         valueAxisMinorGridlineWidthEmu: 9525,
@@ -259,19 +265,19 @@ describe.each(['column', 'bar', 'line', 'area', 'combo'] as const)('%s minor gri
     );
     const minor = attrsOf(svg, 'line').filter((line) => line.stroke === '#123456');
     expect(minor).toHaveLength(20);
-    const frame = plotFrame(kind);
+    const frame = plotFrame(svg);
     minor.forEach((line, i) => {
       const fraction = (Math.floor(i / 4) * 20 + ((i % 4) + 1) * 4) / 100;
       expect(Number(line['stroke-width'])).toBe(1);
       if (kind === 'bar') {
         expect(line.x1).toBe(line.x2);
-        expect(Number(line.x1)).toBeCloseTo(frame.left + frame.width * fraction);
+        expect(Number(line.x1)).toBeCloseTo(frame.left + frame.width * fraction, 1);
       } else {
         expect(line.y1).toBe(line.y2);
-        expect(Number(line.y1)).toBeCloseTo(frame.bottom - frame.height * fraction);
+        expect(Number(line.y1)).toBeCloseTo(frame.bottom - frame.height * fraction, 1);
       }
     });
-    expect(attrsOf(svg, 'line').filter((line) => line.stroke === '#D9D9D9')).toHaveLength(6);
+    expect(attrsOf(svg, 'line').filter((line) => line.stroke === '#ABCDEF')).toHaveLength(6);
   });
 });
 

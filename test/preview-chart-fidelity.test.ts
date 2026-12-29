@@ -159,15 +159,15 @@ describe('chart fidelity vs the reference desktop app', () => {
   });
 
   it('keeps zero out of a narrow automatic range on the primary axis', async () => {
-    // 90 is above 5/6 of 100, so the automatic minimum is not zero: 89.5–100.5
-    // after padding, rounded out to the step of 2.
+    // The data spans less than 1/6 of its maximum, so the automatic minimum is
+    // not zero but half the range below the data: 85, rounded out to the step of 2.
     const svg = await renderChart({
       kind: 'line',
       categories: ['A', 'B', 'C'],
       series: [{ name: 'S', values: [90, 95, 100] }],
     });
     const labels = numericLabels(svg);
-    expect(Math.min(...labels)).toBe(88);
+    expect(Math.min(...labels)).toBe(84);
     expect(Math.max(...labels)).toBe(102);
   });
 
@@ -275,7 +275,7 @@ describe('chart fidelity vs the reference desktop app', () => {
     expect(svg).not.toMatch(/<circle[^>]*fill="#112233"/);
   });
 
-  it('strokes the series line in lineColor and keeps plain markers unstroked', async () => {
+  it('strokes the series line in lineColor and outlines plain markers in their own color', async () => {
     const svg = await renderChart({
       kind: 'line',
       categories: ['A', 'B'],
@@ -291,8 +291,8 @@ describe('chart fidelity vs the reference desktop app', () => {
     });
     expect(svg).toMatch(/<path[^>]*fill="none" stroke="#00AA00"/);
     expect(svg).not.toMatch(/<path[^>]*fill="none" stroke="#112233"/);
-    // No authored marker colors: the marker takes the series color, no outline.
-    expect(svg).toMatch(/<circle[^>]*fill="#112233"\/>/);
+    // No authored marker colors: the marker takes the series color.
+    expect(svg).toMatch(/<circle[^>]*fill="#112233" stroke="#112233"/);
   });
 
   it('uses the automatic marker rotation across series (not all circles)', async () => {

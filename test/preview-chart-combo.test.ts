@@ -58,8 +58,8 @@ describe('preview: combo charts', () => {
   });
 
   it('auto-scales a narrow secondary range away from zero', async () => {
-    // Rates 50–53.4%: the data's minimum is above 5/6 of its maximum, so the
-    // automatic axis is 49–54 rather than 0–60 (which flattens the line).
+    // Rates 50–53.4%: the data spans less than 1/6 of its maximum, so the
+    // automatic axis is 48–54 rather than 0–60 (which flattens the line).
     const svg = await renderChart({
       kind: 'column',
       categories: ['4月', '5月', '6月', '7月', '8月', '9月'],
@@ -78,7 +78,7 @@ describe('preview: combo charts', () => {
     const secondaryLabels = [
       ...svg.matchAll(/<text[^>]*text-anchor="start"[^>]*>\s*([^<]*?)\s*<\/text>/g),
     ].map((m) => m[1]);
-    expect(secondaryLabels).toEqual(['49', '50', '51', '52', '53', '54']);
+    expect(secondaryLabels).toEqual(['48', '49', '50', '51', '52', '53', '54']);
     // Both spines are drawn: one on each plot edge, not two on the left.
     const spineXs = [
       ...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#000000"/g),

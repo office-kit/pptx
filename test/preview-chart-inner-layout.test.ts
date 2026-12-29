@@ -77,17 +77,12 @@ describe('manual inner chart layout', () => {
       expect(Number(rect.height)).toBeGreaterThanOrEqual(0);
     }
   });
-  it.each([undefined, 'outer' as const])(
-    'retains automatic gutters for %s layout',
-    async (target) => {
-      const svg = await render({
-        ...base,
-        ...(target ? { plotAreaLayout: { target, x: 0.2, y: 0.2, w: 0.6, h: 0.6 } } : {}),
-      });
-      const plot = attrsOf(svg, 'rect').find((r) => r.fill === '#FFFFCC')!;
-      expect([plot.x, plot.y, plot.width, plot.height].map(Number)).toEqual([
-        143.36, 105.6, 705.28, 440.8,
-      ]);
-    },
-  );
+  it('retains automatic gutters for outer layout', async () => {
+    const plotOf = (svg: string) => attrsOf(svg, 'rect').find((r) => r.fill === '#FFFFCC');
+    const outer = await render({
+      ...base,
+      plotAreaLayout: { target: 'outer', x: 0.2, y: 0.2, w: 0.6, h: 0.6 },
+    });
+    expect(plotOf(outer)).toEqual(plotOf(await render(base)));
+  });
 });

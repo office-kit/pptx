@@ -351,11 +351,9 @@ describe('renderSlideToSvg', () => {
     expect(countTags(svg, 'rect')).toBeGreaterThanOrEqual(7);
   });
 
-  it('overlapping (non-stacked) area chart: first-authored series paints on top, fill AND stroke', async () => {
-    // The reference desktop app and LibreOffice always keep the first-authored series in front
-    // for an overlapping area chart, so a taller front series fully occludes
-    // a shorter one behind it — both its fill AND its outline stroke, since
-    // each series paints as one atomic unit back-to-front.
+  it('overlapping (non-stacked) area chart: later series paint on top, without outlines', async () => {
+    // The reference desktop app paints an overlapping area chart in authored
+    // order, so a later series covers an earlier one.
     const { pres, slide } = await blankSlide();
     addSlideChart(slide, {
       x: inches(1),
@@ -377,14 +375,8 @@ describe('renderSlideToSvg', () => {
         /<path d="M[^"]*" fill="(#\w+)" stroke="none"\/>|<path d="M[^"]*" fill="none" stroke="(#\w+)"/g,
       ),
     ].map((m) => (m[1] ? `fill:${m[1]}` : `stroke:${m[2]}`));
-    // Later elements paint on top in SVG. Both the fill and the stroke of the
-    // first-authored series (#2E75B6) must be last (topmost) in each pair.
-    expect(paintOrder).toEqual([
-      'fill:#C00000',
-      'fill:#2E75B6',
-      'stroke:#C00000',
-      'stroke:#2E75B6',
-    ]);
+    // Later elements paint on top in SVG.
+    expect(paintOrder).toEqual(['fill:#2E75B6', 'fill:#C00000']);
   });
 
   it('bar chart: renders plot geometry and carries no data-pptx-fallback', async () => {

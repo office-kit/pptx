@@ -37,7 +37,7 @@ describe.each(['stacked', 'percentStacked'] as const)('%s line markers', (groupi
       ],
     });
     const circles = attrsOf(svg, 'circle').filter(
-      (circle) => circle.fill === '#123456' && circle.r === '6.00',
+      (circle) => circle.fill === '#123456' && circle.r === '8.00',
     );
     expect(circles).toHaveLength(3);
     const path = attrsOf(svg, 'path').find((path) => path.stroke === '#123456');

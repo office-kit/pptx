@@ -198,9 +198,7 @@ import {
   EAST_ASIAN_CHAR,
   graphemesOf,
   SMALL_CAPS_LOWERCASE_RATIO,
-  SANS,
   type BulletInput,
-  type FontSpec,
   type ColumnLayout,
   type ParaInput,
   type PieceInput,
@@ -216,6 +214,14 @@ import {
 } from './text-layout.ts';
 import { browserTextMeasurer } from './browser-measure.ts';
 import { isDrawableWarp, warpedTextSvg } from './text-warp.ts';
+import {
+  autoScale,
+  axisTicks,
+  formatChartNumber,
+  intervalTicks,
+  type ScaleInput,
+  type ValueScale,
+} from './chart-scale.ts';
 import { textBevelOf } from './text-bevel.ts';
 import { bevelFilterPrimitives, cameraTransform } from './shape-3d.ts';
 import { safeLinkHref } from './link-href.ts';
@@ -2807,7 +2813,7 @@ const renderTextBody = (
   // or right/center/decimal alignment. Use the shared layout for these bodies,
   // and for equations, which only the SVG engine draws.
   const warp = getShapeTextWarp(shape);
-  const warped = warp !== null && isDrawableWarp(warp);
+  const warped = warp !== null && isDrawableWarp(warp, paraData.length);
   if (ctx.mode === 'svg' || customTabs || warped || paraData.some(hasMath)) {
     const svgLineScale = 1 - (authoredAutofit?.lnSpcReduction ?? 0);
     const svgVert = verticalLayoutOf(effectiveBody.vert ?? getShapeTextDirection(shape));
@@ -3146,11 +3152,93 @@ const accentSequence = (theme: PresentationTheme | null): string[] => {
   return hexes.length > 0 ? hexes : fallbacks;
 };
 
-// The reference desktop app's stock chart-title size when the deck authors no explicit size.
-const DEFAULT_CHART_TITLE_PT = 13;
+// Chart text sizes, colour and strokes of a chart that authors none and has no
+// `<c:style>` part, measured from the reference desktop app: 10 pt theme body
+// text in black (titles bold), 0.75 pt black axes and gridlines, 2.25 pt series
+// lines and 7 pt markers.
+const DEFAULT_CHART_TEXT_PT = 10;
+const DEFAULT_CHART_COLOR = '#000000';
+const DEFAULT_CHART_STROKE_PX = 0.75 * PX_PER_PT;
+const DEFAULT_SERIES_LINE_PX = 2.25 * PX_PER_PT;
+const DEFAULT_MARKER_PT = 7;
 
-// Project EMU bounds → CSS-px chart frame. Title and legend get fixed
-// vertical strips; the plot area takes whatever's left.
+// Line box of the bundled sans substitute (Carlito: win ascent 0.952 em,
+// descent 0.269 em): where a label's baseline sits from its box edges.
+const LABEL_ASCENT_RATIO = 0.952;
+const LABEL_DESCENT_RATIO = 0.269;
+const LABEL_LINE_RATIO = LABEL_ASCENT_RATIO + LABEL_DESCENT_RATIO;
+// The East Asian faces the reference desktop app substitutes have a taller line box.
+const CJK_LABEL_LINE_RATIO = 1.665;
+
+const FULLWIDTH_CHAR_PATTERN =
+  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u;
+
+const chartFontPx = (style: ChartTextStyle | undefined): number =>
+  (style?.sizePt ?? DEFAULT_CHART_TEXT_PT) * PX_PER_PT;
+
+const chartLinePx = (style: ChartTextStyle | undefined, texts: ReadonlyArray<string>): number =>
+  chartFontPx(style) *
+  (texts.some((text) => FULLWIDTH_CHAR_PATTERN.test(text))
+    ? CJK_LABEL_LINE_RATIO
+    : LABEL_LINE_RATIO);
+
+// Titles are bold unless the deck says otherwise; every other chart text is regular.
+const chartTitleStyle = (style: ChartTextStyle | undefined): ChartTextStyle => ({
+  ...style,
+  bold: style?.bold ?? true,
+});
+
+// The font family is set once on the chart's root group.
+const chartTextAttrs = (style: ChartTextStyle | undefined, sizePx = chartFontPx(style)): string => {
+  const weight = style?.bold ? ' font-weight="600"' : '';
+  const italic = style?.italic ? ' font-style="italic"' : '';
+  return `font-size="${sizePx.toFixed(1)}" fill="${style?.color ?? DEFAULT_CHART_COLOR}"${weight}${italic}`;
+};
+
+interface ChartFont {
+  /** `font-family` attribute value. */
+  readonly family: string;
+  readonly width: (text: string, style: ChartTextStyle | undefined) => number;
+}
+
+const chartFont = (ctx: LayoutCtx, themeFace: string | null): ChartFont => {
+  const browser = ctx.mode === 'foreignObject';
+  const measure = browser ? (browserTextMeasurer() ?? ctx.measure) : ctx.measure;
+  const family = ctx.resolveFamily(themeFace);
+  return {
+    family: escapeXml(browser ? browserFontFamily(themeFace) : cssFamilyName(family)),
+    width: (text, style) =>
+      measure(text, {
+        family: browser ? (themeFace ?? family) : family,
+        sizePx: chartFontPx(style),
+        bold: style?.bold === true,
+        italic: style?.italic === true,
+        letterSpacingPx: 0,
+      }).widthPx,
+  };
+};
+
+type LegendPosition = 'r' | 't' | 'b' | 'l' | 'tr';
+
+interface LegendEntry {
+  readonly name: string;
+  readonly color: string;
+  readonly line: boolean;
+  /** Series whose marker glyph the key repeats, with its automatic-symbol index. */
+  readonly marker?: { readonly series: ChartSeries; readonly index: number };
+}
+
+interface LegendLayout {
+  readonly items: ReadonlyArray<{
+    readonly entry: LegendEntry;
+    readonly x: number;
+    readonly centerY: number;
+  }>;
+  /** Below 1 when the row is wider than the chart. */
+  readonly scale: number;
+}
+
+// Project EMU bounds → CSS-px chart frame.
 interface ChartFrame {
   readonly reflected?: boolean;
   readonly x: number;
@@ -3161,8 +3249,22 @@ interface ChartFrame {
   readonly plotY: number;
   readonly plotW: number;
   readonly plotH: number;
+  /** Where the horizontal axis crosses the vertical one, and the other way round. */
+  readonly crossX: number;
+  readonly crossY: number;
+}
+
+interface ChartLayout {
+  readonly frame: ChartFrame;
   readonly titleY: number;
-  readonly legendY: number;
+  readonly bottomTitleY: number;
+  readonly sideTitleX: number;
+  readonly legend: LegendLayout | undefined;
+  readonly valueAxis: AxisSpec | undefined;
+  readonly secondaryAxis: AxisSpec | undefined;
+  /** The horizontal value axis of a scatter / bubble chart. */
+  readonly xAxis: AxisSpec | undefined;
+  readonly categoryLines: ReadonlyArray<ReadonlyArray<string>>;
 }
 
 // Chart labels share a local reflection correction. Attributes are generated
@@ -3186,196 +3288,436 @@ const chartText = (f: ChartFrame, x: number, y: number, attrs: string, content: 
   return `<text x="${px(x)}" y="${px(y)}" ${attrs}>${content}</text>`;
 };
 
+interface ChartLabel {
+  readonly x: number;
+  /** Centre of the label's line box (of all its lines, for a wrapped label). */
+  readonly centerY: number;
+  readonly anchor: 'start' | 'middle' | 'end';
+  readonly lines: ReadonlyArray<string>;
+  readonly style: ChartTextStyle | undefined;
+  readonly rotationDeg?: number | undefined;
+  readonly sizePx?: number;
+}
+
+const chartLabel = (f: ChartFrame, label: ChartLabel): string => {
+  const { x, centerY, lines, style } = label;
+  const sizePx = label.sizePx ?? chartFontPx(style);
+  const lineH = chartLinePx(style, lines);
+  const baseline =
+    centerY +
+    (sizePx * (LABEL_ASCENT_RATIO - LABEL_DESCENT_RATIO)) / 2 -
+    ((lines.length - 1) * lineH) / 2;
+  const transform = label.rotationDeg
+    ? ` transform="rotate(${label.rotationDeg} ${px(x)} ${px(centerY)})"`
+    : '';
+  return chartText(
+    f,
+    x,
+    baseline,
+    `text-anchor="${label.anchor}" ${chartTextAttrs(style, sizePx)}${transform}`,
+    lines.length === 1
+      ? escapeXml(lines[0]!)
+      : lines
+          .map(
+            (line, i) =>
+              `<tspan x="${px(x)}" dy="${i === 0 ? '0' : px(lineH)}">${escapeXml(line)}</tspan>`,
+          )
+          .join(''),
+  );
+};
+
 // Per-series projected geometry for a line/area chart, computed once and
-// shared between the fill pass and the stroke/marker/label/trendline pass —
-// both iterate in the SAME order (authored order, except overlapping
-// non-stacked area charts, which both passes paint back-to-front so a
-// series' fill and outline stay together as one visual unit). See
-// renderLineChart's `paintOrder`.
+// shared between the fill pass and the stroke/marker/label/trendline pass.
 interface SeriesGeometry {
   readonly s: number;
   readonly series: ChartSeries;
   readonly color: string;
   readonly ptsRaw: ReadonlyArray<[number, number] | null>;
+  readonly basePtsRaw: ReadonlyArray<[number, number] | null>;
   readonly pts: ReadonlyArray<[number, number]>;
   readonly areaPath: string;
   readonly dPath: string;
 }
 
-// LibreOffice's automatic chart layout (chart2 ChartView.cxx): the plot area,
-// axis labels included, keeps 2% of the chart's width and height from each edge.
-const CHART_AREA_INSET_RATIO = 0.02;
 const PX_PER_MM = 96 / 25.4;
-const DEFAULT_LEGEND_PT = 11;
-// Category tick labels are centered this far below the plot area.
-const CATEGORY_LABEL_OFFSET_PX = 12;
+
+// ECMA-376 leaves automatic chart layout to the application. These distances,
+// in px, were measured from vector output of the reference desktop app.
+//
+// The plot area without anything beside it.
+const PLOT_INSET = 14.7;
+const TITLE_TOP = 10.6;
+const TITLE_TO_PLOT = 16.2;
+const TITLE_TO_LEGEND = 12.9;
+const LEGEND_TOP = 11.6;
+const LEGEND_TO_PLOT = 19.1;
+const LEGEND_BOTTOM = 12.3;
+const PLOT_TO_LEGEND = 18.2;
+const LEGEND_SIDE = 14.2;
+const LEGEND_SIDE_TO_PLOT = 21.3;
+// A legend row sits slightly right of the chart's centre.
+const LEGEND_ROW_SHIFT = 2.2;
+const LEGEND_LINE_GAP = 7.8;
+const LEGEND_KEY_DROP = 0.4;
+// The gap between items of a row grows with the widest item, except that East
+// Asian text does not widen it.
+const LEGEND_ITEM_GAP = 11.6;
+const LEGEND_ITEM_GAP_SHARE = 0.075;
+const LEGEND_SWATCH = { width: 7.4, gap: 3.1 };
+const LEGEND_LINE_KEY = { width: 25.6, gap: 2.7 };
+const LEGEND_MARKER_PX = 7.7;
+const MAX_LEGEND_SHARE = 0.45;
+// Axis tick labels: from the axis line to the text, and how far the text may
+// reach past the plot inset.
+const HORIZONTAL_LABEL_GAP = 9.3;
+const HORIZONTAL_LABEL_OVERHANG = 6.8;
+const VERTICAL_LABEL_GAP = 12.4;
+const VERTICAL_LABEL_OVERHANG = 6;
+const BOTTOM_TITLE_ROOM = 12;
+const BOTTOM_TITLE_INSET = 1.2;
+const SIDE_TITLE_ROOM = 11.9;
+const SIDE_TITLE_INSET = 2.6;
+const AXIS_TICK_LEN = 4.2;
+const AXIS_MINOR_TICK_LEN = 2.5;
+// Label pitch below which the automatic scale takes a larger step: one line on a
+// vertical axis, about four times the text size on a horizontal one.
+const HORIZONTAL_TICK_PITCH_EM = 4;
+// Rotated or wrapped labels must leave the plot something.
+const MAX_CATEGORY_LABEL_HEIGHT_SHARE = 0.5;
+// The label width where the reference desktop app starts to wrap bar-chart
+// categories is not documented; this share of the chart is an estimate.
+const MAX_BAR_CATEGORY_LABEL_SHARE = 0.5;
+// The plot size and the axis scale depend on each other through the label
+// widths; the layout settles after this many rounds.
+const LAYOUT_PASSES = 3;
+
+const isXyChart = (spec: ReadChartSpec): boolean =>
+  spec.kind === 'scatter' || spec.kind === 'bubble';
+
+const isCategoryChart = (spec: ReadChartSpec): boolean =>
+  spec.kind === 'column' || spec.kind === 'bar' || spec.kind === 'line' || spec.kind === 'area';
+
+// Top of the plot area below the title, when no legend sits between them.
+const plotTop = (titleBottom: number | undefined): number =>
+  titleBottom === undefined ? PLOT_INSET : titleBottom + TITLE_TO_PLOT;
+
+const legendKeyWidth = (entries: ReadonlyArray<LegendEntry>): { width: number; gap: number } =>
+  entries.some((entry) => entry.line) ? LEGEND_LINE_KEY : LEGEND_SWATCH;
+
+const layoutLegend = (
+  entries: ReadonlyArray<LegendEntry>,
+  spec: ReadChartSpec,
+  frame: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+  titleBottom: number | undefined,
+  font: ChartFont,
+): { layout: LegendLayout; top?: number; bottom?: number; left?: number; right?: number } => {
+  const position: LegendPosition = spec.legend?.position ?? 'b';
+  const style = spec.legend?.textStyle;
+  const lineH = chartFontPx(style) * LABEL_LINE_RATIO;
+  const key = legendKeyWidth(entries);
+  const widths = entries.map((entry) => font.width(entry.name, style));
+  const { x, y, w, h } = frame;
+  const latinWidths = widths.filter((_, i) => !FULLWIDTH_CHAR_PATTERN.test(entries[i]!.name));
+  const itemGap = LEGEND_ITEM_GAP + LEGEND_ITEM_GAP_SHARE * Math.max(0, ...latinWidths);
+  if (position === 't' || position === 'b') {
+    const natural =
+      widths.reduce((sum, width) => sum + key.width + key.gap + width, 0) +
+      itemGap * (entries.length - 1);
+    const scale = Math.min(1, w / Math.max(1, natural));
+    const top =
+      position === 'b'
+        ? h - LEGEND_BOTTOM - lineH
+        : titleBottom === undefined
+          ? LEGEND_TOP
+          : titleBottom + TITLE_TO_LEGEND;
+    let cursor = x + (scale < 1 ? 0 : (w - natural) / 2 + LEGEND_ROW_SHIFT);
+    const items = entries.map((entry, i) => {
+      const item = { entry, x: cursor, centerY: y + top + lineH / 2 };
+      cursor += (key.width + key.gap + widths[i]! + itemGap) * scale;
+      return item;
+    });
+    return {
+      layout: { items, scale },
+      ...(position === 'b'
+        ? { bottom: top - PLOT_TO_LEGEND }
+        : { top: top + lineH + LEGEND_TO_PLOT }),
+    };
+  }
+  const column = Math.min(
+    w * MAX_LEGEND_SHARE,
+    LEGEND_SIDE + key.width + key.gap + Math.max(0, ...widths),
+  );
+  const pitch = Math.min(lineH + LEGEND_LINE_GAP, h / Math.max(1, entries.length));
+  const firstY =
+    position === 'tr'
+      ? (titleBottom ?? LEGEND_TOP) + lineH / 2
+      : (plotTop(titleBottom) + h - PLOT_INSET - pitch * (entries.length - 1)) / 2;
+  const keyX = position === 'l' ? LEGEND_SIDE : w - column;
+  return {
+    layout: {
+      items: entries.map((entry, i) => ({ entry, x: x + keyX, centerY: y + firstY + i * pitch })),
+      scale: 1,
+    },
+    ...(position === 'l'
+      ? { left: column + LEGEND_SIDE_TO_PLOT }
+      : { right: keyX - LEGEND_SIDE_TO_PLOT }),
+  };
+};
+
+const categoryNames = (spec: ReadChartSpec): string[] =>
+  Array.from({ length: pointCount(spec) }, (_, i) => spec.categories[i] ?? (i + 1).toString());
+
+// Area charts put the first and last category on the plot edges, the others
+// centre each category in its own band; `<c:crossBetween>` can switch either.
+const categoriesOnTicks = (spec: ReadChartSpec): boolean =>
+  spec.valueAxisCrossBetween === undefined
+    ? spec.kind === 'area'
+    : spec.valueAxisCrossBetween === 'midCat';
+
+const categoryBand = (spec: ReadChartSpec, plotW: number, count: number): number =>
+  plotW / Math.max(1, categoriesOnTicks(spec) ? count - 1 : count);
+
+const categoryX = (f: ChartFrame, spec: ReadChartSpec, count: number, index: number): number =>
+  f.plotX + (index + (categoriesOnTicks(spec) ? 0 : 0.5)) * categoryBand(spec, f.plotW, count);
+
+const axisFraction = (axis: { readonly min: number; readonly max: number }, value: number) =>
+  (value - axis.min) / (axis.max - axis.min || 1);
+
+// Bars, areas and crossing axes stop at the plot edge when the axis starts
+// after zero or ends before the value.
+const clampedFraction = (
+  axis: { readonly min: number; readonly max: number },
+  value: number,
+): number => Math.max(0, Math.min(1, axisFraction(axis, value)));
+
+const primarySeriesOf = (spec: ReadChartSpec): ChartSeries[] =>
+  spec.series.filter((s) => s.secondaryAxis !== true);
+
+const secondarySeriesOf = (spec: ReadChartSpec): ChartSeries[] =>
+  spec.kind === 'bar' ? [] : spec.series.filter((s) => s.secondaryAxis === true);
 
 const layoutChart = (
-  xEmu: number,
-  yEmu: number,
-  wEmu: number,
-  hEmu: number,
-  hasTitle: boolean,
-  hasAxes: boolean,
-  titleOverlay = false,
-  legendOverlay = false,
-  hasLegend = true,
-  titlePx = DEFAULT_CHART_TITLE_PT * PX_PER_PT,
-  plotAreaLayout?: ReadChartSpec['plotAreaLayout'],
-  yAxisGutter = hasAxes ? DEFAULT_Y_AXIS_GUTTER : 0,
-  xAxisGutter = hasAxes ? BAR_VALUE_LABEL_ROW : 0,
-  proportionalInset = false,
-): ChartFrame => {
-  const x = xEmu / EMU_PER_PX;
-  const y = yEmu / EMU_PER_PX;
-  const w = wEmu / EMU_PER_PX;
-  const h = hEmu / EMU_PER_PX;
-  // When the title or legend is set to overlay, it sits on top of the
-  // plot area instead of taking its own strip — common when the deck
-  // author has aligned the plot tightly with surrounding content.
-  // The title block tracks the title font size (≈2.4× its px height,
-  // matching LibreOffice's title box + gap) instead of a fixed strip, so a
-  // larger authored title reserves proportionally more room.
-  const titleStrip = hasTitle && !titleOverlay ? Math.round(titlePx * 2.4) : 0;
-  const legendStrip = hasLegend && !legendOverlay ? 18 : 0;
-  const paddingX = proportionalInset ? w * CHART_AREA_INSET_RATIO : 8;
-  const paddingY = proportionalInset ? h * CHART_AREA_INSET_RATIO : 8;
+  spec: ReadChartSpec,
+  frame: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+  legendEntries: ReadonlyArray<LegendEntry> | undefined,
+  font: ChartFont,
+): ChartLayout => {
+  const { x, y, w, h } = frame;
+  const titleStyle = chartTitleStyle(spec.titleStyle);
+  const titleLine = spec.title ? chartLinePx(titleStyle, [spec.title]) : 0;
+  const titleBottom = spec.title && !spec.titleOverlay ? TITLE_TOP + titleLine : undefined;
+  const legend = legendEntries && layoutLegend(legendEntries, spec, frame, titleBottom, font);
+  const legendRoom = spec.legend?.overlay ? undefined : legend;
+
+  const isBar = spec.kind === 'bar';
+  const xy = isXyChart(spec);
+  const hasAxes = xy || isCategoryChart(spec);
+  const sideAxisTitle = isBar ? spec.categoryAxisTitle : spec.valueAxisTitle;
+  const sideTitleStyle = isBar ? spec.categoryAxisTitleStyle : spec.valueAxisTitleStyle;
+  const bottomAxisTitle = isBar ? spec.valueAxisTitle : spec.categoryAxisTitle;
+  const bottomTitleStyle = isBar ? spec.valueAxisTitleStyle : spec.categoryAxisTitleStyle;
+  const sideTitleLine =
+    hasAxes && sideAxisTitle ? chartLinePx(chartTitleStyle(sideTitleStyle), [sideAxisTitle]) : 0;
+  const bottomTitleLine =
+    hasAxes && bottomAxisTitle
+      ? chartLinePx(chartTitleStyle(bottomTitleStyle), [bottomAxisTitle])
+      : 0;
+
+  const top = legendRoom?.top ?? plotTop(titleBottom);
+  const bottomEdge = legendRoom?.bottom ?? h - PLOT_INSET;
+  const leftEdge = legendRoom?.left ?? PLOT_INSET;
+  const right = legendRoom?.right ?? w - PLOT_INSET;
+  const left = leftEdge + (sideTitleLine > 0 ? sideTitleLine + SIDE_TITLE_ROOM : 0);
+  const bottom = bottomEdge - (bottomTitleLine > 0 ? bottomTitleLine + BOTTOM_TITLE_ROOM : 0);
+
   // Outer layouts include axis labels and titles, so their gutters still need automatic layout.
-  const inner = plotAreaLayout?.target === 'inner' ? plotAreaLayout : undefined;
-  const plotX = inner ? x + Math.max(0, Math.min(1, inner.x)) * w : x + paddingX + yAxisGutter;
-  const plotY = inner ? y + Math.max(0, Math.min(1, inner.y)) * h : y + titleStrip + paddingY;
+  const inner = spec.plotAreaLayout?.target === 'inner' ? spec.plotAreaLayout : undefined;
+  const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
+  const fixed = inner && {
+    x: clamp01(inner.x) * w,
+    y: clamp01(inner.y) * h,
+    right: Math.max(clamp01(inner.x), clamp01(inner.x + inner.w)) * w,
+    bottom: Math.max(clamp01(inner.y), clamp01(inner.y + inner.h)) * h,
+  };
+  let plot = fixed ?? { x: left, y: top, right, bottom };
+
+  const names = categoryNames(spec);
+  const categoryLabels = !spec.categoryAxisHidden && spec.categoryAxisTickLabelPos !== 'none';
+  const valueLabels = !spec.valueAxisHidden && spec.valueAxisTickLabelPos !== 'none';
+  const categoryStyle = spec.categoryAxisLabelStyle;
+  const rotation = spec.categoryAxisLabelRotationDeg;
+  const xySeries = xy ? spec.series.flatMap((s) => xyPoints(s)) : [];
+  const secondarySeries = secondarySeriesOf(spec);
+  const labelWidth = (axis: AxisSpec): number =>
+    Math.max(0, ...axisLabels(axis).map((text) => font.width(text, axis.labelStyle)));
+
+  let valueAxis: AxisSpec | undefined;
+  let secondaryAxis: AxisSpec | undefined;
+  let xAxis: AxisSpec | undefined;
+  let categoryLines: string[][] = names.map((name) => [name]);
+  let crossX = plot.x;
+  let crossY = plot.bottom;
+  for (let pass = 0; hasAxes && pass < LAYOUT_PASSES; pass++) {
+    const plotW = Math.max(0, plot.right - plot.x);
+    const plotH = Math.max(0, plot.bottom - plot.y);
+    const intervals = (length: number, style: ChartTextStyle | undefined, vertical: boolean) =>
+      length / (chartFontPx(style) * (vertical ? LABEL_LINE_RATIO : HORIZONTAL_TICK_PITCH_EM));
+    const valueIntervals = intervals(isBar ? plotW : plotH, spec.valueAxisLabelStyle, !isBar);
+    valueAxis = primaryAxisSpec(
+      spec,
+      xy
+        ? autoScale({
+            ...dataRange(xySeries.map((p) => p.y)),
+            ...axisBounds(spec.valueAxis),
+            maxIntervals: valueIntervals,
+          })
+        : seriesScale({ ...spec, series: primarySeriesOf(spec) }, valueIntervals),
+      isBar ? 'horizontal' : 'vertical',
+    );
+    if (secondarySeries.length > 0) {
+      secondaryAxis = secondaryAxisSpec(
+        spec,
+        seriesScale(
+          { ...spec, series: secondarySeries, valueAxis: spec.secondaryValueAxis ?? {} },
+          valueIntervals,
+        ),
+      );
+    }
+    if (xy) {
+      xAxis = xAxisSpec(
+        spec,
+        autoScale({
+          ...dataRange(xySeries.map((p) => p.x)),
+          ...axisBounds(spec.categoryAxisScaling),
+          maxIntervals: intervals(plotW, categoryStyle, false),
+        }),
+      );
+    }
+
+    // Room for the labels left of, right of and below the plot.
+    let labelLeft = 0;
+    let labelRight = 0;
+    let labelBottom = 0;
+    let edgeLeft = 0;
+    let edgeRight = 0;
+    const centredOnEdges = (first: string, last: string, style: ChartTextStyle | undefined) => {
+      edgeLeft = font.width(first, style) / 2;
+      edgeRight = font.width(last, style) / 2;
+    };
+    const horizontalRoom = (lineH: number): number =>
+      lineH + HORIZONTAL_LABEL_GAP - HORIZONTAL_LABEL_OVERHANG;
+    const verticalRoom = (width: number): number =>
+      width + VERTICAL_LABEL_GAP - VERTICAL_LABEL_OVERHANG;
+    const horizontalValueAxis = isBar ? valueAxis : xAxis;
+    const horizontalLabels = isBar ? valueLabels : categoryLabels;
+    if (horizontalValueAxis && horizontalLabels) {
+      const texts = axisLabels(horizontalValueAxis);
+      labelBottom = horizontalRoom(chartLinePx(horizontalValueAxis.labelStyle, texts));
+      centredOnEdges(texts[0] ?? '', texts.at(-1) ?? '', horizontalValueAxis.labelStyle);
+    }
+    if (isBar && categoryLabels) {
+      if (!rotation) {
+        categoryLines = names.map((name) =>
+          wrapChartLabel(name, w * MAX_BAR_CATEGORY_LABEL_SHARE, (text) =>
+            font.width(text, categoryStyle),
+          ),
+        );
+      }
+      const widest = Math.max(
+        0,
+        ...categoryLines.flat().map((line) => font.width(line, categoryStyle)),
+      );
+      labelLeft = verticalRoom(
+        rotation ? widest * Math.abs(Math.cos((rotation * Math.PI) / 180)) : widest,
+      );
+    }
+    if (!isBar && valueLabels) labelLeft = verticalRoom(labelWidth(valueAxis));
+    if (secondaryAxis && spec.secondaryValueAxis?.tickLabelPos !== 'none') {
+      labelRight = verticalRoom(labelWidth(secondaryAxis));
+    }
+    if (!isBar && !xy && categoryLabels) {
+      let rows = 1;
+      let rotated = 0;
+      if (rotation) {
+        const widest = Math.max(0, ...names.map((name) => font.width(name, categoryStyle)));
+        rotated = widest * Math.abs(Math.sin((rotation * Math.PI) / 180));
+      } else {
+        const slot =
+          categoryBand(spec, plotW, names.length) * (spec.categoryAxisTickLabelSkip ?? 1);
+        categoryLines = names.map((name) =>
+          wrapChartLabel(name, slot, (text) => font.width(text, categoryStyle)),
+        );
+        rows = Math.max(1, ...categoryLines.map((lines) => lines.length));
+        if (categoriesOnTicks(spec)) {
+          centredOnEdges(
+            categoryLines[0]?.[0] ?? '',
+            categoryLines.at(-1)?.[0] ?? '',
+            categoryStyle,
+          );
+        }
+      }
+      labelBottom = Math.min(
+        h * MAX_CATEGORY_LABEL_HEIGHT_SHARE,
+        horizontalRoom(Math.max(rotated, rows * chartLinePx(categoryStyle, names))),
+      );
+    }
+
+    // Labels stay next to the axis they belong to. When that axis crosses at a
+    // zero inside the plot they take no room outside it.
+    const horizontalAxis = isBar ? valueAxis : xAxis;
+    const crossFractionX =
+      horizontalAxis && !(isBar && spec.categoryAxisTickLabelPos === 'low')
+        ? clampedFraction(horizontalAxis, 0)
+        : 0;
+    const crossFractionY =
+      !isBar && spec.categoryAxisTickLabelPos !== 'low' ? clampedFraction(valueAxis, 0) : 0;
+    if (!fixed) {
+      plot = {
+        x: left + Math.max(edgeLeft, labelLeft - crossFractionX * plotW, 0),
+        y: top,
+        right: right - Math.max(edgeRight, labelRight),
+        bottom: bottom - Math.max(0, labelBottom - crossFractionY * plotH),
+      };
+    }
+    crossX =
+      plot.x +
+      (horizontalAxis ? clampedFraction(horizontalAxis, 0) : 0) * Math.max(0, plot.right - plot.x);
+    crossY =
+      plot.bottom - (isBar ? 0 : clampedFraction(valueAxis, 0)) * Math.max(0, plot.bottom - plot.y);
+  }
+
   return {
-    x,
-    y,
-    w,
-    h,
-    plotX,
-    plotY,
-    plotW: inner
-      ? Math.max(0, Math.min(x + w, x + (inner.x + inner.w) * w) - plotX)
-      : Math.max(0, w - 2 * paddingX - yAxisGutter),
-    plotH: inner
-      ? Math.max(0, Math.min(y + h, y + (inner.y + inner.h) * h) - plotY)
-      : Math.max(0, h - titleStrip - legendStrip - xAxisGutter - 2 * paddingY),
-    // The title sits near the TOP of its (now taller) strip, not its bottom —
-    // dominant-baseline:middle, so center it ~0.7 of the title px below the top
-    // edge to match where LibreOffice paints the title line.
-    titleY: y + (titleOverlay ? 14 : paddingY + titlePx * 0.7),
-    legendY: y + h - (legendOverlay ? 18 : legendStrip / 2),
+    frame: {
+      x,
+      y,
+      w,
+      h,
+      plotX: x + plot.x,
+      plotY: y + plot.y,
+      plotW: Math.max(0, plot.right - plot.x),
+      plotH: Math.max(0, plot.bottom - plot.y),
+      crossX: x + crossX,
+      crossY: y + crossY,
+    },
+    titleY: y + TITLE_TOP + titleLine / 2,
+    bottomTitleY: y + bottomEdge - BOTTOM_TITLE_INSET - bottomTitleLine / 2,
+    sideTitleX: x + leftEdge + SIDE_TITLE_INSET + sideTitleLine / 2,
+    legend: legend?.layout,
+    valueAxis,
+    secondaryAxis,
+    xAxis,
+    categoryLines,
   };
 };
 
 // ---------------------------------------------------------------------------
-// Axis labels + gridlines for bar / column / line / area charts.
+// Axis labels + gridlines.
 
-// Pick ~5 "nice" tick values between min and max. The step is rounded
-// to a 1 / 2 / 5 × 10ⁿ that gives 4-6 ticks total — same rule
-// spreadsheet and presentation apps use.
-const niceStep = (range: number, target = 5): number => {
-  if (range <= 0) return 1;
-  const rawStep = range / target;
-  const exp = Math.floor(Math.log10(rawStep));
-  const base = Math.pow(10, exp);
-  const m = rawStep / base;
-  const stepMultiplier = m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10;
-  return stepMultiplier * base;
-};
-
-// Imported files and the editor can author intervals far below a screen pixel.
-// Bound preview work without changing the interval stored in the presentation.
-const MAX_AXIS_TICKS = 1000;
-
-const intervalTicks = (min: number, max: number, step: number): number[] => {
-  if (!(step > 0) || !Number.isFinite(step)) return [];
-  const start = Math.ceil(min / step) * step;
-  const count = Math.floor((max - start) / step + 1e-9) + 1;
-  if (!Number.isFinite(count) || count <= 0 || count > MAX_AXIS_TICKS) return [];
-  const ticks: number[] = [];
-  for (let i = 0; i < count; i++) {
-    // Multiplication avoids cumulative rounding drift and an addition loop that
-    // never advances when the step is smaller than the value's precision.
-    const value = start + i * step;
-    if (Number.isFinite(value) && value !== ticks.at(-1)) ticks.push(value);
-  }
-  return ticks;
-};
-
-const niceTicks = (min: number, max: number, target = 5): number[] => {
-  const range = max - min;
-  if (range <= 0) return [min];
-  const step = niceStep(range, target);
-  const ticks = intervalTicks(min, max + step / 2, step);
-  return ticks.length > 0 ? ticks : [min, max];
-};
-
-const formatTick = (v: number): string => {
-  if (v === 0) return '0';
-  const abs = Math.abs(v);
-  if (abs >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(1)}B`;
-  if (abs >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (abs >= 10_000) return `${(v / 1000).toFixed(0)}K`;
-  if (abs >= 1000) return `${(v / 1000).toFixed(1)}K`;
-  if (Number.isInteger(v)) return v.toString();
-  return v.toFixed(abs < 1 ? 2 : 1);
-};
-
-// Project a subset of spreadsheet number-format codes onto a label.
-// Covers the most common cases real templates emit:
-//   - '0%'  / '0.0%'  / '#%' : percent (multiplied by 100)
-//   - '#,##0' / '#,##0.0'    : thousand separator
-//   - '$#,##0' / '¥#,##0'    : currency prefix
-//   - 'm/d/yyyy', 'yyyy-mm-dd': skipped (we don't get Date inputs)
-// Unrecognised formats fall through to formatTick.
-const formatAxisLabel = (v: number, formatCode: string | undefined): string => {
-  if (!formatCode) return formatTick(v);
-  // Strip quoted "literal" text from the format code. `"\$"#,##0` and `"$"#,##0`
-  // are both common encodings of "dollar prefix then formatted number".
-  let prefix = '';
-  let suffix = '';
-  let body = formatCode;
-  // Leading quoted literal (e.g. "$" or "\$").
-  const leadMatch = /^"((?:\\.|[^"\\])*)"/.exec(body);
-  if (leadMatch) {
-    prefix = leadMatch[1]!.replace(/\\(.)/g, '$1');
-    body = body.slice(leadMatch[0].length);
-  } else if (body.startsWith('$') || body.startsWith('¥') || /^[£€]/.test(body)) {
-    prefix = body[0]!;
-    body = body.slice(1);
-  }
-  // Trailing quoted literal (rarely a unit suffix like "kg").
-  const tailMatch = /"((?:\\.|[^"\\])*)"$/.exec(body);
-  if (tailMatch) {
-    suffix = tailMatch[1]!.replace(/\\(.)/g, '$1');
-    body = body.slice(0, body.length - tailMatch[0].length);
-  }
-  if (body.includes('%')) {
-    const decMatch = /0\.(0+)%/.exec(body);
-    const dec = decMatch ? decMatch[1]!.length : 0;
-    return prefix + `${(v * 100).toFixed(dec)}%` + suffix;
-  }
-  if (body.includes('#,##') || /\.(0+)/.test(body) || /^0+$/.test(body)) {
-    return prefix + formatWithGrouping(v, body) + suffix;
-  }
-  return prefix + formatTick(v) + suffix;
-};
-
-const formatWithGrouping = (v: number, fmt: string): string => {
-  const decMatch = /\.(0+)/.exec(fmt);
-  const dec = decMatch ? decMatch[1]!.length : 0;
-  const fixed = Math.abs(v).toFixed(dec);
-  const [intPart, fracPart] = fixed.split('.');
-  const grouped = intPart!.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const sign = v < 0 ? '-' : '';
-  return sign + grouped + (fracPart ? `.${fracPart}` : '');
-};
-
-// Numeric tick labels + horizontal gridlines on the value axis (Y for
-// column/line/area, X for bar). Shared between every cartesian chart
-// kind so axis styling stays consistent.
 interface AxisSpec {
   readonly orientation: 'vertical' | 'horizontal';
   readonly min: number;
   readonly max: number;
+  readonly majorUnit: number;
   /**
    * Which plot edge a vertical value axis hugs. `right` is the combo
    * chart's secondary axis; ticks and labels flip to the plot's right
@@ -3384,291 +3726,229 @@ interface AxisSpec {
   readonly side?: 'left' | 'right';
   /** percentStacked value axis: ticks are formatted as 0%..100%. */
   readonly percent?: boolean;
-  readonly majorUnit?: number;
-  readonly minorUnit?: number;
-  readonly minorGridlines?: boolean;
-  readonly minorGridlineColor?: string;
-  readonly minorGridlineWidthEmu?: number;
+  readonly minorUnit?: number | undefined;
+  readonly minorGridlines?: boolean | undefined;
+  readonly minorGridlineColor?: string | undefined;
+  readonly minorGridlineWidthEmu?: number | undefined;
   /** Spreadsheet number-format code from <c:numFmt formatCode=…>. */
-  readonly numberFormat?: string;
-  /** When `false`, gridlines aren't painted (only the tick labels). */
-  readonly majorGridlines?: boolean;
-  /** Optional authored tick-label font / color from `<c:valAx><c:txPr>`. */
-  readonly labelStyle?: ChartTextStyle;
-  /** Optional authored major-gridline color from `<c:majorGridlines><c:spPr><a:ln>`. */
-  readonly majorGridlineColor?: string;
-  /** Major-tick mark mode from `<c:valAx><c:majorTickMark val="…"/>`. */
-  readonly majorTickMark?: 'in' | 'out' | 'cross' | 'none';
-  /** Authored axis-line stroke color from `<c:valAx><c:spPr><a:ln>`. */
-  readonly lineColor?: string;
-  readonly lineHidden?: boolean;
-  /** Authored tick-label rotation, in degrees. */
-  readonly labelRotationDeg?: number;
+  readonly numberFormat?: string | undefined;
+  readonly majorGridlines?: boolean | undefined;
+  readonly majorGridlineColor?: string | undefined;
+  readonly majorGridlineWidthEmu?: number | undefined;
+  readonly labelStyle?: ChartTextStyle | undefined;
+  readonly labelsHidden?: boolean | undefined;
+  readonly majorTickMark?: 'in' | 'out' | 'cross' | 'none' | undefined;
+  readonly lineColor?: string | undefined;
+  readonly lineHidden?: boolean | undefined;
+  readonly labelRotationDeg?: number | undefined;
   /** Authored `<c:dispUnits>` value-axis scale token. */
-  readonly displayUnits?:
-    | 'hundreds'
-    | 'thousands'
-    | 'tenThousands'
-    | 'hundredThousands'
-    | 'millions'
-    | 'tenMillions'
-    | 'hundredMillions'
-    | 'billions'
-    | 'trillions';
+  readonly displayUnits?: keyof typeof DISPLAY_UNITS | undefined;
 }
 
-const DISPLAY_UNIT_DIVISOR: Record<NonNullable<AxisSpec['displayUnits']>, number> = {
-  hundreds: 1e2,
-  thousands: 1e3,
-  tenThousands: 1e4,
-  hundredThousands: 1e5,
-  millions: 1e6,
-  tenMillions: 1e7,
-  hundredMillions: 1e8,
-  billions: 1e9,
-  trillions: 1e12,
+const DISPLAY_UNITS = {
+  hundreds: { divisor: 1e2, label: 'Hundreds' },
+  thousands: { divisor: 1e3, label: 'Thousands' },
+  tenThousands: { divisor: 1e4, label: 'Ten Thousands' },
+  hundredThousands: { divisor: 1e5, label: 'Hundred Thousands' },
+  millions: { divisor: 1e6, label: 'Millions' },
+  tenMillions: { divisor: 1e7, label: 'Ten Millions' },
+  hundredMillions: { divisor: 1e8, label: 'Hundred Millions' },
+  billions: { divisor: 1e9, label: 'Billions' },
+  trillions: { divisor: 1e12, label: 'Trillions' },
+} as const;
+
+const primaryAxisSpec = (
+  spec: ReadChartSpec,
+  scale: ValueScale,
+  orientation: AxisSpec['orientation'],
+): AxisSpec => ({
+  orientation,
+  min: scale.min,
+  max: scale.max,
+  majorUnit: scale.step,
+  percent: spec.grouping === 'percentStacked',
+  minorUnit: spec.valueAxis?.minorUnit,
+  minorGridlines: spec.valueAxisMinorGridlines,
+  minorGridlineColor: spec.valueAxisMinorGridlineColor,
+  minorGridlineWidthEmu: spec.valueAxisMinorGridlineWidthEmu,
+  numberFormat: spec.valueAxis?.numberFormat,
+  majorGridlines: spec.valueAxisMajorGridlines,
+  majorGridlineColor: spec.valueAxisMajorGridlineColor,
+  majorGridlineWidthEmu: spec.valueAxisMajorGridlineWidthEmu,
+  labelStyle: spec.valueAxisLabelStyle,
+  labelsHidden: spec.valueAxisTickLabelPos === 'none',
+  majorTickMark: spec.valueAxisMajorTickMark,
+  lineColor: spec.valueAxisLineColor,
+  lineHidden: spec.valueAxisLineHidden,
+  labelRotationDeg: spec.valueAxisLabelRotationDeg,
+  displayUnits: spec.valueAxis?.displayUnits,
+});
+
+const secondaryAxisSpec = (spec: ReadChartSpec, scale: ValueScale): AxisSpec => {
+  const axis = spec.secondaryValueAxis;
+  return {
+    orientation: 'vertical',
+    side: 'right',
+    min: scale.min,
+    max: scale.max,
+    majorUnit: scale.step,
+    numberFormat: axis?.numberFormat,
+    majorGridlines: axis?.majorGridlines,
+    majorGridlineColor: axis?.majorGridlineColor,
+    majorGridlineWidthEmu: axis?.majorGridlineWidthEmu,
+    labelStyle: axis?.labelStyle ?? spec.valueAxisLabelStyle,
+    majorTickMark: axis?.majorTickMark,
+    lineColor: axis?.lineColor,
+    displayUnits: axis?.displayUnits,
+  };
 };
 
-const DISPLAY_UNIT_LABEL: Record<NonNullable<AxisSpec['displayUnits']>, string> = {
-  hundreds: 'Hundreds',
-  thousands: 'Thousands',
-  tenThousands: 'Ten Thousands',
-  hundredThousands: 'Hundred Thousands',
-  millions: 'Millions',
-  tenMillions: 'Ten Millions',
-  hundredMillions: 'Hundred Millions',
-  billions: 'Billions',
-  trillions: 'Trillions',
+const xAxisSpec = (spec: ReadChartSpec, scale: ValueScale): AxisSpec => ({
+  orientation: 'horizontal',
+  min: scale.min,
+  max: scale.max,
+  majorUnit: scale.step,
+  numberFormat: spec.categoryAxisScaling?.numberFormat ?? spec.categoryAxisNumberFormat,
+  majorGridlines: spec.categoryAxisMajorGridlines,
+  majorGridlineColor: spec.categoryAxisMajorGridlineColor,
+  majorGridlineWidthEmu: spec.categoryAxisMajorGridlineWidthEmu,
+  labelStyle: spec.categoryAxisLabelStyle,
+  labelsHidden: spec.categoryAxisTickLabelPos === 'none',
+  majorTickMark: spec.categoryAxisMajorTickMark,
+  lineColor: spec.categoryAxisLineColor,
+  lineHidden: spec.categoryAxisLineHidden,
+  labelRotationDeg: spec.categoryAxisLabelRotationDeg,
+});
+
+const axisLabel = (axis: AxisSpec, value: number): string => {
+  // A percent axis stores its ticks as fractions of one.
+  if (axis.percent) return `${Number((value * 100).toFixed(2))}%`;
+  const divisor = axis.displayUnits ? DISPLAY_UNITS[axis.displayUnits].divisor : 1;
+  return formatChartNumber(value / divisor, axis.numberFormat);
 };
 
-// The reference desktop app draws axis spines and major tick marks for every non-deleted
-// axis. When the chart authors no `<c:spPr><a:ln>` and no `<c:style>` part
-// (which is what @office-kit/pptx emits), the reference desktop app falls back to a near-black
-// line, so that is the renderer's default spine / tick color.
-const DEFAULT_AXIS_COLOR = '#000000';
-// Default major-gridline color when the axis authors none — a light gray,
-// matching the reference desktop app's default value-axis gridline.
-const DEFAULT_GRID_COLOR = '#D9D9D9';
-// Major tick marks read at ~5px against the 1280px-wide reference raster.
-const AXIS_TICK_LEN = 5;
-const AXIS_MINOR_TICK_LEN = 3;
-const AXIS_LABEL_GAP = 3;
+const axisLabels = (axis: AxisSpec): string[] =>
+  axisTicks(axis.min, axis.max, axis.majorUnit).map((tick) => axisLabel(axis, tick));
 
-// Chart text carries `sizePt` in typographic points, but the SVG canvas is
-// 96px/in — emit the converted px size so labels don't render ~25% too small
-// vs LibreOffice (which sizes them in px). Every chart-text site routes its
-// font-size through here so they can't drift apart again.
-const chartFontPx = (sizePt: number): string => (sizePt * PX_PER_PT).toFixed(1);
+const chartLine = (
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stroke: string,
+  width: number = DEFAULT_CHART_STROKE_PX,
+  extra = '',
+): string =>
+  `<line ${extra}x1="${px(x1)}" y1="${px(y1)}" x2="${px(x2)}" y2="${px(y2)}" stroke="${stroke}" stroke-width="${width}"/>`;
 
-// Builds the `font-family / font-size / fill / weight` SVG attribute string
-// for axis tick labels. Defaults match the reference desktop app's stock 10pt muted-gray
-// look; authored `<c:txPr>` overrides take over.
-const axisTickAttrs = (style: ChartTextStyle | undefined): string => {
-  const sz = style?.sizePt ?? DEFAULT_AXIS_LABEL_PT;
-  const fill = style?.color ?? '#6B7280';
-  const weight = style?.bold ? ' font-weight="600"' : '';
-  const italic = style?.italic ? ' font-style="italic"' : '';
-  return `font-family="sans-serif" font-size="${chartFontPx(sz)}" fill="${fill}"${weight}${italic}`;
-};
+const strokePx = (widthEmu: number | undefined, fallback: number): number =>
+  widthEmu === undefined ? fallback : Math.max(0.3, widthEmu / EMU_PER_PX);
 
-const renderValueAxis = (f: ChartFrame, axis: AxisSpec): string => {
-  // Dense intervals use automatic ticks in the preview; the authored setting
-  // remains intact for export. Normal intervals retain every authored tick.
-  const authoredTicks = axis.majorUnit ? intervalTicks(axis.min, axis.max, axis.majorUnit) : [];
-  const ticks = authoredTicks.length > 0 ? authoredTicks : niceTicks(axis.min, axis.max);
+const MINOR_GRIDLINES_PER_MAJOR = 5;
+
+const renderGridlines = (f: ChartFrame, axis: AxisSpec): string => {
   const out: string[] = [];
-  const range = axis.max - axis.min || 1;
-  // percentStacked ticks read as 0%..100%; otherwise honor displayUnits +
-  // the authored number format.
-  const fmtTick = (t: number): string =>
-    axis.percent
-      ? `${Math.round(t * 100)}%`
-      : formatAxisLabel(
-          axis.displayUnits ? t / DISPLAY_UNIT_DIVISOR[axis.displayUnits] : t,
-          axis.numberFormat,
-        );
-  // Major gridlines render only when the axis authors `<c:majorGridlines>`.
-  // @office-kit/pptx emits none, and the reference desktop app draws none in that case, so the
-  // default is off (a default-on grid is a divergence from the reference desktop app).
-  const showGrid = axis.majorGridlines ?? false;
-  const gridStroke = axis.majorGridlineColor ?? DEFAULT_GRID_COLOR;
-  const axisColor = axis.lineColor ?? DEFAULT_AXIS_COLOR;
-  // Tick-mark mode: 'out' = stub outside the plot edge (default),
-  // 'in' = stub inside the plot, 'cross' = both, 'none' = no stub.
-  const tickMark = axis.majorTickMark ?? 'out';
-  const tickLen = AXIS_TICK_LEN;
+  const line = (value: number, stroke: string, width: number, extra = ''): void => {
+    const fraction = axisFraction(axis, value);
+    if (axis.orientation === 'vertical') {
+      const y = f.plotY + f.plotH - fraction * f.plotH;
+      out.push(chartLine(f.plotX, y, f.plotX + f.plotW, y, stroke, width, extra));
+    } else {
+      const x = f.plotX + fraction * f.plotW;
+      out.push(chartLine(x, f.plotY, x, f.plotY + f.plotH, stroke, width, extra));
+    }
+  };
+  const ticks = axisTicks(axis.min, axis.max, axis.majorUnit);
   if (axis.minorGridlines) {
-    const automaticMinorUnit = (ticks.length > 1 ? ticks[1]! - ticks[0]! : range) / 5;
-    const authoredMinorTicks = axis.minorUnit
-      ? intervalTicks(axis.min, axis.max, axis.minorUnit)
-      : [];
+    const major = ticks.length > 1 ? ticks[1]! - ticks[0]! : axis.max - axis.min;
+    const authored = axis.minorUnit ? intervalTicks(axis.min, axis.max, axis.minorUnit) : [];
     const minorTicks =
-      authoredMinorTicks.length > 0
-        ? authoredMinorTicks
-        : intervalTicks(axis.min, axis.max, automaticMinorUnit);
+      authored.length > 0
+        ? authored
+        : intervalTicks(axis.min, axis.max, major / MINOR_GRIDLINES_PER_MAJOR);
     // Compare normalized positions so decimal rounding does not paint a minor
     // gridline over a major one. This also bounds lookup work for dense axes.
-    const positionKey = (value: number): string => ((value - axis.min) / range).toFixed(10);
+    const positionKey = (value: number): string => axisFraction(axis, value).toFixed(10);
     const majorPositions = new Set(ticks.map(positionKey));
-    const stroke = axis.minorGridlineColor ?? DEFAULT_GRID_COLOR;
-    const width =
-      axis.minorGridlineWidthEmu === undefined ? 0.5 : axis.minorGridlineWidthEmu / EMU_PER_PX;
-    for (const t of minorTicks) {
-      if (majorPositions.has(positionKey(t))) continue;
-      const fraction = (t - axis.min) / range;
-      if (axis.orientation === 'vertical') {
-        const y = f.plotY + f.plotH - fraction * f.plotH;
-        out.push(
-          `<line data-chart-gridline="minor" x1="${px(f.plotX)}" y1="${px(y)}" x2="${px(f.plotX + f.plotW)}" y2="${px(y)}" stroke="${stroke}" stroke-width="${width}"/>`,
-        );
-      } else {
-        const x = f.plotX + fraction * f.plotW;
-        out.push(
-          `<line data-chart-gridline="minor" x1="${px(x)}" y1="${px(f.plotY)}" x2="${px(x)}" y2="${px(f.plotY + f.plotH)}" stroke="${stroke}" stroke-width="${width}"/>`,
-        );
-      }
+    const width = strokePx(axis.minorGridlineWidthEmu, DEFAULT_CHART_STROKE_PX);
+    for (const tick of minorTicks) {
+      if (majorPositions.has(positionKey(tick))) continue;
+      line(
+        tick,
+        axis.minorGridlineColor ?? DEFAULT_CHART_COLOR,
+        width,
+        'data-chart-gridline="minor" ',
+      );
     }
   }
-  for (const t of ticks) {
-    if (axis.orientation === 'vertical') {
-      const yp = f.plotY + f.plotH - ((t - axis.min) / range) * f.plotH;
-      const onRight = axis.side === 'right';
-      const edgeX = onRight ? f.plotX + f.plotW : f.plotX;
-      if (showGrid) {
-        out.push(
-          `<line x1="${px(f.plotX)}" y1="${px(yp)}" x2="${px(f.plotX + f.plotW)}" y2="${px(yp)}" stroke="${gridStroke}" stroke-width="0.5"/>`,
-        );
-      }
-      if (tickMark !== 'none') {
-        const outward = onRight ? tickLen : -tickLen;
-        const inward = onRight ? -tickLen : tickLen;
-        const tx1 = tickMark === 'in' ? edgeX : edgeX + outward;
-        const tx2 = tickMark === 'out' ? edgeX : edgeX + inward;
-        out.push(
-          `<line x1="${px(tx1)}" y1="${px(yp)}" x2="${px(tx2)}" y2="${px(yp)}" stroke="${axisColor}" stroke-width="1"/>`,
-        );
-      }
-      // Numeric label — right-aligned to the plot's left edge, or
-      // left-aligned to the right edge for a secondary (right) axis.
-      // Authored <c:txPr><a:bodyPr rot="N"/> rotates around the
-      // label anchor.
-      // Labels start past an outward tick, or the stub reads as a minus sign.
-      const labelOffset =
-        (tickMark === 'out' || tickMark === 'cross' ? tickLen : 0) + AXIS_LABEL_GAP;
-      const labelX = onRight ? edgeX + labelOffset : edgeX - labelOffset;
-      const rot = axis.labelRotationDeg ?? 0;
-      const transform = rot ? ` transform="rotate(${rot} ${px(labelX)} ${px(yp)})"` : '';
+  if (axis.majorGridlines) {
+    const width = strokePx(axis.majorGridlineWidthEmu, DEFAULT_CHART_STROKE_PX);
+    for (const tick of ticks) line(tick, axis.majorGridlineColor ?? DEFAULT_CHART_COLOR, width);
+  }
+  return out.join('');
+};
+
+const DISPLAY_UNIT_LABEL_OFFSET = 26;
+
+// The axis line, tick marks and tick labels of a value axis. `at` is where the
+// axis crosses the other one: an x for a vertical axis, a y for a horizontal one.
+const renderValueAxis = (f: ChartFrame, axis: AxisSpec, at: number): string => {
+  const out: string[] = [];
+  const color = axis.lineColor ?? DEFAULT_CHART_COLOR;
+  const vertical = axis.orientation === 'vertical';
+  const outwardSign = vertical && axis.side !== 'right' ? -1 : 1;
+  const tickMark = axis.majorTickMark ?? 'out';
+  const outward = tickMark === 'in' || tickMark === 'none' ? 0 : AXIS_TICK_LEN * outwardSign;
+  const inward = tickMark === 'out' || tickMark === 'none' ? 0 : -AXIS_TICK_LEN * outwardSign;
+  const labelLine = chartFontPx(axis.labelStyle) * LABEL_LINE_RATIO;
+  for (const tick of axisTicks(axis.min, axis.max, axis.majorUnit)) {
+    const fraction = axisFraction(axis, tick);
+    const position = vertical
+      ? f.plotY + f.plotH - fraction * f.plotH
+      : f.plotX + fraction * f.plotW;
+    if (tickMark !== 'none') {
       out.push(
-        chartText(
-          f,
-          labelX,
-          yp,
-          `text-anchor="${onRight ? 'start' : 'end'}" dominant-baseline="middle" ${axisTickAttrs(axis.labelStyle)}${transform}`,
-          `${escapeXml(fmtTick(t))}`,
-        ),
-      );
-    } else {
-      const xp = f.plotX + ((t - axis.min) / range) * f.plotW;
-      if (showGrid) {
-        out.push(
-          `<line x1="${px(xp)}" y1="${px(f.plotY)}" x2="${px(xp)}" y2="${px(f.plotY + f.plotH)}" stroke="${gridStroke}" stroke-width="0.5"/>`,
-        );
-      }
-      if (tickMark !== 'none') {
-        const baseY = f.plotY + f.plotH;
-        const ty1 = tickMark === 'in' ? baseY : baseY + tickLen;
-        const ty2 =
-          tickMark === 'out' ? baseY : tickMark === 'cross' ? baseY - tickLen : baseY - tickLen;
-        out.push(
-          `<line x1="${px(xp)}" y1="${px(ty1)}" x2="${px(xp)}" y2="${px(ty2)}" stroke="${axisColor}" stroke-width="1"/>`,
-        );
-      }
-      const horizLabelY = f.plotY + f.plotH + CATEGORY_LABEL_OFFSET_PX;
-      const rotH = axis.labelRotationDeg ?? 0;
-      const transformH = rotH ? ` transform="rotate(${rotH} ${px(xp)} ${px(horizLabelY)})"` : '';
-      out.push(
-        chartText(
-          f,
-          xp,
-          horizLabelY,
-          `text-anchor="middle" dominant-baseline="middle" ${axisTickAttrs(axis.labelStyle)}${transformH}`,
-          `${escapeXml(fmtTick(t))}`,
-        ),
+        vertical
+          ? chartLine(at + outward, position, at + inward, position, color)
+          : chartLine(position, at + outward, position, at + inward, color),
       );
     }
+    if (axis.labelsHidden) continue;
+    out.push(
+      chartLabel(f, {
+        x: vertical ? at + VERTICAL_LABEL_GAP * outwardSign : position,
+        centerY: vertical ? position : at + HORIZONTAL_LABEL_GAP + labelLine / 2,
+        anchor: vertical ? (axis.side === 'right' ? 'start' : 'end') : 'middle',
+        lines: [axisLabel(axis, tick)],
+        style: axis.labelStyle,
+        rotationDeg: axis.labelRotationDeg,
+      }),
+    );
   }
   // <c:dispUnits><c:dispUnitsLbl> is the spec'd holder for the unit
   // label; we always emit one when displayUnits is set so the chart
   // self-describes the scale ("Millions" / "Thousands" / etc.).
   if (axis.displayUnits) {
-    const lbl = DISPLAY_UNIT_LABEL[axis.displayUnits];
-    if (axis.orientation === 'vertical') {
-      // Stack above the top tick, rotated to read along the y-axis.
-      const lblX = axis.side === 'right' ? f.plotX + f.plotW + 26 : f.plotX - 26;
-      const lblY = f.plotY + f.plotH / 2;
-      out.push(
-        chartText(
-          f,
-          lblX,
-          lblY,
-          `text-anchor="middle" font-family="sans-serif" font-size="9" fill="#6B7280" font-style="italic" transform="rotate(-90 ${px(lblX)} ${px(lblY)})"`,
-          `${escapeXml(lbl)}`,
-        ),
-      );
-    } else {
-      // Bar chart — value axis runs horizontally; label sits below
-      // the rightmost tick.
-      out.push(
-        chartText(
-          f,
-          f.plotX + f.plotW,
-          f.plotY + f.plotH + 22,
-          `text-anchor="end" font-family="sans-serif" font-size="9" fill="#6B7280" font-style="italic"`,
-          `${escapeXml(lbl)}`,
-        ),
-      );
-    }
+    out.push(
+      chartLabel(f, {
+        x: vertical ? at + DISPLAY_UNIT_LABEL_OFFSET * outwardSign : f.plotX + f.plotW,
+        centerY: vertical ? f.plotY + f.plotH / 2 : at + HORIZONTAL_LABEL_GAP + labelLine * 1.5,
+        anchor: vertical ? 'middle' : 'end',
+        lines: [DISPLAY_UNITS[axis.displayUnits].label],
+        style: axis.labelStyle,
+        rotationDeg: vertical ? -90 : undefined,
+      }),
+    );
   }
   if (!axis.lineHidden) {
-    if (axis.orientation === 'vertical') {
-      const spineX = axis.side === 'right' ? f.plotX + f.plotW : f.plotX;
-      out.push(
-        `<line x1="${px(spineX)}" y1="${px(f.plotY)}" x2="${px(spineX)}" y2="${px(f.plotY + f.plotH)}" stroke="${axisColor}" stroke-width="1"/>`,
-      );
-    } else {
-      // Horizontal value axis (bar chart) sits at the category baseline,
-      // which is value 0 when the range straddles it, else the bottom edge.
-      const zeroY = f.plotY + f.plotH - ((0 - axis.min) / range) * f.plotH;
-      const spineY = axis.min <= 0 && axis.max >= 0 ? zeroY : f.plotY + f.plotH;
-      out.push(
-        `<line x1="${px(f.plotX)}" y1="${px(spineY)}" x2="${px(f.plotX + f.plotW)}" y2="${px(spineY)}" stroke="${axisColor}" stroke-width="1"/>`,
-      );
-    }
+    out.push(
+      vertical
+        ? chartLine(at, f.plotY, at, f.plotY + f.plotH, color)
+        : chartLine(f.plotX, at, f.plotX + f.plotW, at, color),
+    );
   }
   return out.join('');
 };
-
-// Distance between a category label and the plot edge it faces.
-const CATEGORY_LABEL_GAP = 6;
-const CATEGORY_LABEL_LINE_HEIGHT = 1.2;
-// ECMA-376 leaves automatic chart layout to the application. Presentation apps
-// narrow the plot until the longest bar-chart category label fits rather than
-// ellipsize it, and the reference desktop app wraps a label that would take too
-// much of the chart. The width where wrapping starts is not documented; this
-// share is an estimate.
-const MAX_BAR_CATEGORY_LABEL_SHARE = 0.5;
-// Default room left of the plot (value labels, or short bar-chart category
-// labels) and below it (the tick-label row).
-const DEFAULT_Y_AXIS_GUTTER = 32;
-const BAR_VALUE_LABEL_ROW = 18;
-const DEFAULT_AXIS_TITLE_PT = 11;
-const DEFAULT_AXIS_LABEL_PT = 10;
-
-const categoryLabelFontPx = (style: ChartTextStyle | undefined): number =>
-  (style?.sizePt ?? DEFAULT_AXIS_LABEL_PT) * PX_PER_PT;
-
-const axisTitleRowPx = (style: ChartTextStyle | undefined): number =>
-  (style?.sizePt ?? DEFAULT_AXIS_TITLE_PT) * PX_PER_PT * CATEGORY_LABEL_LINE_HEIGHT;
 
 // Closing punctuation that may not start a line (JIS X 4051 line-start rule).
 const NO_LINE_START = new Set('、。，．,.)）]］」』】〉》%％!！?？:：;；ー〜…・');
@@ -3712,174 +3992,64 @@ const wrapChartLabel = (
     }
     line += segment;
   }
-  if (line.trim() !== '') lines.push(line.trimEnd());
+  if (line.trim() !== '' || lines.length === 0) lines.push(line.trimEnd());
   return lines;
 };
 
-// Bar-chart category labels sit left of the plot. The plot narrows to fit the
-// longest one, up to MAX_BAR_CATEGORY_LABEL_SHARE of the chart width; longer
-// labels wrap within that width.
-const layoutBarCategoryLabels = (
-  spec: ReadChartSpec,
-  chartWidthPx: number,
-  measure: TextMeasurer,
-): { readonly widthPx: number; readonly lines: ReadonlyArray<ReadonlyArray<string>> } => {
-  const style = spec.categoryAxisLabelStyle;
-  // Chart text is painted in the generic sans-serif face, which the
-  // rasterizer resolves to the bundled SANS substitute.
-  const font: FontSpec = {
-    family: SANS,
-    sizePx: categoryLabelFontPx(style),
-    bold: style?.bold === true,
-    italic: style?.italic === true,
-    letterSpacingPx: 0,
-  };
-  const widthOf = (text: string): number => measure(text, font).widthPx;
-  const labels = Array.from(
-    { length: pointCount(spec) },
-    (_, i) => spec.categories[i] ?? (i + 1).toString(),
-  );
-  const maxPx = chartWidthPx * MAX_BAR_CATEGORY_LABEL_SHARE;
-  const lines = labels.map((label) => wrapChartLabel(label, maxPx, widthOf));
-  const widthPx = Math.max(0, ...lines.flatMap((ls) => ls.map(widthOf)));
-  return { widthPx, lines };
-};
-
-// Category labels along the non-value axis.
+// The category axis: along the bottom, or up the side of a bar chart, whose
+// first category sits at the bottom.
 const renderCategoryAxis = (
   f: ChartFrame,
-  orientation: 'horizontal' | 'vertical',
-  cats: ReadonlyArray<string>,
-  pointCount: number,
-  skip = 1,
-  labelStyle?: ChartTextStyle,
-  labelRotationDeg?: number,
-  labelAlign?: 'ctr' | 'l' | 'r',
-  lineColor?: string,
-  lineHidden = false,
-  majorTickMark: ReadChartSpec['categoryAxisMajorTickMark'] = 'out',
-  minorTickMark: ReadChartSpec['categoryAxisMinorTickMark'] = 'none',
-  wrappedLabels?: ReadonlyArray<ReadonlyArray<string>>,
+  spec: ReadChartSpec,
+  lines: ReadonlyArray<ReadonlyArray<string>>,
 ): string => {
-  const labels: string[] = [];
-  for (let i = 0; i < pointCount; i++) {
-    labels.push(cats[i] ?? (i + 1).toString());
-  }
   const out: string[] = [];
-  if (orientation === 'horizontal') {
-    // Categories along x-axis (column / line / area charts).
-    const step = pointCount > 1 ? f.plotW / pointCount : 0;
-    // Rotated labels need a longer truncation budget — the reference desktop app
-    // doesn't ellipsize rotated labels until they actually overflow.
-    const truncLen = labelRotationDeg && Math.abs(labelRotationDeg) >= 30 ? 28 : 14;
-    for (let i = 0; i < pointCount; i++) {
-      if (skip > 1 && i % skip !== 0) continue;
-      // Center labels under each category slot.
-      const cx = f.plotX + (i + 0.5) * step;
-      const cy = f.plotY + f.plotH + CATEGORY_LABEL_OFFSET_PX;
-      const truncated =
-        labels[i] !== undefined && labels[i]!.length > truncLen
-          ? `${labels[i]!.slice(0, truncLen - 2)}…`
-          : (labels[i] ?? '');
-      // Authored <a:bodyPr rot="N"/> rotates the tick label. Pivot
-      // around the label anchor so rotated labels stay attached to
-      // their column.
-      const transform =
-        labelRotationDeg && labelRotationDeg !== 0
-          ? ` transform="rotate(${labelRotationDeg} ${px(cx)} ${px(cy)})"`
-          : '';
-      // When rotated, right-align to the pivot so the label leans
-      // toward its data point rather than overflowing the next column.
-      // Authored <c:lblAlgn val=…> overrides the rotation-derived
-      // default — useful for multi-line cat labels that the author
-      // wants flush-left under each column.
-      const anchor =
-        labelAlign === 'l'
+  const count = lines.length;
+  const vertical = spec.kind === 'bar';
+  const style = spec.categoryAxisLabelStyle;
+  const rotation = spec.categoryAxisLabelRotationDeg;
+  const at = vertical ? f.crossX : f.crossY;
+  if (spec.categoryAxisTickLabelPos !== 'none') {
+    const low = spec.categoryAxisTickLabelPos === 'low';
+    const labelAt = low ? (vertical ? f.plotX : f.plotY + f.plotH) : at;
+    const lineH = chartLinePx(style, lines.flat());
+    // A rotated label ends (or, turned the other way, starts) at its category.
+    const align = { l: 'start', r: 'end', ctr: 'middle' } as const;
+    const anchor = spec.categoryAxisLabelAlign
+      ? align[spec.categoryAxisLabelAlign]
+      : rotation
+        ? rotation > 0
           ? 'start'
-          : labelAlign === 'r'
-            ? 'end'
-            : labelAlign === 'ctr'
-              ? 'middle'
-              : labelRotationDeg && labelRotationDeg > 0
-                ? 'end'
-                : labelRotationDeg && labelRotationDeg < 0
-                  ? 'start'
-                  : 'middle';
+          : 'end'
+        : 'middle';
+    const skip = spec.categoryAxisTickLabelSkip ?? 1;
+    for (let i = 0; i < count; i += skip) {
+      const label = lines[i]!;
       out.push(
-        chartText(
-          f,
-          cx,
-          cy,
-          `text-anchor="${anchor}" dominant-baseline="middle" ${axisTickAttrs(labelStyle)}${transform}`,
-          `${escapeXml(truncated)}`,
-        ),
-      );
-    }
-  } else {
-    // Categories down the y-axis (bar chart). The reference desktop app's bar category axis
-    // runs bottom-to-top, so the first category's label sits at the bottom.
-    const step = pointCount > 0 ? f.plotH / pointCount : 0;
-    const truncLen = labelRotationDeg && Math.abs(labelRotationDeg) >= 30 ? 28 : 14;
-    for (let i = 0; i < pointCount; i++) {
-      if (skip > 1 && i % skip !== 0) continue;
-      const cy = f.plotY + (pointCount - 1 - i + 0.5) * step;
-      const lines = wrappedLabels?.[i];
-      if (lines) {
-        const lx = f.plotX - CATEGORY_LABEL_GAP;
-        const lineH = categoryLabelFontPx(labelStyle) * CATEGORY_LABEL_LINE_HEIGHT;
-        const content =
-          lines.length === 1
-            ? escapeXml(lines[0]!)
-            : lines
-                .map(
-                  (line, k) =>
-                    `<tspan x="${px(lx)}" dy="${px(k === 0 ? (-(lines.length - 1) * lineH) / 2 : lineH)}">${escapeXml(line)}</tspan>`,
-                )
-                .join('');
-        out.push(
-          chartText(
-            f,
-            lx,
-            cy,
-            `text-anchor="end" dominant-baseline="middle" ${axisTickAttrs(labelStyle)}`,
-            content,
-          ),
-        );
-        continue;
-      }
-      const lx = f.plotX - 4;
-      const truncated =
-        labels[i] !== undefined && labels[i]!.length > truncLen
-          ? `${labels[i]!.slice(0, truncLen - 2)}…`
-          : (labels[i] ?? '');
-      const transform =
-        labelRotationDeg && labelRotationDeg !== 0
-          ? ` transform="rotate(${labelRotationDeg} ${px(lx)} ${px(cy)})"`
-          : '';
-      out.push(
-        chartText(
-          f,
-          lx,
-          cy,
-          `text-anchor="end" dominant-baseline="middle" ${axisTickAttrs(labelStyle)}${transform}`,
-          `${escapeXml(truncated)}`,
-        ),
+        chartLabel(f, {
+          x: vertical ? labelAt - VERTICAL_LABEL_GAP : categoryX(f, spec, count, i),
+          centerY: vertical
+            ? f.plotY + ((count - i - 0.5) * f.plotH) / count
+            : labelAt + HORIZONTAL_LABEL_GAP + (label.length * lineH) / 2,
+          anchor: vertical ? 'end' : anchor,
+          lines: label,
+          style,
+          rotationDeg: rotation,
+        }),
       );
     }
   }
-  const axisColor = lineColor ?? DEFAULT_AXIS_COLOR;
-  const horizontal = orientation === 'horizontal';
-  const edge = horizontal ? f.plotY + f.plotH : f.plotX;
-  const start = horizontal ? f.plotX : f.plotY;
-  const span = horizontal ? f.plotW : f.plotH;
-  if (!lineHidden) {
+  const color = spec.categoryAxisLineColor ?? DEFAULT_CHART_COLOR;
+  const start = vertical ? f.plotY : f.plotX;
+  const span = vertical ? f.plotH : f.plotW;
+  if (!spec.categoryAxisLineHidden) {
     out.push(
-      horizontal
-        ? `<line x1="${px(start)}" y1="${px(edge)}" x2="${px(start + span)}" y2="${px(edge)}" stroke="${axisColor}" stroke-width="1"/>`
-        : `<line x1="${px(edge)}" y1="${px(start)}" x2="${px(edge)}" y2="${px(start + span)}" stroke="${axisColor}" stroke-width="1"/>`,
+      vertical
+        ? chartLine(at, start, at, start + span, color)
+        : chartLine(start, at, start + span, at, color),
     );
   }
-  const step = pointCount > 0 ? span / pointCount : 0;
+  const slots = !vertical && categoriesOnTicks(spec) ? count - 1 : count;
   // Major ticks bound category slots; minor ticks sit halfway between them.
   const ticks = (
     mark: NonNullable<ReadChartSpec['categoryAxisMajorTickMark']>,
@@ -3887,222 +4057,137 @@ const renderCategoryAxis = (
     offset: number,
   ): void => {
     if (mark === 'none') return;
-    const outward = mark === 'in' ? 0 : length;
-    const inward = mark === 'out' ? 0 : -length;
-    for (let i = offset; i <= pointCount; i++) {
-      const pos = start + i * step;
+    const outward = (mark === 'in' ? 0 : length) * (vertical ? -1 : 1);
+    const inward = (mark === 'out' ? 0 : -length) * (vertical ? -1 : 1);
+    for (let i = offset; i <= slots; i++) {
+      const position = start + (i * span) / Math.max(1, slots);
       out.push(
-        horizontal
-          ? `<line x1="${px(pos)}" y1="${px(edge + outward)}" x2="${px(pos)}" y2="${px(edge + inward)}" stroke="${axisColor}" stroke-width="1"/>`
-          : `<line x1="${px(edge - outward)}" y1="${px(pos)}" x2="${px(edge - inward)}" y2="${px(pos)}" stroke="${axisColor}" stroke-width="1"/>`,
+        vertical
+          ? chartLine(at + outward, position, at + inward, position, color)
+          : chartLine(position, at + outward, position, at + inward, color),
       );
     }
   };
-  ticks(majorTickMark, AXIS_TICK_LEN, 0);
-  ticks(minorTickMark, AXIS_MINOR_TICK_LEN, 0.5);
+  ticks(spec.categoryAxisMajorTickMark ?? 'out', AXIS_TICK_LEN, 0);
+  ticks(spec.categoryAxisMinorTickMark ?? 'none', AXIS_MINOR_TICK_LEN, 0.5);
   return out.join('');
 };
 
-const seriesMinMax = (spec: ReadChartSpec): { min: number; max: number; step: number } => {
-  // Stacked charts scale the value axis to the per-category stacked total,
-  // not the largest single value, or the bars overflow / the axis labels
-  // disagree with the bar heights. percentStacked always spans 0..100%.
-  const isStacked = spec.grouping === 'stacked' || spec.grouping === 'percentStacked';
-  const isPercent = spec.grouping === 'percentStacked';
-  let min = Infinity;
-  let max = -Infinity;
-  if (isPercent) {
-    min = 0;
-    max = 1;
-  } else if (isStacked) {
-    const N = spec.series.reduce((n, s) => Math.max(n, s.values.length), 0);
-    for (let c = 0; c < N; c++) {
-      let pos = 0;
-      let neg = 0;
-      for (const s of spec.series) {
-        const v = s.values[c];
-        if (v !== null && v !== undefined && Number.isFinite(v)) {
-          if (v >= 0) pos += v;
-          else neg += v;
-        }
-      }
-      if (pos > max) max = pos;
-      if (neg < min) min = neg;
-    }
-  } else {
+const axisBounds = (
+  axis: ReadChartSpec['valueAxis'],
+): Pick<ScaleInput, 'min' | 'max' | 'majorUnit'> => ({
+  min: axis?.min,
+  max: axis?.max,
+  majorUnit: axis?.majorUnit,
+});
+
+const dataRange = (
+  values: ReadonlyArray<number | null>,
+): { readonly lo: number; readonly hi: number } => {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of values) {
+    if (v === null || !Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return lo <= hi ? { lo, hi } : { lo: 0, hi: 1 };
+};
+
+const isStackedChart = (spec: ReadChartSpec): boolean =>
+  spec.grouping === 'stacked' || spec.grouping === 'percentStacked';
+
+// Per-category sum that a percent-stacked chart divides by.
+const percentTotal = (spec: ReadChartSpec, c: number): number =>
+  spec.series.reduce((sum, s) => sum + Math.max(0, s.values[c] ?? 0), 0);
+
+// Stacked charts scale the value axis to every cumulative level, not to single
+// values, or the bars overflow. A percent-stacked axis is a share of one, never
+// extends past it, and starts after zero when the first series fills most of
+// every stack.
+const seriesScale = (spec: ReadChartSpec, maxIntervals: number): ValueScale => {
+  if (!isStackedChart(spec)) {
+    return autoScale({
+      ...dataRange(spec.series.flatMap((s) => s.values)),
+      ...axisBounds(spec.valueAxis),
+      maxIntervals,
+    });
+  }
+  const percent = spec.grouping === 'percentStacked';
+  const levels: number[] = [];
+  for (let c = 0; c < pointCount(spec); c++) {
+    const total = percent ? percentTotal(spec, c) : 1;
+    if (total === 0) continue;
+    let positive = 0;
+    let negative = 0;
     for (const s of spec.series) {
-      for (const v of s.values) {
-        if (v !== null && Number.isFinite(v)) {
-          if (v < min) min = v;
-          if (v > max) max = v;
-        }
-      }
+      const v = s.values[c];
+      if (v === null || v === undefined || !Number.isFinite(v)) continue;
+      if (percent) levels.push((positive += Math.max(0, v) / total));
+      else if (v >= 0) levels.push((positive += v));
+      else levels.push((negative += v));
     }
   }
-  if (!Number.isFinite(min)) min = 0;
-  if (!Number.isFinite(max)) max = 1;
-  if (max === min) max = min + 1;
-  // percentStacked is always exactly 0..100% with 20% ticks — it gets no
-  // spreadsheet-style headroom (which would push the axis to 120% and leave the
-  // full-height bar short of the plot top).
-  if (isPercent) {
-    return { min: 0, max: 1, step: 0.2 };
+  if (!percent) {
+    return autoScale({ ...dataRange(levels), ...axisBounds(spec.valueAxis), maxIntervals });
   }
-  // Spreadsheet auto-scaling, which the reference desktop app applies to line /
-  // column / bar / area value axes: an authored bound is used as is, an open
-  // bound is padded by 1/20 of the range and snapped outward to a major unit,
-  // and zero stays in range unless the smallest magnitude is at least 5/6 of the
-  // largest — data 50–53.4 gives 49–54, not 0–60.
-  const authoredMin = spec.valueAxis?.min;
-  const authoredMax = spec.valueAxis?.max;
-  const lo = authoredMin ?? min;
-  const hi = authoredMax ?? max;
-  const pad = (hi - lo) / AUTO_AXIS_PAD_DIVISOR;
-  const autoMin = lo < 0 ? lo - pad : lo >= hi * AUTO_AXIS_ZERO_THRESHOLD ? lo - pad : 0;
-  const autoMax = hi > 0 ? hi + pad : hi <= lo * AUTO_AXIS_ZERO_THRESHOLD ? hi + pad : 0;
-  const step = niceStep((authoredMax ?? autoMax) - (authoredMin ?? autoMin));
-  min = authoredMin ?? snapToStep(autoMin, step, Math.floor);
-  max = authoredMax ?? snapToStep(autoMax, step, Math.ceil);
-  if (max === min) max = min + 1;
-  return { min, max, step };
-};
-
-// The 1/20 padding and the 5/6 zero threshold of spreadsheet auto-scaling.
-const AUTO_AXIS_PAD_DIVISOR = 20;
-const AUTO_AXIS_ZERO_THRESHOLD = 5 / 6;
-// Rounds away binary-fraction noise (49.000000000000004) so bounds equal the
-// tick values that intervalTicks produces.
-const AXIS_BOUND_PRECISION = 12;
-
-const snapToStep = (value: number, step: number, round: (x: number) => number): number =>
-  Number((round(value / step) * step).toPrecision(AXIS_BOUND_PRECISION));
-
-const renderChartTitle = (f: ChartFrame, title: string, style?: ChartTextStyle): string => {
-  if (!title) return '';
-  // Defaults match the reference desktop app's stock title look (~14pt semibold dark
-  // gray); authored <a:rPr sz/b/i> + solidFill overrides take over.
-  const sz = style?.sizePt ?? DEFAULT_CHART_TITLE_PT;
-  const fill = style?.color ?? '#1F2937';
-  const weight = style?.bold === false ? '400' : '600';
-  const fontStyleAttr = style?.italic ? ' font-style="italic"' : '';
-  return chartText(
-    f,
-    f.x + f.w / 2,
-    f.titleY,
-    `text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="${chartFontPx(sz)}" fill="${fill}" font-weight="${weight}"${fontStyleAttr}`,
-    `${escapeXml(title)}`,
-  );
-};
-
-// Legend text is drawn in `sans-serif` without a text measurer, so pack the
-// items with a char-class width estimate (fullwidth/CJK ≈ 1em, everything else
-// ≈ 0.55em). Fixed per-item slots overlap as soon as a CJK series name exceeds
-// the slot (e.g. 「平均品質スコア（点）」), which this estimate avoids.
-const FULLWIDTH_CHAR_PATTERN =
-  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/u;
-
-const approxLegendTextPx = (text: string, fontPx: number): number => {
-  let units = 0;
-  for (const ch of text) units += FULLWIDTH_CHAR_PATTERN.test(ch) ? 1 : 0.55;
-  return units * fontPx;
+  return autoScale({
+    lo: dataRange(levels).lo,
+    hi: 1,
+    ...axisBounds(spec.valueAxis),
+    // Percent labels are short, so a horizontal percent axis keeps 10% steps.
+    maxIntervals: spec.kind === 'bar' ? Infinity : maxIntervals,
+    headroom: 0,
+  });
 };
 
 const renderChartLegend = (
   f: ChartFrame,
-  names: ReadonlyArray<string>,
-  colors: ReadonlyArray<string>,
-  position: 'r' | 't' | 'b' | 'l' | 'tr' = 'b',
-  textStyle?: ChartTextStyle,
-  markers?: ReadonlyArray<Pick<ChartSeries, 'markerSymbol' | 'markerColor' | 'markerLineColor'>>,
+  legend: LegendLayout,
+  style: ChartTextStyle | undefined,
 ): string => {
-  if (names.length === 0) return '';
-  // Authored <c:txPr> font / weight / color overrides the 11pt #374151 default.
-  const sz = textStyle?.sizePt ?? DEFAULT_LEGEND_PT;
-  const fill = textStyle?.color ?? '#374151';
-  const weight = textStyle?.bold ? ' font-weight="600"' : '';
-  const italic = textStyle?.italic ? ' font-style="italic"' : '';
-  const textAttrs = `font-family="sans-serif" font-size="${chartFontPx(sz)}" fill="${fill}"${weight}${italic}`;
-  // Legend swatch: when the series authors a marker symbol (line / area
-  // charts), draw the same glyph the data points use; otherwise fall
-  // back to the 9×9 color rect.
-  const swatch = (i: number, swatchX: number, swatchY: number): string => {
-    const color = colors[i % colors.length]!;
-    // `markers` is supplied only for line / area charts. In that
-    // context an absent / `auto` symbol still plots a glyph (via the
-    // automatic rotation), so the legend must show the matching glyph
-    // rather than the bar/pie color rect.
-    const marker = markers?.[i];
-    if (marker !== undefined && marker.markerSymbol !== 'none') {
-      const r = 4.5;
-      return seriesMarker(
-        autoMarkerSymbol(marker.markerSymbol, i),
-        swatchX + r,
-        swatchY + r,
-        r,
-        ...markerColors(marker, color),
-      );
-    }
-    return `<rect x="${px(swatchX)}" y="${px(swatchY)}" width="9" height="9" fill="${color}"/>`;
-  };
+  const key = legendKeyWidth(legend.items.map((item) => item.entry));
   const out: string[] = [];
-  if (position === 'b' || position === 't') {
-    // Horizontal row centered along the chosen edge. Items are packed by the
-    // estimated label width — fixed per-item slots make long (especially CJK)
-    // series names spill into the neighbouring slot and overlap. When the row
-    // is wider than the frame, shrink the text instead of overlapping.
-    const swatchGapPx = 14;
-    const itemGapPx = 12;
-    const labelWidths = names.map((name, i) =>
-      approxLegendTextPx(name ?? `Series ${i + 1}`, sz * PX_PER_PT),
-    );
-    const naturalTotal =
-      labelWidths.reduce((sum, w) => sum + swatchGapPx + w, 0) + itemGapPx * (names.length - 1);
-    const scale = Math.min(1, f.w / Math.max(1, naturalTotal));
-    const effAttrs =
-      scale < 1
-        ? `font-family="sans-serif" font-size="${chartFontPx(sz * scale)}" fill="${fill}"${weight}${italic}`
-        : textAttrs;
-    const rowY = position === 'b' ? f.legendY : f.y + 12;
-    let cursor = f.x + Math.max(0, (f.w - naturalTotal * scale) / 2);
-    for (let i = 0; i < names.length; i++) {
+  for (const { entry, x, centerY } of legend.items) {
+    const keyW = key.width * legend.scale;
+    const keyY = centerY + LEGEND_KEY_DROP;
+    if (entry.line) {
+      const series = entry.marker?.series;
       out.push(
-        swatch(i, cursor, rowY - 4),
-        chartText(
-          f,
-          cursor + swatchGapPx * scale,
-          rowY,
-          `dominant-baseline="middle" ${effAttrs}`,
-          `${escapeXml(names[i] ?? `Series ${i + 1}`)}`,
+        chartLine(
+          x,
+          keyY,
+          x + keyW,
+          keyY,
+          series?.lineColor ?? entry.color,
+          strokePx(series?.lineWidthEmu, DEFAULT_SERIES_LINE_PX),
         ),
       );
-      cursor += (swatchGapPx + (labelWidths[i] ?? 0) + itemGapPx) * scale;
     }
-    return out.join('');
-  }
-  // Right / Top-Right / Left — vertical stack along the chosen edge.
-  // 'r' / 'l' center the stack vertically; 'tr' pins it to the top.
-  // The right-edge column is sized to the widest label (capped at 45% of the
-  // frame) so long CJK names don't run past the chart's right edge.
-  const lineH = 14;
-  const totalH = names.length * lineH;
-  const yStart = position === 'tr' ? f.y + 12 : Math.max(f.y + 12, f.y + (f.h - totalH) / 2);
-  const maxLabelPx = Math.max(
-    0,
-    ...names.map((name, i) => approxLegendTextPx(name ?? `Series ${i + 1}`, sz * PX_PER_PT)),
-  );
-  const rightColW = Math.min(f.w * 0.45, 14 + maxLabelPx + 4);
-  const xCol = position === 'l' ? f.x + 6 : /* 'r' / 'tr' */ f.x + f.w - rightColW;
-  for (let i = 0; i < names.length; i++) {
-    const yp = yStart + i * lineH;
+    if (entry.marker && entry.marker.series.markerSymbol !== 'none') {
+      out.push(
+        seriesMarker(
+          autoMarkerSymbol(entry.marker.series.markerSymbol, entry.marker.index),
+          x + keyW / 2,
+          keyY,
+          LEGEND_MARKER_PX / 2,
+          ...markerColors(entry.marker.series, entry.color),
+        ),
+      );
+    } else if (!entry.line) {
+      out.push(
+        `<rect x="${px(x + (keyW - LEGEND_SWATCH.width * legend.scale) / 2)}" y="${px(keyY - LEGEND_SWATCH.width / 2)}" width="${LEGEND_SWATCH.width}" height="${LEGEND_SWATCH.width}" fill="${entry.color}"/>`,
+      );
+    }
     out.push(
-      swatch(i, xCol, yp - 4),
-      chartText(
-        f,
-        xCol + 14,
-        yp + 4,
-        `dominant-baseline="middle" ${textAttrs}`,
-        `${escapeXml(names[i] ?? `Series ${i + 1}`)}`,
-      ),
+      chartLabel(f, {
+        x: x + (key.width + key.gap) * legend.scale,
+        centerY,
+        anchor: 'start',
+        lines: [entry.name],
+        style,
+        sizePx: chartFontPx(style) * legend.scale,
+      }),
     );
   }
   return out.join('');
@@ -4122,7 +4207,6 @@ const pointCount = (spec: ReadChartSpec): number => {
 const chartFillOpacityAttr = (opacity = 1): string =>
   opacity === 1 ? '' : ` fill-opacity="${opacity.toFixed(3)}"`;
 
-// Stacked inversion is unsupported in the preview, so negative-color inversion stays with clustered callers.
 const chartPointBaseColor = (
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
@@ -4134,196 +4218,138 @@ const chartPointBaseColor = (
     ? colors[pointIndex % colors.length]!
     : (spec.series[seriesIndex]?.color ?? colors[seriesIndex % colors.length]!));
 
-// Position labels relative to the signed bar segment, including stacked segments.
-const columnLabelLayout = (y: number, h: number, v: number, pos: string | undefined) => {
-  let coordinate: number;
-  let fill = '#374151';
-  if (pos === 'ctr') {
-    coordinate = y + h / 2 + 3;
-    fill = '#FFFFFF';
-  } else if (pos === 'inEnd') {
-    coordinate = v >= 0 ? y + 9 : y + h - 3;
-    fill = '#FFFFFF';
-  } else if (pos === 'inBase') {
-    coordinate = v >= 0 ? y + h - 3 : y + 9;
-    fill = '#FFFFFF';
-  } else {
-    coordinate = v >= 0 ? y - 2 : y + h + 9;
-  }
-  return { coordinate, fill };
-};
+// The reference desktop app inverts a negative bar to white with a thin black outline.
+const INVERTED_BAR_PAINT = `fill="#FFFFFF" stroke="${DEFAULT_CHART_COLOR}" stroke-width="${DEFAULT_CHART_STROKE_PX}"`;
 
-const barLabelLayout = (x: number, w: number, v: number, pos: string | undefined) => {
-  let coordinate: number;
-  let anchor: string;
-  let fill = '#374151';
-  if (pos === 'ctr') {
-    coordinate = x + w / 2;
-    anchor = 'middle';
-    fill = '#FFFFFF';
-  } else if (pos === 'inEnd') {
-    coordinate = v >= 0 ? x + w - 4 : x + 4;
-    anchor = v >= 0 ? 'end' : 'start';
-    fill = '#FFFFFF';
-  } else if (pos === 'inBase') {
-    coordinate = v >= 0 ? x + 4 : x + w - 4;
-    anchor = v >= 0 ? 'start' : 'end';
-    fill = '#FFFFFF';
-  } else {
-    coordinate = v >= 0 ? x + w + 2 : x - 2;
-    anchor = v >= 0 ? 'start' : 'end';
-  }
-  return { coordinate, anchor, fill };
-};
+const barPaint = (
+  spec: ReadChartSpec,
+  colors: ReadonlyArray<string>,
+  s: number,
+  c: number,
+  value: number,
+): string =>
+  value < 0 && spec.series[s]?.invertIfNegative
+    ? INVERTED_BAR_PAINT
+    : `fill="${chartPointBaseColor(spec, colors, s, c)}"${chartFillOpacityAttr(spec.series[s]?.fillOpacity)}`;
 
-const renderColumnChart = (
+// Clear distance between a data label and the bar edge it is placed against.
+const BAR_LABEL_GAP = 4;
+const DEFAULT_GAP_WIDTH_PCT = 150;
+
+// Column charts, and bar charts as the same geometry turned on its side with the
+// first category at the bottom.
+const renderBars = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
+  axis: { readonly min: number; readonly max: number },
 ): string => {
   const N = pointCount(spec);
-  if (N === 0 || spec.series.length === 0) return '';
-  const grouping = spec.grouping ?? 'clustered';
-  const isStacked = grouping === 'stacked' || grouping === 'percentStacked';
-  const isPercent = grouping === 'percentStacked';
-  // seriesMinMax already scales stacked / percentStacked to the per-category
-  // total (with the same spreadsheet-style headroom the axis uses), so the bars and
-  // the axis labels share one range.
-  const { min, max } = seriesMinMax(spec);
-  const range = max - min || 1;
-  const groupW = f.plotW / N;
+  const S = spec.series.length;
+  if (N === 0 || S === 0) return '';
+  const horizontal = spec.kind === 'bar';
+  const stacked = isStackedChart(spec);
+  const percent = spec.grouping === 'percentStacked';
   // gapWidth + overlap shape bar geometry per ECMA-376 §21.2.2.75:
-  //   barW = groupW / (clusterUnits + gapWidth/100)
+  //   thickness = slot / (clusterUnits + gapWidth/100)
   //   clusterUnits = 1 + (S − 1) × (1 − overlap/100)  (clustered)
   //   clusterUnits = 1                                  (stacked)
-  const gapPctC = (spec.gapWidthPct ?? 150) / 100;
-  const overlapPctC = (spec.overlapPct ?? (isStacked ? 100 : 0)) / 100;
-  const Sc = spec.series.length;
-  const clusterUnitsC = isStacked ? 1 : 1 + (Sc - 1) * (1 - overlapPctC);
-  const barW = groupW / Math.max(0.5, clusterUnitsC + gapPctC);
-  const baseY = f.plotY + f.plotH - ((0 - min) / range) * f.plotH;
+  const slot = (horizontal ? f.plotH : f.plotW) / N;
+  const overlap = (spec.overlapPct ?? (stacked ? 100 : 0)) / 100;
+  const clusterUnits = stacked ? 1 : 1 + (S - 1) * (1 - overlap);
+  const gap = (spec.gapWidthPct ?? DEFAULT_GAP_WIDTH_PCT) / 100;
+  const thickness = slot / Math.max(0.5, clusterUnits + gap);
+  const stride = stacked ? 0 : thickness * (1 - overlap);
   const out: string[] = [];
+  const labels: string[] = [];
   for (let c = 0; c < N; c++) {
-    if (isStacked) {
-      // Compute the percent-stacked total per category so each value
-      // contributes its share of 100%.
-      let total = 0;
-      if (isPercent) {
-        for (const s of spec.series) total += Math.max(0, s.values[c] ?? 0);
-      }
-      let posAcc = 0;
-      let negAcc = 0;
-      for (let s = 0; s < spec.series.length; s++) {
-        let v = spec.series[s]?.values[c] ?? 0;
-        if (isPercent) {
-          if (total === 0) continue;
-          v = Math.max(0, v) / total;
-        }
-        const base = v >= 0 ? posAcc : negAcc;
-        const stackedTop = base + v;
-        const stackedBase = base;
-        const x0 = f.plotX + c * groupW + (groupW - barW) / 2;
-        const y0 =
-          f.plotY + f.plotH - ((Math.max(stackedTop, stackedBase) - min) / range) * f.plotH;
-        const y1 =
-          f.plotY + f.plotH - ((Math.min(stackedTop, stackedBase) - min) / range) * f.plotH;
-        const h = Math.abs(y1 - y0);
-        out.push(
-          `<rect x="${px(x0)}" y="${px(y0)}" width="${px(barW)}" height="${px(h)}" fill="${chartPointBaseColor(spec, colors, s, c)}"${chartFillOpacityAttr(spec.series[s]?.fillOpacity)}/>`,
+    const total = percent ? percentTotal(spec, c) : 1;
+    if (total === 0) continue;
+    let positive = 0;
+    let negative = 0;
+    for (let s = 0; s < S; s++) {
+      const value = spec.series[s]!.values[c] ?? 0;
+      const v = percent ? Math.max(0, value) / total : value;
+      const base = !stacked ? 0 : v >= 0 ? positive : negative;
+      if (stacked && v >= 0) positive += v;
+      else if (stacked) negative += v;
+      const from = clampedFraction(axis, base);
+      const to = clampedFraction(axis, base + v);
+      const lo = Math.min(from, to);
+      const length = Math.abs(to - from);
+      const across = c * slot + (slot - thickness * clusterUnits) / 2 + s * stride;
+      const rect = horizontal
+        ? {
+            x: f.plotX + lo * f.plotW,
+            y: f.plotY + f.plotH - across - thickness,
+            w: length * f.plotW,
+            h: thickness,
+          }
+        : {
+            x: f.plotX + across,
+            y: f.plotY + f.plotH - (lo + length) * f.plotH,
+            w: thickness,
+            h: length * f.plotH,
+          };
+      out.push(
+        `<rect x="${px(rect.x)}" y="${px(rect.y)}" width="${px(rect.w)}" height="${px(rect.h)}" ${barPaint(spec, colors, s, c, v)}/>`,
+      );
+      const text = cartesianDataLabelText(spec, s, c, value);
+      if (!text) continue;
+      const style = dataLabelStyle(spec, s, c);
+      const position = chartPointLabelOptions(spec, s, c).position ?? (stacked ? 'ctr' : 'outEnd');
+      const middle = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+      if (position === 'ctr') {
+        labels.push(
+          chartLabel(f, { x: middle.x, centerY: middle.y, anchor: 'middle', lines: [text], style }),
         );
-        const labelText = cartesianDataLabelText(spec, s, c, spec.series[s]?.values[c] ?? 0);
-        if (labelText) {
-          const { coordinate: labelY, fill } = columnLabelLayout(
-            y0,
-            h,
-            v,
-            chartPointLabelOptions(spec, s, c).position ?? 'ctr',
-          );
-          out.push(
-            chartText(
-              f,
-              x0 + barW / 2,
-              labelY,
-              `text-anchor="middle" ${dataLabelTextAttrs(spec, s, fill, 9, true, c)}`,
-              `${escapeXml(labelText)}`,
-            ),
-          );
-        }
-        if (v >= 0) posAcc = stackedTop;
-        else negAcc = stackedTop;
+        continue;
       }
-    } else {
-      // Clustered cluster width respects overlap. Center the cluster
-      // inside groupW so the inter-cluster gap stays even on both sides.
-      const clusterW = barW * clusterUnitsC;
-      const clusterStartX = f.plotX + c * groupW + (groupW - clusterW) / 2;
-      const stride = barW * (1 - overlapPctC);
-      for (let s = 0; s < spec.series.length; s++) {
-        const v = spec.series[s]?.values[c] ?? 0;
-        const x0 = clusterStartX + s * stride;
-        const top = f.plotY + f.plotH - ((v - min) / range) * f.plotH;
-        const y0 = Math.min(top, baseY);
-        const h = Math.abs(top - baseY);
-        // invertIfNegative paints the negative bars in the inverted shade
-        // of the series color (typically a darker / muted variant).
-        // varyColors (single-series): each data point gets a distinct
-        // accent color, mirroring the reference desktop app's "Vary colors by point". A
-        // per-point `<c:dPt>` color beats both, as it does in the reference desktop app.
-        const baseColor = chartPointBaseColor(spec, colors, s, c);
-        const fillColor =
-          v < 0 && spec.series[s]?.invertIfNegative
-            ? mixHex(baseColor, '#000000', 0.55)
-            : baseColor;
-        out.push(
-          `<rect x="${px(x0)}" y="${px(y0)}" width="${px(barW)}" height="${px(h)}" fill="${fillColor}"${chartFillOpacityAttr(spec.series[s]?.fillOpacity)}/>`,
-        );
-        const labelText = cartesianDataLabelText(spec, s, c, v);
-        if (labelText) {
-          const { coordinate: labelY, fill } = columnLabelLayout(
-            y0,
-            h,
-            v,
-            chartPointLabelOptions(spec, s, c).position,
-          );
-          out.push(
-            chartText(
-              f,
-              x0 + barW / 2,
-              labelY,
-              `text-anchor="middle" ${dataLabelTextAttrs(spec, s, fill, 9, false, c)}`,
-              `${escapeXml(labelText)}`,
-            ),
-          );
-        }
-      }
+      // The bar end the label sits at, and whether it reads away from the plot's
+      // low side there.
+      const atHighEnd = position === 'inBase' ? v < 0 : v >= 0;
+      const beyond = (position === 'inEnd' || position === 'inBase') !== atHighEnd;
+      const direction = beyond ? 1 : -1;
+      labels.push(
+        horizontal
+          ? chartLabel(f, {
+              x: (atHighEnd ? rect.x + rect.w : rect.x) + direction * BAR_LABEL_GAP,
+              centerY: middle.y,
+              anchor: beyond ? 'start' : 'end',
+              lines: [text],
+              style,
+            })
+          : chartLabel(f, {
+              x: middle.x,
+              centerY:
+                (atHighEnd ? rect.y : rect.y + rect.h) -
+                direction * (BAR_LABEL_GAP + chartLinePx(style, [text]) / 2),
+              anchor: 'middle',
+              lines: [text],
+              style,
+            }),
+      );
     }
-  }
-  // Zero baseline for visual reference.
-  if (!(spec.categoryAxisHidden || spec.categoryAxisLineHidden)) {
-    out.push(
-      `<line x1="${px(f.plotX)}" y1="${px(baseY)}" x2="${px(f.plotX + f.plotW)}" y2="${px(baseY)}" stroke="#9CA3AF" stroke-width="0.5"/>`,
-    );
   }
   // Trendlines per series — overlay after bars so they sit on top.
-  for (let s = 0; s < spec.series.length; s++) {
-    const series = spec.series[s];
-    if (!series?.trendline) continue;
-    const tlColor = series.trendline.color ?? series.color ?? colors[s % colors.length];
-    const xs: number[] = [];
-    const ys: number[] = [];
-    const seriesValues = series.values.slice(0, N);
-    for (let c = 0; c < N; c++) {
-      const v = seriesValues[c];
-      if (v === null || v === undefined || !Number.isFinite(v)) continue;
-      const cx = f.plotX + (c + 0.5) * groupW;
-      const cy = f.plotY + f.plotH - ((v - min) / range) * f.plotH;
-      xs.push(cx);
-      ys.push(cy);
+  if (!horizontal) {
+    for (let s = 0; s < S; s++) {
+      const series = spec.series[s]!;
+      if (!series.trendline) continue;
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (let c = 0; c < N; c++) {
+        const v = series.values[c];
+        if (v === null || v === undefined || !Number.isFinite(v)) continue;
+        xs.push(f.plotX + (c + 0.5) * slot);
+        ys.push(f.plotY + f.plotH - axisFraction(axis, v) * f.plotH);
+      }
+      if (xs.length < 2) continue;
+      const color = series.trendline.color ?? series.color ?? colors[s % colors.length]!;
+      out.push(trendlinePath(f, xs, ys, series.trendline, color));
     }
-    if (xs.length < 2) continue;
-    out.push(trendlinePath(f, xs, ys, series.trendline, tlColor!));
   }
-  return out.join('');
+  return out.join('') + labels.join('');
 };
 
 // Computes the trendline SVG path. linear / exp / log / power use a
@@ -4499,19 +4525,35 @@ const autoMarkerSymbol = (
 
 // Per-series data-point marker glyph. `symbol` mirrors ECMA-376's
 // ST_MarkerStyle (subset). `color` fills the glyph; `lineColor` strokes the
-// line-only glyphs and outlines the filled ones when it differs from the fill.
+// line-only glyphs and outlines the filled ones.
+// Half-length directions of the strokes that make up a line-only glyph.
+const DIAGONAL_STROKES = [
+  [1, 1],
+  [1, -1],
+] as const;
+const UPRIGHT_STROKES = [
+  [1, 0],
+  [0, 1],
+] as const;
+
 const seriesMarker = (
   symbol: NonNullable<ChartSeries['markerSymbol']>,
   cx: number,
   cy: number,
   r: number,
   color: string,
-  lineColor: string = color,
+  lineColor: string,
+  filled: boolean,
 ): string => {
-  const paint =
-    lineColor === color
-      ? `fill="${color}"`
-      : `fill="${color}" stroke="${lineColor}" stroke-width="1"`;
+  // The glyphs made of strokes have no inside, so an authored fill covers their box.
+  const strokes = (ends: ReadonlyArray<readonly [number, number]>): string =>
+    `<g stroke="${lineColor}" stroke-width="1">${filled ? `<rect x="${px(cx - r)}" y="${px(cy - r)}" width="${px(r * 2)}" height="${px(r * 2)}" fill="${color}" stroke="none"/>` : ''}${ends
+      .map(
+        ([dx, dy]) =>
+          `<line x1="${px(cx - dx * r)}" y1="${px(cy - dy * r)}" x2="${px(cx + dx * r)}" y2="${px(cy + dy * r)}"/>`,
+      )
+      .join('')}</g>`;
+  const paint = `fill="${color}" stroke="${lineColor}" stroke-width="1"`;
   switch (symbol) {
     case 'square':
       return `<rect x="${px(cx - r)}" y="${px(cy - r)}" width="${px(r * 2)}" height="${px(r * 2)}" ${paint}/>`;
@@ -4519,21 +4561,12 @@ const seriesMarker = (
       return `<polygon points="${px(cx)},${px(cy - r)} ${px(cx + r)},${px(cy)} ${px(cx)},${px(cy + r)} ${px(cx - r)},${px(cy)}" ${paint}/>`;
     case 'triangle':
       return `<polygon points="${px(cx)},${px(cy - r)} ${px(cx + r)},${px(cy + r)} ${px(cx - r)},${px(cy + r)}" ${paint}/>`;
-    case 'star':
-      // 5-point star, rough; good enough at marker scale.
-      return `<polygon points="${(() => {
-        const pts: string[] = [];
-        for (let i = 0; i < 10; i++) {
-          const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-          const rr = i % 2 === 0 ? r : r * 0.45;
-          pts.push(`${px(cx + rr * Math.cos(ang))},${px(cy + rr * Math.sin(ang))}`);
-        }
-        return pts.join(' ');
-      })()}" ${paint}/>`;
     case 'x':
-      return `<g stroke="${lineColor}" stroke-width="1.2" stroke-linecap="round"><line x1="${px(cx - r)}" y1="${px(cy - r)}" x2="${px(cx + r)}" y2="${px(cy + r)}"/><line x1="${px(cx - r)}" y1="${px(cy + r)}" x2="${px(cx + r)}" y2="${px(cy - r)}"/></g>`;
+      return strokes(DIAGONAL_STROKES);
     case 'plus':
-      return `<g stroke="${lineColor}" stroke-width="1.2" stroke-linecap="round"><line x1="${px(cx - r)}" y1="${px(cy)}" x2="${px(cx + r)}" y2="${px(cy)}"/><line x1="${px(cx)}" y1="${px(cy - r)}" x2="${px(cx)}" y2="${px(cy + r)}"/></g>`;
+      return strokes(UPRIGHT_STROKES);
+    case 'star':
+      return strokes([...DIAGONAL_STROKES, UPRIGHT_STROKES[1]]);
     case 'dash':
       return `<line x1="${px(cx - r)}" y1="${px(cy)}" x2="${px(cx + r)}" y2="${px(cy)}" stroke="${lineColor}" stroke-width="${Math.max(1.5, r * 0.6).toFixed(2)}" stroke-linecap="round"/>`;
     case 'dot':
@@ -4552,19 +4585,9 @@ const seriesMarker = (
 const markerColors = (
   series: Pick<ChartSeries, 'markerColor' | 'markerLineColor'>,
   seriesColor: string,
-): [fill: string, line: string] => {
+): [fill: string, line: string, filled: boolean] => {
   const fill = series.markerColor ?? seriesColor;
-  return [fill, series.markerLineColor ?? fill];
-};
-
-// Trim long decimals; large numbers keep their integer form.
-const formatChartValue = (v: number): string => {
-  if (!Number.isFinite(v)) return '';
-  if (Number.isInteger(v)) return String(v);
-  const abs = Math.abs(v);
-  if (abs >= 1000) return Math.round(v).toString();
-  if (abs >= 10) return v.toFixed(1);
-  return v.toFixed(2).replace(/\.?0+$/, '');
+  return [fill, series.markerLineColor ?? fill, series.markerColor !== undefined];
 };
 
 const chartPointLabelOptions = (spec: ReadChartSpec, seriesIdx: number, pointIdx: number) => ({
@@ -4578,12 +4601,12 @@ const cartesianDataLabelText = (
   seriesIdx: number,
   pointIdx: number,
   value: number,
+  category = spec.categories[pointIdx],
 ): string => {
   const options = chartPointLabelOptions(spec, seriesIdx, pointIdx);
   if (options.text !== undefined) return options.text;
   const parts: string[] = [];
   const name = spec.series[seriesIdx]?.name;
-  const category = spec.categories[pointIdx];
   if (options.showSeriesName && name) parts.push(name);
   if (options.showCategory && category) parts.push(category);
   if (options.showValue) parts.push(formatDataLabelValue(spec, seriesIdx, value, pointIdx));
@@ -4591,211 +4614,110 @@ const cartesianDataLabelText = (
 };
 
 // Resolves the data-label number format (`<c:dLbls><c:numFmt>`) with the
-// point override winning over the series and chart defaults, and projects
-// `v` through it. Falls back to `formatChartValue` when neither layer
-// authors a format.
+// point override winning over the series and chart defaults.
 const formatDataLabelValue = (
   spec: ReadChartSpec,
   seriesIdx: number,
   v: number,
-  pointIdx?: number,
-): string => {
-  const point =
-    pointIdx === undefined ? undefined : spec.series[seriesIdx]?.pointDataLabels?.[pointIdx];
-  const nf =
-    point?.numberFormat ??
-    spec.series[seriesIdx]?.dataLabels?.numberFormat ??
-    spec.dataLabels?.numberFormat;
-  return nf ? formatAxisLabel(v, nf) : formatChartValue(v);
-};
+  pointIdx: number,
+): string =>
+  formatChartNumber(
+    v,
+    spec.series[seriesIdx]?.pointDataLabels?.[pointIdx]?.numberFormat ??
+      spec.series[seriesIdx]?.dataLabels?.numberFormat ??
+      spec.dataLabels?.numberFormat,
+  );
 
 // Point label text style wins over the series and chart defaults.
-// Falls back to the renderer's hardcoded size / caller-supplied fill /
-// weight so existing layouts don't shift when no textStyle is authored.
-const LINE_DATA_LABEL_PT = 9;
-const DEFAULT_MARKER_PT = 5;
-// Line box of the bundled sans substitute (Carlito: win ascent 0.952 em,
-// descent 0.269 em): where a label's baseline sits from its box edges.
-const LABEL_ASCENT_RATIO = 0.952;
-const LABEL_DESCENT_RATIO = 0.269;
-
 const dataLabelStyle = (
   spec: ReadChartSpec,
   seriesIdx: number,
-  pointIdx: number | undefined,
-): ChartTextStyle | undefined => {
-  const point =
-    pointIdx === undefined ? undefined : spec.series[seriesIdx]?.pointDataLabels?.[pointIdx];
-  return (
-    point?.textStyle ?? spec.series[seriesIdx]?.dataLabels?.textStyle ?? spec.dataLabels?.textStyle
-  );
-};
+  pointIdx: number,
+): ChartTextStyle | undefined =>
+  spec.series[seriesIdx]?.pointDataLabels?.[pointIdx]?.textStyle ??
+  spec.series[seriesIdx]?.dataLabels?.textStyle ??
+  spec.dataLabels?.textStyle;
 
-const dataLabelTextAttrs = (
-  spec: ReadChartSpec,
-  seriesIdx: number,
-  fallbackFill: string,
-  fallbackSizePt = 9,
-  fallbackBold = false,
-  pointIdx?: number,
-): string => {
-  const style = dataLabelStyle(spec, seriesIdx, pointIdx);
-  const sz = style?.sizePt ?? fallbackSizePt;
-  const fill = style?.color ?? fallbackFill;
-  const isBold = style?.bold ?? fallbackBold;
-  const weight = isBold ? ' font-weight="600"' : '';
-  const italic = style?.italic ? ' font-style="italic"' : '';
-  return `font-family="sans-serif" font-size="${chartFontPx(sz)}" fill="${fill}"${weight}${italic}`;
-};
+const markerHalfPx = (series: ChartSeries): number =>
+  ((series.markerSizePt ?? DEFAULT_MARKER_PT) * PX_PER_PT) / 2;
 
-const renderBarChart = (
+// Beside a point the reference desktop app leaves this much between the marker
+// and the label text; above and below it, 1 mm to the label's line box.
+const POINT_LABEL_SIDE_GAP = 8;
+
+const pointLabel = (
   f: ChartFrame,
-  spec: ReadChartSpec,
-  colors: ReadonlyArray<string>,
+  at: readonly [number, number],
+  text: string,
+  style: ChartTextStyle | undefined,
+  position: string | undefined,
+  markerHalf: number,
 ): string => {
-  const N = pointCount(spec);
-  if (N === 0 || spec.series.length === 0) return '';
-  const grouping = spec.grouping ?? 'clustered';
-  const isStacked = grouping === 'stacked' || grouping === 'percentStacked';
-  const isPercent = grouping === 'percentStacked';
-  // seriesMinMax already scales stacked / percentStacked to the per-category
-  // total, so the bars and the axis labels share one range.
-  const { min, max } = seriesMinMax(spec);
-  const range = max - min || 1;
-  const groupH = f.plotH / N;
-  const gapPctB = (spec.gapWidthPct ?? 150) / 100;
-  const overlapPctB = (spec.overlapPct ?? (isStacked ? 100 : 0)) / 100;
-  const Sb = spec.series.length;
-  const clusterUnitsB = isStacked ? 1 : 1 + (Sb - 1) * (1 - overlapPctB);
-  const barH = groupH / Math.max(0.5, clusterUnitsB + gapPctB);
-  const baseX = f.plotX + ((0 - min) / range) * f.plotW;
-  const out: string[] = [];
-  for (let c = 0; c < N; c++) {
-    if (isStacked) {
-      let total = 0;
-      if (isPercent) for (const s of spec.series) total += Math.max(0, s.values[c] ?? 0);
-      let posAcc = 0;
-      let negAcc = 0;
-      for (let s = 0; s < spec.series.length; s++) {
-        let v = spec.series[s]?.values[c] ?? 0;
-        if (isPercent) {
-          if (total === 0) continue;
-          v = Math.max(0, v) / total;
-        }
-        const base = v >= 0 ? posAcc : negAcc;
-        const stackedTop = base + v;
-        // The reference desktop app's bar-chart category axis runs bottom-to-top, so the
-        // first category sits at the bottom — map slot c from the bottom up.
-        const y0 = f.plotY + (N - 1 - c) * groupH + (groupH - barH) / 2;
-        const x0 = f.plotX + ((Math.min(base, stackedTop) - min) / range) * f.plotW;
-        const x1 = f.plotX + ((Math.max(base, stackedTop) - min) / range) * f.plotW;
-        const w = Math.abs(x1 - x0);
-        out.push(
-          `<rect x="${px(x0)}" y="${px(y0)}" width="${px(w)}" height="${px(barH)}" fill="${chartPointBaseColor(spec, colors, s, c)}"${chartFillOpacityAttr(spec.series[s]?.fillOpacity)}/>`,
-        );
-        const labelText = cartesianDataLabelText(spec, s, c, spec.series[s]?.values[c] ?? 0);
-        if (labelText) {
-          const {
-            coordinate: labelX,
-            anchor,
-            fill,
-          } = barLabelLayout(x0, w, v, chartPointLabelOptions(spec, s, c).position ?? 'ctr');
-          out.push(
-            chartText(
-              f,
-              labelX,
-              y0 + barH / 2 + 3,
-              `text-anchor="${anchor}" ${dataLabelTextAttrs(spec, s, fill, 9, true, c)}`,
-              `${escapeXml(labelText)}`,
-            ),
-          );
-        }
-        if (v >= 0) posAcc = stackedTop;
-        else negAcc = stackedTop;
-      }
-    } else {
-      const clusterH = barH * clusterUnitsB;
-      // First category at the bottom (the reference desktop app's bottom-to-top cat axis).
-      const clusterStartY = f.plotY + (N - 1 - c) * groupH + (groupH - clusterH) / 2;
-      const strideB = barH * (1 - overlapPctB);
-      for (let s = 0; s < spec.series.length; s++) {
-        const v = spec.series[s]?.values[c] ?? 0;
-        // Series also stack bottom-up within the cluster — series 0 lowest,
-        // matching a column chart rotated into the bar orientation.
-        const y0 = clusterStartY + (Sb - 1 - s) * strideB;
-        const tip = f.plotX + ((v - min) / range) * f.plotW;
-        const x0 = Math.min(tip, baseX);
-        const w = Math.abs(tip - baseX);
-        const baseColor = chartPointBaseColor(spec, colors, s, c);
-        const fillColor =
-          v < 0 && spec.series[s]?.invertIfNegative
-            ? mixHex(baseColor, '#000000', 0.55)
-            : baseColor;
-        out.push(
-          `<rect x="${px(x0)}" y="${px(y0)}" width="${px(w)}" height="${px(barH)}" fill="${fillColor}"${chartFillOpacityAttr(spec.series[s]?.fillOpacity)}/>`,
-        );
-        const labelText = cartesianDataLabelText(spec, s, c, v);
-        if (labelText) {
-          const {
-            coordinate: labelX,
-            anchor,
-            fill,
-          } = barLabelLayout(x0, w, v, chartPointLabelOptions(spec, s, c).position);
-          out.push(
-            chartText(
-              f,
-              labelX,
-              y0 + barH / 2 + 3,
-              `text-anchor="${anchor}" ${dataLabelTextAttrs(spec, s, fill, 9, false, c)}`,
-              `${escapeXml(labelText)}`,
-            ),
-          );
-        }
-      }
-    }
-  }
-  if (!(spec.categoryAxisHidden || spec.categoryAxisLineHidden)) {
-    out.push(
-      `<line x1="${px(baseX)}" y1="${px(f.plotY)}" x2="${px(baseX)}" y2="${px(f.plotY + f.plotH)}" stroke="#9CA3AF" stroke-width="0.5"/>`,
-    );
-  }
-  return out.join('');
+  const [x, y] = at;
+  const side = position === 'l' ? -1 : position === undefined || position === 'r' ? 1 : 0;
+  const away = position === 'b' ? 1 : position === 't' ? -1 : 0;
+  return chartLabel(f, {
+    x: x + side * (markerHalf + POINT_LABEL_SIDE_GAP),
+    centerY: y + away * (markerHalf + PX_PER_MM + (chartFontPx(style) * LABEL_LINE_RATIO) / 2),
+    anchor: side === 0 ? 'middle' : side > 0 ? 'start' : 'end',
+    lines: [text],
+    style,
+  });
 };
+
+const seriesStroke = (series: ChartSeries, color: string): string => {
+  const width = strokePx(series.lineWidthEmu, DEFAULT_SERIES_LINE_PX);
+  const pattern = series.lineDash ? DASH_PATTERNS[series.lineDash] : undefined;
+  const dash = pattern
+    ? ` stroke-dasharray="${pattern
+        .split(' ')
+        .map((n) => (Number.parseFloat(n) * width).toFixed(2))
+        .join(' ')}"`
+    : '';
+  return `stroke="${series.lineColor ?? color}" stroke-width="${width.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"${dash}`;
+};
+
+// Markers show only on the "Line with Markers" subtype
+// (<c:lineChart><c:marker val="1"/> → spec.lineMarkers) or when the
+// series authors an explicit symbol, and `markerSymbol='none'` always hides.
+const lineMarkersShown = (spec: ReadChartSpec, series: ChartSeries): boolean =>
+  series.markerSymbol !== 'none' &&
+  (spec.lineMarkers === true ||
+    (series.markerSymbol !== undefined && series.markerSymbol !== 'auto'));
+
+// scatterStyle governs lines vs markers. Default (absent) = markers
+// only, matching the reference desktop app's stock "Scatter" subtype. An
+// explicit symbol always shows, even under the line-only styles.
+const scatterLineShown = (spec: ReadChartSpec): boolean =>
+  spec.scatterStyle === 'line' ||
+  spec.scatterStyle === 'lineMarker' ||
+  spec.scatterStyle === 'smooth' ||
+  spec.scatterStyle === 'smoothMarker';
+
+const scatterMarkersShown = (spec: ReadChartSpec, series: ChartSeries): boolean =>
+  series.markerSymbol !== 'none' &&
+  (spec.scatterStyle === undefined ||
+    spec.scatterStyle === 'marker' ||
+    spec.scatterStyle === 'lineMarker' ||
+    spec.scatterStyle === 'smoothMarker' ||
+    (series.markerSymbol !== undefined && series.markerSymbol !== 'auto'));
 
 const renderLineChart = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
   fill: boolean,
+  axis: { readonly min: number; readonly max: number },
 ): string => {
   const N = pointCount(spec);
   if (N === 0 || spec.series.length === 0) return '';
-  // Area charts honour `<c:grouping>` stacked / percentStacked the same
-  // way column charts do. Line charts can be stacked too in the reference desktop app;
-  // we treat them identically.
-  const grouping = spec.grouping ?? 'clustered';
-  const isStacked = grouping === 'stacked' || grouping === 'percentStacked';
-  const isPercent = grouping === 'percentStacked';
-  // seriesMinMax already scales stacked / percentStacked to the per-category
-  // total, so the plotted points and the axis labels share one range.
-  const { min, max } = seriesMinMax(spec);
-  const range = max - min || 1;
-  // Category line charts (crossBetween="between") plot points at BAND CENTERS
-  // with a half-band margin on each side — matching the category-axis labels
-  // and the reference desktop app and LibreOffice. Area charts (crossBetween="midCat") instead
-  // span edge-to-edge, first point on the value-axis spine and last on the
-  // right edge.
-  // A single category degenerates to band 0 for both modes, putting the lone
-  // point at plotX — matching where renderCategoryAxis places a single label.
-  const band = N > 1 ? (fill ? f.plotW / (N - 1) : f.plotW / N) : 0;
-  const xAt = (c: number): number => (fill ? f.plotX + c * band : f.plotX + (c + 0.5) * band);
-  const baseY = f.plotY + f.plotH - ((0 - min) / range) * f.plotH;
+  const isStacked = isStackedChart(spec);
+  const isPercent = spec.grouping === 'percentStacked';
+  const xAt = (c: number): number => categoryX(f, spec, N, c);
+  const yAt = (v: number): number =>
+    f.plotY + f.plotH - (fill ? clampedFraction(axis, v) : axisFraction(axis, v)) * f.plotH;
+  const baseY = f.crossY;
   const out: string[] = [];
-  if (!(spec.categoryAxisHidden || spec.categoryAxisLineHidden)) {
-    out.push(
-      `<line x1="${px(f.plotX)}" y1="${px(baseY)}" x2="${px(f.plotX + f.plotW)}" y2="${px(baseY)}" stroke="#E5E7EB" stroke-width="0.5"/>`,
-    );
-  }
   // Track cumulative values per category for stacked rendering. Each
   // series's projected y is the cumulative sum's y.
   const accumulated: number[] = Array.from({ length: N }, () => 0);
@@ -4827,17 +4749,15 @@ const renderLineChart = (
       }
       const baseAt = accumulated[c] ?? 0;
       if (isPercent) {
-        let total = 0;
-        for (const s2 of spec.series) total += Math.max(0, s2.values[c] ?? 0);
+        const total = percentTotal(spec, c);
         v = total === 0 ? 0 : Math.max(0, v) / total;
       }
       const top = isStacked ? baseAt + v : v;
-      const yp = f.plotY + f.plotH - ((top - min) / range) * f.plotH;
-      const yBase = isStacked ? f.plotY + f.plotH - ((baseAt - min) / range) * f.plotH : baseY;
-      ptsRaw.push([xp, yp]);
-      basePtsRaw.push([xp, yBase]);
+      ptsRaw.push([xp, yAt(top)]);
+      basePtsRaw.push([xp, isStacked && fill ? yAt(baseAt) : baseY]);
       if (isStacked) accumulated[c] = top;
     }
+
     const pts = ptsRaw.filter((p): p is [number, number] => p !== null);
     const basePts = basePtsRaw.filter((p): p is [number, number] => p !== null);
     // Split before smoothing so control points cannot bridge a missing value.
@@ -4872,110 +4792,63 @@ const renderLineChart = (
           })
           .join(' ')
       : '';
-    perSeries.push({ s, series, color, ptsRaw, pts, areaPath, dPath });
+    perSeries.push({ s, series, color, ptsRaw, basePtsRaw, pts, areaPath, dPath });
   }
-  // Area fills are opaque in the reference desktop app (the authored solidFill at full
-  // alpha). Overlapping (non-stacked) areas paint back-to-front — series and
-  // stroke together, as the reference desktop app treats each series as one atomic unit —
-  // so the FIRST authored series ends up on top and fully occludes a shorter
-  // series behind it, fill AND outline. Stacked areas are disjoint cumulative
-  // bands — they never overlap, so authored order is fine (and is what the
-  // accumulation math assumes); line charts (fill=false) have no occlusion
-  // concern either, so both keep authored order.
-  const paintOrder = fill && !isStacked ? perSeries.slice().reverse() : perSeries;
+
+  // The reference desktop app paints areas in authored order without an outline,
+  // so a later series covers an earlier one.
   if (fill) {
-    for (const { color, areaPath } of paintOrder) {
-      out.push(`<path d="${areaPath}" fill="${color}" stroke="none"/>`);
+    for (const { series, color, areaPath, dPath } of perSeries) {
+      out.push(
+        `<path d="${areaPath}" fill="${color}"${chartFillOpacityAttr(series.fillOpacity)} stroke="none"/>`,
+      );
+      if (series.lineColor !== undefined) {
+        out.push(`<path d="${dPath}" fill="none" ${seriesStroke(series, color)}/>`);
+      }
     }
   }
-  for (const { s, series, color, ptsRaw, pts, dPath } of paintOrder) {
-    // Authored line width / dash on the series (<c:ser><c:spPr><a:ln>).
-    const lineWPx = series.lineWidthEmu ? Math.max(0.3, series.lineWidthEmu / EMU_PER_PX) : 1.5;
-    const dashAttr = series.lineDash
-      ? (() => {
-          const sw = lineWPx;
-          const pat = DASH_PATTERNS[series.lineDash!];
-          if (!pat) return '';
-          const arr = pat
-            .split(' ')
-            .map((n) => (Number.parseFloat(n) * sw).toFixed(2))
-            .join(' ');
-          return ` stroke-dasharray="${arr}"`;
-        })()
-      : '';
-    out.push(
-      `<path d="${dPath}" fill="none" stroke="${series.lineColor ?? color}" stroke-width="${lineWPx.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`,
-    );
-    // Markers show only on the "Line with Markers" subtype
-    // (<c:lineChart><c:marker val="1"/> → spec.lineMarkers) or when the
-    // series authors an explicit symbol. Area charts (`fill`) never show
-    // them by default, and `markerSymbol='none'` always hides. This keeps
-    // plain imported line charts marker-free, matching the reference desktop app.
-    const explicitSymbol =
-      series.markerSymbol !== undefined &&
-      series.markerSymbol !== 'auto' &&
-      series.markerSymbol !== 'none';
-    const markerShown =
-      series.markerSymbol !== 'none' && !fill && (spec.lineMarkers === true || explicitSymbol);
-    const markerHalfPx = ((series.markerSizePt ?? DEFAULT_MARKER_PT) * PX_PER_PT) / 2;
-    if (markerShown) {
+  for (const { s, series, color, ptsRaw, basePtsRaw, pts, dPath } of perSeries) {
+    if (!fill) out.push(`<path d="${dPath}" fill="none" ${seriesStroke(series, color)}/>`);
+    const markerHalf = !fill && lineMarkersShown(spec, series) ? markerHalfPx(series) : 0;
+    if (markerHalf > 0) {
       const symbol = autoMarkerSymbol(series.markerSymbol, s);
-      const size = series.markerSizePt ?? DEFAULT_MARKER_PT;
-      const r = Math.max(1, size * 0.5);
       for (const [xp, yp] of pts) {
-        out.push(seriesMarker(symbol, xp, yp, r, ...markerColors(series, color)));
+        out.push(seriesMarker(symbol, xp, yp, markerHalf, ...markerColors(series, color)));
       }
     }
     // Resolve each point independently so imported point labels can override
     // the series visibility, text and placement.
     for (let c = 0; c < N; c++) {
       const p = ptsRaw[c];
-      if (p == null) continue;
       const v = series.values[c];
-      if (v == null || !Number.isFinite(v)) continue;
+      if (p == null || v == null || !Number.isFinite(v)) continue;
       const labelText = cartesianDataLabelText(spec, s, c, v);
       if (!labelText) continue;
-      const [xp, yp] = p;
-      const pos = chartPointLabelOptions(spec, s, c).position;
-      const lx = pos === 'l' ? xp - 6 : pos === 'r' ? xp + 6 : xp;
-      // Above or below a point, LibreOffice keeps the label's line box 1 mm
-      // clear of the marker.
-      const labelPx = (dataLabelStyle(spec, s, c)?.sizePt ?? LINE_DATA_LABEL_PT) * PX_PER_PT;
-      const clearance = (markerShown ? markerHalfPx : 0) + PX_PER_MM;
-      const ly =
-        pos === 'b'
-          ? yp + clearance + labelPx * LABEL_ASCENT_RATIO
-          : pos === 'ctr' || pos === 'l' || pos === 'r'
-            ? yp + 3
-            : yp - clearance - labelPx * LABEL_DESCENT_RATIO;
-      const anchor = pos === 'l' ? 'end' : pos === 'r' ? 'start' : 'middle';
+      const position = chartPointLabelOptions(spec, s, c).position;
+      const style = dataLabelStyle(spec, s, c);
+      // An area label sits halfway up the area.
+      const base = basePtsRaw[c];
       out.push(
-        chartText(
-          f,
-          lx,
-          ly,
-          `text-anchor="${anchor}" ${dataLabelTextAttrs(spec, s, '#374151', LINE_DATA_LABEL_PT, false, c)}`,
-          `${escapeXml(labelText)}`,
-        ),
+        fill && position === undefined && base != null
+          ? pointLabel(f, [p[0], (p[1] + base[1]) / 2], labelText, style, 'ctr', 0)
+          : pointLabel(f, p, labelText, style, position, markerHalf),
       );
     }
     // Trendline overlay per series (only meaningful on the clustered
     // layout — stacked already shows the cumulative shape).
-    if (!isStacked && series.trendline) {
-      const finiteXs: number[] = [];
-      const finiteYs: number[] = [];
-      for (const [xp, yp] of pts) {
-        if (Number.isFinite(yp)) {
-          finiteXs.push(xp);
-          finiteYs.push(yp);
-        }
-      }
-      if (finiteXs.length >= 2) {
-        const tlColor = series.trendline.color ?? color;
-        out.push(trendlinePath(f, finiteXs, finiteYs, series.trendline, tlColor));
-      }
+    if (!isStacked && series.trendline && pts.length >= 2) {
+      out.push(
+        trendlinePath(
+          f,
+          pts.map((p) => p[0]),
+          pts.map((p) => p[1]),
+          series.trendline,
+          series.trendline.color ?? color,
+        ),
+      );
     }
   }
+
   // Drop lines + hi-low lines. Drop lines go from each data point of
   // the first series down to the value-axis baseline. Hi-low lines
   // span the highest and lowest series values at each category.
@@ -4985,7 +4858,7 @@ const renderLineChart = (
       if (spec.dropLines) {
         const firstVal = spec.series[0]?.values[c];
         if (firstVal !== null && firstVal !== undefined && Number.isFinite(firstVal)) {
-          const yp = f.plotY + f.plotH - ((firstVal - min) / range) * f.plotH;
+          const yp = yAt(firstVal);
           out.push(
             `<line x1="${px(xp)}" y1="${px(yp)}" x2="${px(xp)}" y2="${px(baseY)}" stroke="#9CA3AF" stroke-width="0.5" stroke-dasharray="2 2"/>`,
           );
@@ -5001,8 +4874,8 @@ const renderLineChart = (
           if (v < loV) loV = v;
         }
         if (hiV > loV) {
-          const yHi = f.plotY + f.plotH - ((hiV - min) / range) * f.plotH;
-          const yLo = f.plotY + f.plotH - ((loV - min) / range) * f.plotH;
+          const yHi = yAt(hiV);
+          const yLo = yAt(loV);
           out.push(
             `<line x1="${px(xp)}" y1="${px(yHi)}" x2="${px(xp)}" y2="${px(yLo)}" stroke="#4B5563" stroke-width="1"/>`,
           );
@@ -5013,140 +4886,134 @@ const renderLineChart = (
   return out.join('');
 };
 
+// With data labels the reference desktop app draws the pie at this share of the
+// size it has without them, and keeps each label this far inside the rim.
+const LABELLED_PIE_SHARE = 0.861;
+const PIE_LABEL_GAP = 6;
+const DEFAULT_HOLE_SIZE_PCT = 50;
+
 const renderPieChart = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
-  doughnut: boolean,
+  font: ChartFont,
 ): string => {
+  const doughnut = spec.kind === 'doughnut';
   const series = spec.series[0];
   if (!series) return '';
   const values = series.values.map((v) => Math.max(0, v ?? 0));
   const total = values.reduce((a, b) => a + b, 0);
   if (total === 0) return '';
-  const radius = Math.min(f.plotW, f.plotH) / 2 - 2;
+  const labelTexts = values.map((v, i) => pieLabelText(spec, i, v, total));
+  const radius =
+    (Math.min(f.plotW, f.plotH) / 2) * (labelTexts.some(Boolean) ? LABELLED_PIE_SHARE : 1);
   const cx = f.plotX + f.plotW / 2;
   const cy = f.plotY + f.plotH / 2;
-  const innerR = doughnut ? radius * ((spec.holeSizePct ?? 55) / 100) : 0;
+  const innerR = doughnut ? radius * ((spec.holeSizePct ?? DEFAULT_HOLE_SIZE_PCT) / 100) : 0;
+  const stroke =
+    series.lineColor === undefined
+      ? 'stroke="none"'
+      : `stroke="${series.lineColor}" stroke-width="${strokePx(series.lineWidthEmu, DEFAULT_CHART_STROKE_PX)}"`;
   // <c:firstSliceAng> rotates the start position clockwise from 12
-  // o'clock. SVG angles run counterclockwise from the +x axis, so we
+  // o'clock. SVG angles run clockwise from the +x axis, so we
   // start at -π/2 (12 o'clock) and add the user-authored degrees.
-  const startDeg = spec.firstSliceAngleDeg ?? 0;
-  let acc = -Math.PI / 2 + (startDeg * Math.PI) / 180;
+  let acc = -Math.PI / 2 + ((spec.firstSliceAngleDeg ?? 0) * Math.PI) / 180;
   const out: string[] = [];
+  const labels: string[] = [];
   for (let i = 0; i < values.length; i++) {
-    const v = values[i] ?? 0;
-    const angle = (v / total) * 2 * Math.PI;
+    const angle = (values[i]! / total) * 2 * Math.PI;
     const start = acc;
     const end = acc + angle;
     acc = end;
-    const largeArc = angle > Math.PI ? 1 : 0;
     // <c:dPt><c:explosion val="N"/> shoves the slice outward along the
     // mid-angle by N% of the radius (the reference desktop app clamps to a sane max
     // around 400, but in practice authors stay 0–60).
-    const explPct = series.pointExplosions?.[i] ?? 0;
-    const explOffset = (explPct / 100) * radius;
-    const midAngle = (start + end) / 2;
-    const sx = cx + Math.cos(midAngle) * explOffset;
-    const sy = cy + Math.sin(midAngle) * explOffset;
-    const ox1 = sx + radius * Math.cos(start);
-    const oy1 = sy + radius * Math.sin(start);
-    const ox2 = sx + radius * Math.cos(end);
-    const oy2 = sy + radius * Math.sin(end);
+    const mid = (start + end) / 2;
+    const offset = ((series.pointExplosions?.[i] ?? 0) / 100) * radius;
+    const sx = cx + Math.cos(mid) * offset;
+    const sy = cy + Math.sin(mid) * offset;
+    const at = (r: number, a: number): string =>
+      `${px(sx + r * Math.cos(a))},${px(sy + r * Math.sin(a))}`;
+    const arc = (r: number, a: number, sweep: 0 | 1): string =>
+      `A${px(r)},${px(r)} 0 ${angle > Math.PI ? 1 : 0} ${sweep} ${at(r, a)}`;
+    // An arc cannot end where it starts, so a slice filling the whole pie is
+    // drawn as two halves.
+    const whole = angle > 2 * Math.PI - 1e-6;
+    const half = (r: number, a: number, sweep: 0 | 1): string =>
+      `A${px(r)},${px(r)} 0 1 ${sweep} ${at(r, a)}`;
+    const d = whole
+      ? `M${at(radius, start)} ${half(radius, mid, 1)} ${half(radius, start, 1)} Z${
+          doughnut
+            ? ` M${at(innerR, start)} ${half(innerR, mid, 0)} ${half(innerR, start, 0)} Z`
+            : ''
+        }`
+      : doughnut
+        ? `M${at(radius, start)} ${arc(radius, end, 1)} L${at(innerR, end)} ${arc(innerR, start, 0)} Z`
+        : `M${px(sx)},${px(sy)} L${at(radius, start)} ${arc(radius, end, 1)} Z`;
     // Per-slice color: <c:dPt> override wins, then series.color, then
     // accent palette fallback.
-    const dptColor = series.pointColors?.[i];
-    const color = dptColor ?? series.color ?? colors[i % colors.length]!;
-    if (doughnut) {
-      const ix1 = sx + innerR * Math.cos(start);
-      const iy1 = sy + innerR * Math.sin(start);
-      const ix2 = sx + innerR * Math.cos(end);
-      const iy2 = sy + innerR * Math.sin(end);
-      const d = `M${px(ox1)},${px(oy1)} A${px(radius)},${px(radius)} 0 ${largeArc} 1 ${px(ox2)},${px(oy2)} L${px(ix2)},${px(iy2)} A${px(innerR)},${px(innerR)} 0 ${largeArc} 0 ${px(ix1)},${px(iy1)} Z`;
-      out.push(`<path d="${d}" fill="${color}" stroke="#FFFFFF" stroke-width="0.6"/>`);
-    } else {
-      const d = `M${px(sx)},${px(sy)} L${px(ox1)},${px(oy1)} A${px(radius)},${px(radius)} 0 ${largeArc} 1 ${px(ox2)},${px(oy2)} Z`;
-      out.push(`<path d="${d}" fill="${color}" stroke="#FFFFFF" stroke-width="0.6"/>`);
-    }
-    // Pie / doughnut data labels — value or percent at the slice midpoint.
-    // Track the explosion offset so labels move with their slice. dLblPos
-    // chooses the radial position:
-    //   - ctr (default for pie): radius * 0.6 (or annulus mid for doughnut)
-    //   - inEnd: just inside the slice's outer edge
-    //   - outEnd: outside the slice (with a darker fill so it shows on
-    //     the chart-area background)
-    const labelMid = (start + end) / 2;
-    const labelOptions = chartPointLabelOptions(spec, 0, i);
-    const pos = labelOptions.position;
-    let labelR: number;
-    let labelFill = '#FFFFFF';
-    if (pos === 'inEnd') {
-      labelR = radius - 12;
-    } else if (pos === 'outEnd') {
-      labelR = radius + 12;
-      labelFill = '#374151';
-    } else {
-      // ctr / bestFit / undefined — slice midline.
-      labelR = doughnut ? (radius + innerR) / 2 : radius * 0.6;
-    }
-    const labelX = sx + labelR * Math.cos(labelMid);
-    const labelY = sy + labelR * Math.sin(labelMid);
-    // The reference desktop app and LibreOffice order a pie/doughnut label as category, then
-    // value, then percent (e.g. "Web — 48%"), not the reverse.
-    const labels: string[] = [];
-    if (labelOptions.showSeriesName && series.name) labels.push(series.name);
-    if (labelOptions.showCategory) {
-      const catLabel = spec.categories[i];
-      if (catLabel) labels.push(catLabel);
-    }
-    if (labelOptions.showValue) labels.push(formatDataLabelValue(spec, 0, v, i));
-    if (labelOptions.showPercent) labels.push(`${((v / total) * 100).toFixed(0)}%`);
-    const labelText = labelOptions.text ?? labels.join(labelOptions.separator ?? ' ');
-    if (labelText) {
-      out.push(
-        chartText(
-          f,
-          labelX,
-          labelY,
-          `text-anchor="middle" dominant-baseline="middle" ${dataLabelTextAttrs(spec, 0, labelFill, 10, true, i)}`,
-          `${escapeXml(labelText)}`,
-        ),
-      );
-    }
+    const color = series.pointColors?.[i] ?? series.color ?? colors[i % colors.length]!;
+    out.push(`<path d="${d}" fill="${color}" ${stroke}/>`);
+
+    const text = labelTexts[i];
+    if (!text) continue;
+    const style = dataLabelStyle(spec, 0, i);
+    const position = chartPointLabelOptions(spec, 0, i).position;
+    // How far the label's box reaches from its centre along the slice direction.
+    const reach =
+      (Math.abs(Math.cos(mid)) * font.width(text, style) +
+        Math.abs(Math.sin(mid)) * chartFontPx(style) * LABEL_LINE_RATIO) /
+      2;
+    const labelR =
+      position === 'outEnd'
+        ? radius + PIE_LABEL_GAP + reach
+        : doughnut
+          ? (radius + innerR) / 2
+          : position === 'ctr'
+            ? radius / 2
+            : radius - PIE_LABEL_GAP - reach;
+    labels.push(
+      chartLabel(f, {
+        x: sx + labelR * Math.cos(mid),
+        centerY: sy + labelR * Math.sin(mid),
+        anchor: 'middle',
+        lines: [text],
+        style,
+      }),
+    );
   }
-  return out.join('');
+  return out.join('') + labels.join('');
+};
+
+// The reference desktop app and LibreOffice order a pie/doughnut label as category, then
+// value, then percent (e.g. "Web — 48%"), not the reverse.
+const pieLabelText = (spec: ReadChartSpec, i: number, value: number, total: number): string => {
+  const options = chartPointLabelOptions(spec, 0, i);
+  if (options.text !== undefined) return options.text;
+  const parts = [cartesianDataLabelText(spec, 0, i, value)];
+  if (options.showPercent) parts.push(`${((value / total) * 100).toFixed(0)}%`);
+  return parts.filter(Boolean).join(options.separator ?? ' ');
 };
 
 // ---------------------------------------------------------------------------
 // Scatter / radar / bubble plotters. Scatter and bubble plot xy(z) tuples
-// against two value axes (reusing `renderValueAxis`); radar is polar.
-
-// Padded [min, max] for a scatter / bubble value axis so extreme points
-// don't sit on the plot edge. Aligns the bounds to the niceTicks step.
-const scatterAxisBounds = (vals: ReadonlyArray<number>): { min: number; max: number } => {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const v of vals) {
-    if (Number.isFinite(v)) {
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-  }
-  if (!Number.isFinite(min)) return { min: 0, max: 1 };
-  if (min === max) return { min: min - 1, max: max + 1 };
-  const ticks = niceTicks(min, max);
-  const step = ticks.length >= 2 ? ticks[1]! - ticks[0]! : (max - min) / 4 || 1;
-  return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step };
-};
+// against two value axes; radar is polar.
 
 // Pairs a scatter / bubble series' x-channel (`xValues`, or the 1-based
 // index when absent) with its y-channel (`values`) and bubble size,
 // dropping points whose x or y is null / non-finite (the reference desktop app skips
 // those too).
-const xyPoints = (series: ChartSeries): Array<{ x: number; y: number; size: number }> => {
+interface XyPoint {
+  readonly index: number;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+const xyPoints = (series: ChartSeries): XyPoint[] => {
   const hasX = series.xValues !== undefined && series.xValues.length > 0;
   const n = Math.max(series.xValues?.length ?? 0, series.values.length);
-  const out: Array<{ x: number; y: number; size: number }> = [];
+  const out: XyPoint[] = [];
   for (let i = 0; i < n; i++) {
     let x: number;
     if (hasX) {
@@ -5159,107 +5026,59 @@ const xyPoints = (series: ChartSeries): Array<{ x: number; y: number; size: numb
     const y = series.values[i];
     if (y === null || y === undefined || !Number.isFinite(y)) continue;
     const sz = series.bubbleSizes?.[i];
-    out.push({ x, y, size: sz != null && Number.isFinite(sz) ? sz : 0 });
+    out.push({ index: i, x, y, size: sz != null && Number.isFinite(sz) ? sz : 0 });
   }
   return out;
 };
 
-// Two value axes (x horizontal, y vertical) shared by scatter / bubble.
-// Honours the authored `<c:valAx><c:scaling>` min / max + numberFormat on
-// the y axis; the x axis is auto-scaled (our model carries only one
-// value-axis scaling block, which the reference desktop app applies to the primary
-// (y) axis).
-const renderScatterAxes = (
-  f: ChartFrame,
-  spec: ReadChartSpec,
-  xB: { min: number; max: number },
-  yB: { min: number; max: number },
-): string => {
-  const yAxis: AxisSpec = {
-    orientation: 'vertical',
-    min: yB.min,
-    max: yB.max,
-    ...(spec.valueAxisLineHidden !== undefined ? { lineHidden: spec.valueAxisLineHidden } : {}),
-    ...(spec.valueAxis?.numberFormat !== undefined
-      ? { numberFormat: spec.valueAxis.numberFormat }
-      : {}),
-  };
-  const xAxis: AxisSpec = {
-    orientation: 'horizontal',
-    min: xB.min,
-    max: xB.max,
-    ...(spec.categoryAxisLineHidden !== undefined
-      ? { lineHidden: spec.categoryAxisLineHidden }
-      : {}),
-  };
-  return (
-    (spec.valueAxisHidden ? '' : renderValueAxis(f, yAxis)) +
-    (spec.categoryAxisHidden ? '' : renderValueAxis(f, xAxis))
-  );
-};
+type AxisRange = { readonly min: number; readonly max: number };
 
 const renderScatterChart = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
+  xAxis: AxisRange,
+  yAxis: AxisRange,
 ): string => {
-  const perSeries = spec.series.map((s) => xyPoints(s));
-  const allX: number[] = [];
-  const allY: number[] = [];
-  for (const pts of perSeries) {
-    for (const p of pts) {
-      allX.push(p.x);
-      allY.push(p.y);
-    }
-  }
-  if (allX.length === 0) return '';
-  const xB = scatterAxisBounds(allX);
-  const yB = scatterAxisBounds(allY);
-  if (spec.categoryAxisScaling?.min !== undefined) xB.min = spec.categoryAxisScaling.min;
-  if (spec.categoryAxisScaling?.max !== undefined) xB.max = spec.categoryAxisScaling.max;
-  if (spec.valueAxis?.min !== undefined) yB.min = spec.valueAxis.min;
-  if (spec.valueAxis?.max !== undefined) yB.max = spec.valueAxis.max;
-  const xRange = xB.max - xB.min || 1;
-  const yRange = yB.max - yB.min || 1;
-  const projX = (x: number): number => f.plotX + ((x - xB.min) / xRange) * f.plotW;
-  const projY = (y: number): number => f.plotY + f.plotH - ((y - yB.min) / yRange) * f.plotH;
-  const out: string[] = [renderScatterAxes(f, spec, xB, yB)];
-  // scatterStyle governs lines vs markers. Default (absent) = markers
-  // only, matching the reference desktop app's stock "Scatter" subtype.
-  const style = spec.scatterStyle;
-  const showLine =
-    style === 'line' || style === 'lineMarker' || style === 'smooth' || style === 'smoothMarker';
-  const smooth = style === 'smooth' || style === 'smoothMarker';
-  const showMarker =
-    style === undefined || style === 'marker' || style === 'lineMarker' || style === 'smoothMarker';
+  const out: string[] = [];
+  const smooth = spec.scatterStyle === 'smooth' || spec.scatterStyle === 'smoothMarker';
   for (let s = 0; s < spec.series.length; s++) {
     const series = spec.series[s]!;
-    const pts = perSeries[s]!;
-    if (pts.length === 0) continue;
+    const points = xyPoints(series);
+    if (points.length === 0) continue;
     const color = series.color ?? colors[s % colors.length]!;
-    const proj: Array<[number, number]> = pts.map((p) => [projX(p.x), projY(p.y)]);
-    if (showLine && proj.length >= 2) {
+    const proj = points.map((p): [number, number] => [
+      f.plotX + axisFraction(xAxis, p.x) * f.plotW,
+      f.plotY + f.plotH - axisFraction(yAxis, p.y) * f.plotH,
+    ]);
+    if (scatterLineShown(spec) && proj.length >= 2) {
       const d =
         smooth && proj.length > 2
           ? smoothPath(proj)
           : proj.map(([xp, yp], i) => `${i === 0 ? 'M' : 'L'}${px(xp)},${px(yp)}`).join(' ');
-      const lineWPx = series.lineWidthEmu ? Math.max(0.3, series.lineWidthEmu / EMU_PER_PX) : 1.5;
-      out.push(
-        `<path d="${d}" fill="none" stroke="${series.lineColor ?? color}" stroke-width="${lineWPx.toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"/>`,
-      );
+      out.push(`<path d="${d}" fill="none" ${seriesStroke(series, color)}/>`);
     }
-    // markerSymbol='none' always hides; an explicit symbol always shows
-    // (even under the line-only styles).
-    const sym = series.markerSymbol;
-    const drawMarker = sym === 'none' ? false : showMarker || (sym !== undefined && sym !== 'auto');
-    if (drawMarker) {
-      const r = Math.max(1.5, (series.markerSizePt ?? 5) * 0.5);
-      const glyph = autoMarkerSymbol(sym, s);
-      const [markerFill, markerLine] = markerColors(series, color);
+    const markerHalf = scatterMarkersShown(spec, series) ? markerHalfPx(series) : 0;
+    if (markerHalf > 0) {
+      const glyph = autoMarkerSymbol(series.markerSymbol, s);
       for (const [xp, yp] of proj) {
-        out.push(seriesMarker(glyph, xp, yp, r, markerFill, markerLine));
+        out.push(seriesMarker(glyph, xp, yp, markerHalf, ...markerColors(series, color)));
       }
     }
+    points.forEach((point, i) => {
+      // The "category" of an xy point is its x value.
+      const text = cartesianDataLabelText(
+        spec,
+        s,
+        point.index,
+        point.y,
+        formatChartNumber(point.x, undefined),
+      );
+      if (!text) return;
+      const position = chartPointLabelOptions(spec, s, point.index).position;
+      const style = dataLabelStyle(spec, s, point.index);
+      out.push(pointLabel(f, proj[i]!, text, style, position, markerHalf));
+    });
   }
   return out.join('');
 };
@@ -5268,30 +5087,12 @@ const renderBubbleChart = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
+  xAxis: AxisRange,
+  yAxis: AxisRange,
 ): string => {
   const perSeries = spec.series.map((s) => xyPoints(s));
-  const allX: number[] = [];
-  const allY: number[] = [];
-  let maxSize = 0;
-  for (const pts of perSeries) {
-    for (const p of pts) {
-      allX.push(p.x);
-      allY.push(p.y);
-      if (p.size > maxSize) maxSize = p.size;
-    }
-  }
-  if (allX.length === 0) return '';
-  const xB = scatterAxisBounds(allX);
-  const yB = scatterAxisBounds(allY);
-  if (spec.categoryAxisScaling?.min !== undefined) xB.min = spec.categoryAxisScaling.min;
-  if (spec.categoryAxisScaling?.max !== undefined) xB.max = spec.categoryAxisScaling.max;
-  if (spec.valueAxis?.min !== undefined) yB.min = spec.valueAxis.min;
-  if (spec.valueAxis?.max !== undefined) yB.max = spec.valueAxis.max;
-  const xRange = xB.max - xB.min || 1;
-  const yRange = yB.max - yB.min || 1;
-  const projX = (x: number): number => f.plotX + ((x - xB.min) / xRange) * f.plotW;
-  const projY = (y: number): number => f.plotY + f.plotH - ((y - yB.min) / yRange) * f.plotH;
-  const out: string[] = [renderScatterAxes(f, spec, xB, yB)];
+  const maxSize = Math.max(0, ...perSeries.flatMap((pts) => pts.map((p) => p.size)));
+  const out: string[] = [];
   // The largest bubble's diameter is bubbleScale% (default 25%) of the
   // plot's smaller dimension. Per-point radius scales with sqrt(size) for
   // the default area mode (sizeRepresents='area'), linearly for 'width'.
@@ -5304,127 +5105,190 @@ const renderBubbleChart = (
     return Math.max(1.5, maxRadiusPx * frac);
   };
   for (let s = 0; s < spec.series.length; s++) {
-    const series = spec.series[s]!;
-    const pts = perSeries[s]!;
-    const color = series.color ?? colors[s % colors.length]!;
-    for (const p of pts) {
-      const cx = projX(p.x);
-      const cy = projY(p.y);
-      const r = radiusFor(p.size);
+    const color = spec.series[s]!.color ?? colors[s % colors.length]!;
+    for (const p of perSeries[s]!) {
+      const cx = f.plotX + axisFraction(xAxis, p.x) * f.plotW;
+      const cy = f.plotY + f.plotH - axisFraction(yAxis, p.y) * f.plotH;
       out.push(
-        `<circle cx="${px(cx)}" cy="${px(cy)}" r="${r.toFixed(2)}" fill="${color}" fill-opacity="0.55" stroke="${color}" stroke-width="0.75"/>`,
+        `<circle cx="${px(cx)}" cy="${px(cy)}" r="${radiusFor(p.size).toFixed(2)}" fill="${color}" fill-opacity="0.55" stroke="${color}" stroke-width="0.75"/>`,
       );
     }
   }
   return out.join('');
 };
 
+// How much less than a label line a radar's rim stays inside the plot area, and
+// the room from the rim to a category
+// label, from the top spoke to its value labels, and from a point to its data
+// label, as the reference desktop app lays them out.
+const RADAR_RIM_OVERHANG = 2.8;
+const RADAR_CATEGORY_GAP = 4.8;
+const RADAR_VALUE_LABEL_GAP = 13.7;
+const RADAR_DATA_LABEL_OFFSET = 19.5;
+// A spoke this close to vertical centres its category label on itself.
+const RADAR_VERTICAL_SPOKE_COS = 0.05;
+
 const renderRadarChart = (
   f: ChartFrame,
   spec: ReadChartSpec,
   colors: ReadonlyArray<string>,
+  font: ChartFont,
 ): string => {
   const N = pointCount(spec);
   if (N === 0 || spec.series.length === 0) return '';
-  // Rings start at 0 (or the authored min) and span to the data max (or
-  // the authored max).
-  let max = -Infinity;
-  let min = 0;
-  for (const sr of spec.series) {
-    for (const v of sr.values) {
-      if (v !== null && Number.isFinite(v) && v > max) max = v;
-    }
-  }
-  if (!Number.isFinite(max)) max = 1;
-  if (spec.valueAxis?.min !== undefined) min = spec.valueAxis.min;
-  if (spec.valueAxis?.max !== undefined) max = spec.valueAxis.max;
-  if (max <= min) max = min + 1;
-  const range = max - min;
   const cx = f.plotX + f.plotW / 2;
   const cy = f.plotY + f.plotH / 2;
-  // Leave a margin around the rim for the category labels.
-  const R = Math.max(4, Math.min(f.plotW, f.plotH) / 2 - 14);
-  const angleAt = (i: number): number => -Math.PI / 2 + (i * 2 * Math.PI) / N;
+  const names = categoryNames(spec);
+  const categoryStyle = spec.categoryAxisLabelStyle;
+  const spokes = names.map((name, i) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / N;
+    return { name, cos: Math.cos(angle), sin: Math.sin(angle) };
+  });
+  const rimInset = chartLinePx(categoryStyle, names) - RADAR_RIM_OVERHANG;
+  // The rim also has to leave the labels beside it inside the plot area.
+  const sideRoom = spokes
+    .filter((spoke) => Math.abs(spoke.cos) >= RADAR_VERTICAL_SPOKE_COS)
+    .map(
+      (spoke) =>
+        (f.plotW / 2 - RADAR_CATEGORY_GAP - font.width(spoke.name, categoryStyle)) /
+        Math.abs(spoke.cos),
+    );
+  const R = Math.max(4, Math.min(Math.min(f.plotW, f.plotH) / 2 - rimInset, ...sideRoom));
+  // Unlike the other kinds, a radar axis has no headroom beyond the data.
+  const scale = autoScale({
+    ...dataRange(spec.series.flatMap((s) => s.values)),
+    ...axisBounds(spec.valueAxis),
+    maxIntervals: R / (chartFontPx(spec.valueAxisLabelStyle) * LABEL_LINE_RATIO),
+    headroom: 0,
+  });
+  const axis = primaryAxisSpec(spec, scale, 'vertical');
+  const pointAt = (i: number, value: number, extra = 0): [number, number] => {
+    const radius = axisFraction(axis, value) * R + extra;
+    return [cx + radius * spokes[i]!.cos, cy + radius * spokes[i]!.sin];
+  };
   const out: string[] = [];
-  // Value rings (polygon gridlines) at each nice tick + a tick label on
-  // the top spoke.
-  for (const t of niceTicks(min, max)) {
-    if (t < min || t > max + 1e-9) continue;
-    const rr = ((t - min) / range) * R;
-    if (rr <= 0) continue;
-    const ring: string[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = angleAt(i);
-      ring.push(`${px(cx + rr * Math.cos(a))},${px(cy + rr * Math.sin(a))}`);
+  const color = axis.lineColor ?? DEFAULT_CHART_COLOR;
+  const marks = !spec.valueAxisHidden && !axis.lineHidden && axis.majorTickMark !== 'none';
+  for (const tick of axisTicks(axis.min, axis.max, axis.majorUnit)) {
+    if (tick > axis.min) {
+      if (axis.majorGridlines) {
+        const ring = spokes.map((_, i) => pointAt(i, tick).map(px).join(',')).join(' ');
+        out.push(
+          `<polygon points="${ring}" fill="none" stroke="${axis.majorGridlineColor ?? DEFAULT_CHART_COLOR}" stroke-width="${strokePx(axis.majorGridlineWidthEmu, DEFAULT_CHART_STROKE_PX)}"/>`,
+        );
+      }
+      if (marks) {
+        spokes.forEach((spoke, i) => {
+          const [x, y] = pointAt(i, tick);
+          out.push(
+            chartLine(x, y, x + AXIS_TICK_LEN * spoke.sin, y - AXIS_TICK_LEN * spoke.cos, color),
+          );
+        });
+      }
     }
-    out.push(
-      `<polygon points="${ring.join(' ')}" fill="none" stroke="#E5E7EB" stroke-width="0.5"/>`,
-    );
-    out.push(
-      chartText(
-        f,
-        cx + 3,
-        cy - rr,
-        `dominant-baseline="middle" font-family="sans-serif" font-size="8" fill="#9CA3AF"`,
-        `${escapeXml(formatTick(t))}`,
-      ),
-    );
+    if (!spec.valueAxisHidden && !axis.labelsHidden) {
+      out.push(
+        chartLabel(f, {
+          x: cx - RADAR_VALUE_LABEL_GAP,
+          centerY: pointAt(0, tick)[1],
+          anchor: 'end',
+          lines: [axisLabel(axis, tick)],
+          style: axis.labelStyle,
+        }),
+      );
+    }
   }
-  // Spokes + category labels.
-  for (let i = 0; i < N; i++) {
-    const a = angleAt(i);
-    out.push(
-      `<line x1="${px(cx)}" y1="${px(cy)}" x2="${px(cx + R * Math.cos(a))}" y2="${px(cy + R * Math.sin(a))}" stroke="#D1D5DB" stroke-width="0.5"/>`,
-    );
-    const cat = spec.categories[i] ?? String(i + 1);
-    const lx = cx + (R + 8) * Math.cos(a);
-    const ly = cy + (R + 8) * Math.sin(a);
-    const cosA = Math.cos(a);
-    const anchor = Math.abs(cosA) < 0.3 ? 'middle' : cosA > 0 ? 'start' : 'end';
-    const label = cat.length > 12 ? `${cat.slice(0, 11)}…` : cat;
-    out.push(
-      chartText(
-        f,
-        lx,
-        ly,
-        `text-anchor="${anchor}" dominant-baseline="middle" ${axisTickAttrs(spec.categoryAxisLabelStyle)}`,
-        `${escapeXml(label)}`,
-      ),
-    );
+  if (!spec.categoryAxisHidden && spec.categoryAxisTickLabelPos !== 'none') {
+    spokes.forEach((spoke, i) => {
+      const [x, y] = pointAt(i, axis.max, RADAR_CATEGORY_GAP);
+      const vertical = Math.abs(spoke.cos) < RADAR_VERTICAL_SPOKE_COS;
+      const halfLine = (chartFontPx(categoryStyle) * LABEL_LINE_RATIO) / 2;
+      out.push(
+        chartLabel(f, {
+          x,
+          centerY: vertical ? y + Math.sign(spoke.sin) * halfLine : y,
+          anchor: vertical ? 'middle' : spoke.cos > 0 ? 'start' : 'end',
+          lines: [spoke.name],
+          style: categoryStyle,
+        }),
+      );
+    });
   }
   // Series polygons (closed). 'filled' fills the polygon at reduced
   // opacity; 'marker' draws a point glyph at each vertex.
   const filled = spec.radarStyle === 'filled';
-  const showMarker = spec.radarStyle === 'marker';
+  const labels: string[] = [];
   for (let s = 0; s < spec.series.length; s++) {
     const series = spec.series[s]!;
-    const color = series.color ?? colors[s % colors.length]!;
+    const seriesColor = series.color ?? colors[s % colors.length]!;
     const proj: Array<[number, number]> = [];
     for (let i = 0; i < N; i++) {
       const v = series.values[i];
       if (v === null || v === undefined || !Number.isFinite(v)) continue;
-      const rr = ((v - min) / range) * R;
-      const a = angleAt(i);
-      proj.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+      proj.push(pointAt(i, v));
+      const text = cartesianDataLabelText(spec, s, i, v);
+      if (!text) continue;
+      const [x, centerY] = pointAt(i, v, RADAR_DATA_LABEL_OFFSET);
+      labels.push(
+        chartLabel(f, {
+          x,
+          centerY,
+          anchor: 'middle',
+          lines: [text],
+          style: dataLabelStyle(spec, s, i),
+        }),
+      );
     }
     if (proj.length < 2) continue;
-    const ptsStr = proj.map(([xp, yp]) => `${px(xp)},${px(yp)}`).join(' ');
-    const lineWPx = series.lineWidthEmu ? Math.max(0.3, series.lineWidthEmu / EMU_PER_PX) : 1.8;
+    const points = proj.map(([xp, yp]) => `${px(xp)},${px(yp)}`).join(' ');
     out.push(
-      filled
-        ? `<polygon points="${ptsStr}" fill="${color}" fill-opacity="0.3" stroke="${series.lineColor ?? color}" stroke-width="${lineWPx.toFixed(2)}" stroke-linejoin="round"/>`
-        : `<polygon points="${ptsStr}" fill="none" stroke="${series.lineColor ?? color}" stroke-width="${lineWPx.toFixed(2)}" stroke-linejoin="round"/>`,
+      `<polygon points="${points}" fill="${filled ? seriesColor : 'none'}"${filled ? ' fill-opacity="0.3"' : ''} ${seriesStroke(series, seriesColor)}/>`,
     );
-    if (showMarker) {
-      const r = Math.max(1.5, (series.markerSizePt ?? 5) * 0.5);
+    if (spec.radarStyle === 'marker' && series.markerSymbol !== 'none') {
       const glyph = autoMarkerSymbol(series.markerSymbol, s);
-      const [markerFill, markerLine] = markerColors(series, color);
       for (const [xp, yp] of proj) {
-        out.push(seriesMarker(glyph, xp, yp, r, markerFill, markerLine));
+        out.push(
+          seriesMarker(glyph, xp, yp, markerHalfPx(series), ...markerColors(series, seriesColor)),
+        );
       }
     }
   }
-  return out.join('');
+  return out.join('') + labels.join('');
+};
+
+const chartLegendEntries = (spec: ReadChartSpec, colors: ReadonlyArray<string>): LegendEntry[] => {
+  // `<c:legendEntry><c:delete val="1"/>` hides specific series indices
+  // from the legend — typically trendline series.
+  const hidden = new Set(spec.legend?.hiddenIndices ?? []);
+  const paletteColor = (i: number): string => colors[i % colors.length] ?? '#888';
+  const entries: LegendEntry[] =
+    spec.kind === 'pie' || spec.kind === 'doughnut'
+      ? spec.categories.map((name, i) => ({
+          name,
+          color: spec.series[0]?.pointColors?.[i] ?? spec.series[0]?.color ?? paletteColor(i),
+          line: false,
+        }))
+      : spec.series.map((series, index) => {
+          const kind = series.chartKind ?? spec.kind;
+          const line =
+            kind === 'line' ||
+            (kind === 'radar' && spec.radarStyle !== 'filled') ||
+            (kind === 'scatter' && scatterLineShown(spec));
+          // A key repeats the marker glyph only when the chart plots it.
+          const marked =
+            (kind === 'line' && lineMarkersShown(spec, series)) ||
+            (kind === 'scatter' && scatterMarkersShown(spec, series)) ||
+            (kind === 'radar' && spec.radarStyle === 'marker');
+          return {
+            name: series.name || `Series ${index + 1}`,
+            color: series.color ?? paletteColor(index),
+            line,
+            ...(marked || line
+              ? { marker: { series: marked ? series : { ...series, markerSymbol: 'none' }, index } }
+              : {}),
+          };
+        });
+  return entries.filter((_, i) => !hidden.has(i));
 };
 
 const renderChart = (
@@ -5435,8 +5299,8 @@ const renderChart = (
   h: number,
   transform: string,
   theme: PresentationTheme | null,
-  groupReflected: boolean,
-  measure: TextMeasurer,
+  themeFace: string | null,
+  ctx: LayoutCtx,
 ): string | null => {
   let spec: ReadChartSpec | null = null;
   try {
@@ -5451,415 +5315,138 @@ const renderChart = (
   if (spec.kind === 'stock') spec = { ...spec, kind: 'line' };
   else if (spec.kind === 'surface') spec = { ...spec, kind: 'column' };
   const colors = accentSequence(theme);
-  const isCartesian =
-    spec.kind === 'column' || spec.kind === 'bar' || spec.kind === 'line' || spec.kind === 'area';
-  // Scatter / bubble draw two value axes (handled inside their plotters)
-  // but still need the axis gutters; radar is polar and uses the full
-  // plot box. The shared category-axis block below stays gated on
-  // `isCartesian` so it doesn't run for the xy(z) kinds.
-  const hasAxes = isCartesian || spec.kind === 'scatter' || spec.kind === 'bubble';
+  const font = chartFont(ctx, themeFace);
   // No `<c:legend>` in the chart XML means no legend — the reference desktop app and
   // LibreOffice both render none. An authored legend with `position: null`
   // (`<c:delete/>`-style) is also hidden.
-  const hasLegend = spec.legend !== undefined && spec.legend.position !== null;
-  const barLabels =
-    spec.kind === 'bar' &&
-    !spec.categoryAxisHidden &&
-    spec.categoryAxisTickLabelPos !== 'none' &&
-    !spec.categoryAxisLabelRotationDeg
-      ? layoutBarCategoryLabels(spec, w / EMU_PER_PX, measure)
-      : undefined;
-  // A bar chart's value axis is horizontal, so its title sits under the tick
-  // labels and needs its own row there.
-  const barValueTitleRow =
-    spec.kind === 'bar' && spec.valueAxisTitle ? axisTitleRowPx(spec.valueAxisTitleStyle) : 0;
-  const barCategoryTitleRow =
-    spec.kind === 'bar' && spec.categoryAxisTitle ? axisTitleRowPx(spec.categoryAxisTitleStyle) : 0;
-  const vertical = isCartesian && spec.kind !== 'bar';
-  const categoryLabelsShown = !spec.categoryAxisHidden && spec.categoryAxisTickLabelPos !== 'none';
-  const categoryLabelRow =
-    vertical && categoryLabelsShown
-      ? Math.max(
-          BAR_VALUE_LABEL_ROW,
-          CATEGORY_LABEL_OFFSET_PX +
-            (categoryLabelFontPx(spec.categoryAxisLabelStyle) * CATEGORY_LABEL_LINE_HEIGHT) / 2,
-        )
+  const legendEntries =
+    spec.legend !== undefined && spec.legend.position !== null
+      ? chartLegendEntries(spec, colors)
       : undefined;
   const flip = getShapeFlip(shape);
+  const layout = layoutChart(
+    spec,
+    { x: x / EMU_PER_PX, y: y / EMU_PER_PX, w: w / EMU_PER_PX, h: h / EMU_PER_PX },
+    legendEntries,
+    font,
+  );
   const f: ChartFrame = {
-    reflected: groupReflected !== Boolean(flip && flip.horizontal !== flip.vertical),
-    ...layoutChart(
-      x,
-      y,
-      w,
-      h,
-      !!spec.title,
-      hasAxes,
-      spec.titleOverlay ?? false,
-      spec.legend?.overlay ?? false,
-      hasLegend,
-      (spec.titleStyle?.sizePt ?? DEFAULT_CHART_TITLE_PT) * PX_PER_PT,
-      spec.plotAreaLayout,
-      barLabels
-        ? Math.max(DEFAULT_Y_AXIS_GUTTER, barLabels.widthPx + CATEGORY_LABEL_GAP) +
-            barCategoryTitleRow
-        : undefined,
-      barValueTitleRow > 0 ? BAR_VALUE_LABEL_ROW + barValueTitleRow : categoryLabelRow,
-      isCartesian,
-    ),
+    reflected: ctx.groupReflected !== Boolean(flip && flip.horizontal !== flip.vertical),
+    ...layout.frame,
   };
-  const allNamesForLegend: string[] =
-    spec.kind === 'pie' || spec.kind === 'doughnut'
-      ? Array.from(spec.categories)
-      : spec.series.map((s) => s.name);
-  const allColorsForLegend: string[] =
-    spec.kind === 'pie' || spec.kind === 'doughnut'
-      ? spec.categories.map(
-          (_, i) =>
-            spec.series[0]?.pointColors?.[i] ??
-            spec.series[0]?.color ??
-            colors[i % colors.length] ??
-            '#888',
-        )
-      : spec.series.map((s, i) => s.color ?? colors[i % colors.length] ?? '#888');
-  // `<c:legendEntry><c:delete val="1"/>` hides specific series indices
-  // from the legend — typically trendline series. Filter the parallel
-  // arrays in lock-step so colors / names / markers stay aligned.
-  const hiddenSet = new Set(spec.legend?.hiddenIndices ?? []);
-  const seriesNamesForLegend = allNamesForLegend.filter((_, i) => !hiddenSet.has(i));
-  const seriesColorsForLegend = allColorsForLegend.filter((_, i) => !hiddenSet.has(i));
-  // The legend shows marker glyphs only when the chart actually plots them:
-  // a line chart of the "with markers" subtype, or any series authoring an
-  // explicit symbol. A plain line, an area chart, or bar/pie get the color
-  // swatch instead (matching their plotted appearance).
-  const explicitMarker = (sym: ChartSeries['markerSymbol']): boolean =>
-    sym !== undefined && sym !== 'auto' && sym !== 'none';
-  const showsMarkers =
-    spec.kind === 'line' &&
-    (spec.lineMarkers === true || spec.series.some((s) => explicitMarker(s.markerSymbol)));
-  const markersForLegend = showsMarkers
-    ? spec.series.filter((_, i) => !hiddenSet.has(i))
-    : undefined;
 
-  // Count finite values across all series — when zero, draw a hint
-  // label so an empty chart isn't indistinguishable from a working
-  // one whose data we failed to read.
-  let finiteCount = 0;
-  for (const s of spec.series) {
-    for (const v of s.values) if (v !== null && Number.isFinite(v)) finiteCount++;
+  const { valueAxis, secondaryAxis, xAxis } = layout;
+  let gridlines = '';
+  let axes = '';
+  let plot = '';
+  if (valueAxis) {
+    const secondaryShown = spec.secondaryValueAxis?.tickLabelPos !== 'none';
+    if (!spec.valueAxisHidden) {
+      gridlines += renderGridlines(f, valueAxis);
+      const at = spec.kind === 'bar' ? f.plotY + f.plotH : xAxis ? f.crossX : f.plotX;
+      axes += renderValueAxis(f, valueAxis, at);
+    }
+    if (secondaryAxis && secondaryShown) {
+      gridlines += renderGridlines(f, secondaryAxis);
+      axes += renderValueAxis(f, secondaryAxis, f.plotX + f.plotW);
+    }
+    if (!spec.categoryAxisHidden) {
+      if (xAxis) {
+        gridlines += renderGridlines(f, xAxis);
+        axes += renderValueAxis(f, xAxis, f.crossY);
+      } else if (layout.categoryLines.length > 0) {
+        axes += renderCategoryAxis(f, spec, layout.categoryLines);
+      }
+    }
   }
 
-  let plot = '';
-  let axes = '';
-  // Combo chart: per-series kind overrides and/or a secondary value
-  // axis. Split the series into plot groups, bake palette colors by
-  // original index (filtered specs would otherwise re-index), scale
-  // each axis from its own series, and paint bars below lines. The
-  // horizontal `bar` base kind is excluded — its value axis is
-  // horizontal and a line overlay has no meaningful geometry.
-  const isCombo =
-    isCartesian &&
-    spec.kind !== 'bar' &&
-    spec.series.some(
-      (s) => (s.chartKind !== undefined && s.chartKind !== spec.kind) || s.secondaryAxis === true,
-    );
-  if (isCombo) {
-    const baked = spec.series.map((s, i) => ({
-      ...s,
-      color: s.color ?? colors[i % colors.length] ?? '#888',
-    }));
-    const primarySeries = baked.filter((s) => s.secondaryAxis !== true);
-    const secondarySeries = baked.filter((s) => s.secondaryAxis === true);
-    const primaryScale = seriesMinMax({ ...spec, series: primarySeries });
-    // The authored valueAxis targets the PRIMARY axis; the secondary axis
-    // scales from its own series and its own `<c:scaling>`.
-    const secondaryAxis = spec.secondaryValueAxis;
-    const secondaryScale =
-      secondarySeries.length > 0
-        ? seriesMinMax({
-            ...spec,
-            series: secondarySeries,
-            valueAxis: secondaryAxis ?? {},
-          })
-        : null;
-
-    const N = pointCount(spec);
-    if (!spec.valueAxisHidden) {
-      axes = renderValueAxis(f, {
-        orientation: 'vertical',
-        min: primaryScale.min,
-        max: primaryScale.max,
-        majorUnit: spec.valueAxis?.majorUnit ?? primaryScale.step,
-        ...(spec.valueAxis?.minorUnit !== undefined ? { minorUnit: spec.valueAxis.minorUnit } : {}),
-        ...(spec.valueAxisMinorGridlines !== undefined
-          ? { minorGridlines: spec.valueAxisMinorGridlines }
-          : {}),
-        ...(spec.valueAxisMinorGridlineColor !== undefined
-          ? { minorGridlineColor: spec.valueAxisMinorGridlineColor }
-          : {}),
-        ...(spec.valueAxisMinorGridlineWidthEmu !== undefined
-          ? { minorGridlineWidthEmu: spec.valueAxisMinorGridlineWidthEmu }
-          : {}),
-        ...(spec.valueAxisLineHidden !== undefined ? { lineHidden: spec.valueAxisLineHidden } : {}),
-        ...(spec.valueAxisLineColor !== undefined ? { lineColor: spec.valueAxisLineColor } : {}),
-        ...(spec.valueAxisMajorTickMark !== undefined
-          ? { majorTickMark: spec.valueAxisMajorTickMark }
-          : {}),
-        ...(spec.valueAxis?.numberFormat !== undefined
-          ? { numberFormat: spec.valueAxis.numberFormat }
-          : {}),
-        ...(spec.valueAxisMajorGridlines !== undefined
-          ? { majorGridlines: spec.valueAxisMajorGridlines }
-          : {}),
-        ...(spec.valueAxisLabelStyle !== undefined ? { labelStyle: spec.valueAxisLabelStyle } : {}),
-      });
-    }
-    const secondaryLabelStyle = secondaryAxis?.labelStyle ?? spec.valueAxisLabelStyle;
-    if (secondaryScale && secondaryAxis?.tickLabelPos !== 'none') {
-      axes += renderValueAxis(f, {
-        orientation: 'vertical',
-        side: 'right',
-        min: secondaryScale.min,
-        max: secondaryScale.max,
-        majorUnit: secondaryAxis?.majorUnit ?? secondaryScale.step,
-        majorGridlines: secondaryAxis?.majorGridlines ?? false,
-        ...(secondaryAxis?.numberFormat !== undefined
-          ? { numberFormat: secondaryAxis.numberFormat }
-          : {}),
-        ...(secondaryAxis?.displayUnits !== undefined
-          ? { displayUnits: secondaryAxis.displayUnits }
-          : {}),
-        ...(secondaryAxis?.majorGridlineColor !== undefined
-          ? { majorGridlineColor: secondaryAxis.majorGridlineColor }
-          : {}),
-        ...(secondaryAxis?.majorTickMark !== undefined
-          ? { majorTickMark: secondaryAxis.majorTickMark }
-          : {}),
-        ...(secondaryAxis?.lineColor !== undefined ? { lineColor: secondaryAxis.lineColor } : {}),
-        ...(secondaryLabelStyle !== undefined ? { labelStyle: secondaryLabelStyle } : {}),
-      });
-    }
-    if (N > 0 && !(spec.categoryAxisHidden || spec.categoryAxisTickLabelPos === 'none')) {
-      axes += renderCategoryAxis(
-        f,
-        'horizontal',
-        spec.categories,
-        N,
-        spec.categoryAxisTickLabelSkip ?? 1,
-        spec.categoryAxisLabelStyle,
-        spec.categoryAxisLabelRotationDeg,
-        spec.categoryAxisLabelAlign,
-        spec.categoryAxisLineColor,
-        spec.categoryAxisLineHidden,
-        spec.categoryAxisMajorTickMark,
-        spec.categoryAxisMinorTickMark,
-      );
-    }
-
-    // Group by (effective kind, axis); bars first, then line/area overlays.
+  if (valueAxis && xAxis) {
+    plot =
+      spec.kind === 'bubble'
+        ? renderBubbleChart(f, spec, colors, xAxis, valueAxis)
+        : renderScatterChart(f, spec, colors, xAxis, valueAxis);
+  } else if (valueAxis) {
+    // A combo chart overrides the kind or the axis per series. Its series are
+    // plotted in groups; palette colors are fixed by the original index first,
+    // because a group re-indexes its series. A bar chart's horizontal value
+    // axis has no meaningful geometry for an overlay.
+    const isBar = spec.kind === 'bar';
     const groups = new Map<
       string,
       { kind: ChartKind; secondary: boolean; series: ChartSeries[] }
     >();
-    for (const s of baked) {
-      const kind = s.chartKind ?? spec.kind;
-      const secondary = s.secondaryAxis === true;
-      const key = `${kind}|${secondary ? '1' : '0'}`;
+    spec.series.forEach((series, i) => {
+      const kind = isBar ? 'bar' : (series.chartKind ?? spec.kind);
+      const secondary = !isBar && series.secondaryAxis === true;
+      const key = `${kind}|${secondary}`;
+      const colored = { ...series, color: series.color ?? colors[i % colors.length] ?? '#888' };
       const group = groups.get(key);
-      if (group) group.series.push(s);
-      else groups.set(key, { kind, secondary, series: [s] });
-    }
+      if (group) group.series.push(colored);
+      else groups.set(key, { kind, secondary, series: [colored] });
+    });
+    // Bars first, then line/area overlays; the secondary axis on top.
     const paintOrder = (g: { kind: ChartKind; secondary: boolean }): number =>
       (g.secondary ? 2 : 0) + (g.kind === 'line' || g.kind === 'area' ? 1 : 0);
+    // Varied point colors apply to series without a color of their own, so a
+    // single group keeps its series as authored.
+    const single = groups.size === 1;
     for (const group of [...groups.values()].sort((a, b) => paintOrder(a) - paintOrder(b))) {
-      const scale = group.secondary && secondaryScale ? secondaryScale : primaryScale;
-      const groupSpec: ReadChartSpec = {
-        ...spec,
-        series: group.series,
-        valueAxis: { min: scale.min, max: scale.max },
-      };
-      if (group.kind === 'line' || group.kind === 'area') {
-        plot += renderLineChart(f, groupSpec, colors, group.kind === 'area');
-      } else {
-        plot += renderColumnChart(f, groupSpec, colors);
-      }
+      const groupSpec = single ? spec : { ...spec, series: group.series };
+      const axis = (group.secondary ? secondaryAxis : undefined) ?? valueAxis;
+      plot +=
+        group.kind === 'line' || group.kind === 'area'
+          ? renderLineChart(f, groupSpec, colors, group.kind === 'area', axis)
+          : renderBars(f, groupSpec, colors, axis);
     }
-  }
-  if (!isCombo && isCartesian) {
-    const { min, max, step } = seriesMinMax(spec);
-    const N = pointCount(spec);
-    const majorUnit = spec.valueAxis?.majorUnit ?? step;
-    const numberFormat = spec.valueAxis?.numberFormat;
-    const axisExtras = {
-      ...(spec.valueAxis?.minorUnit !== undefined ? { minorUnit: spec.valueAxis.minorUnit } : {}),
-      ...(spec.valueAxisMinorGridlines !== undefined
-        ? { minorGridlines: spec.valueAxisMinorGridlines }
-        : {}),
-      ...(spec.valueAxisMinorGridlineColor !== undefined
-        ? { minorGridlineColor: spec.valueAxisMinorGridlineColor }
-        : {}),
-      ...(spec.valueAxisMinorGridlineWidthEmu !== undefined
-        ? { minorGridlineWidthEmu: spec.valueAxisMinorGridlineWidthEmu }
-        : {}),
-      ...(spec.valueAxisLineHidden !== undefined ? { lineHidden: spec.valueAxisLineHidden } : {}),
-      ...(majorUnit !== undefined ? { majorUnit } : {}),
-      ...(numberFormat !== undefined ? { numberFormat } : {}),
-      ...(spec.valueAxisMajorGridlines !== undefined
-        ? { majorGridlines: spec.valueAxisMajorGridlines }
-        : {}),
-      ...(spec.valueAxisLabelStyle !== undefined ? { labelStyle: spec.valueAxisLabelStyle } : {}),
-      ...(spec.valueAxisMajorGridlineColor !== undefined
-        ? { majorGridlineColor: spec.valueAxisMajorGridlineColor }
-        : {}),
-      ...(spec.valueAxisMajorTickMark !== undefined
-        ? { majorTickMark: spec.valueAxisMajorTickMark }
-        : {}),
-      ...(spec.valueAxisLineColor !== undefined ? { lineColor: spec.valueAxisLineColor } : {}),
-      ...(spec.valueAxisLabelRotationDeg !== undefined
-        ? { labelRotationDeg: spec.valueAxisLabelRotationDeg }
-        : {}),
-      ...(spec.valueAxis?.displayUnits !== undefined
-        ? { displayUnits: spec.valueAxis.displayUnits }
-        : {}),
-    };
-    const isPercentStacked = spec.grouping === 'percentStacked';
-    const valueAxis: AxisSpec =
-      spec.kind === 'bar'
-        ? { orientation: 'horizontal', min, max, percent: isPercentStacked, ...axisExtras }
-        : { orientation: 'vertical', min, max, percent: isPercentStacked, ...axisExtras };
-    if (!spec.valueAxisHidden) axes = renderValueAxis(f, valueAxis);
-    // tickLblPos='none' hides the labels but keeps the gridline (we
-    // already conditionally skip below). Use the explicit skip step
-    // when authored.
-    const labelsHidden = spec.categoryAxisHidden || spec.categoryAxisTickLabelPos === 'none';
-    if (N > 0 && !labelsHidden) {
-      axes += renderCategoryAxis(
-        f,
-        spec.kind === 'bar' ? 'vertical' : 'horizontal',
-        spec.categories,
-        N,
-        spec.categoryAxisTickLabelSkip ?? 1,
-        spec.categoryAxisLabelStyle,
-        spec.categoryAxisLabelRotationDeg,
-        spec.categoryAxisLabelAlign,
-        spec.categoryAxisLineColor,
-        spec.categoryAxisLineHidden,
-        spec.categoryAxisMajorTickMark,
-        spec.categoryAxisMinorTickMark,
-        barLabels?.lines,
-      );
-    }
-  }
-  if (!isCombo) {
-    switch (spec.kind) {
-      case 'column':
-      case 'bar':
-        // @office-kit/pptx reports both as `bar` / `column` via separate `kind`;
-        // legacy `barDir` distinction. We branch on `kind`.
-        plot =
-          spec.kind === 'column'
-            ? renderColumnChart(f, spec, colors)
-            : renderBarChart(f, spec, colors);
-        break;
-      case 'line':
-        plot = renderLineChart(f, spec, colors, false);
-        break;
-      case 'area':
-        plot = renderLineChart(f, spec, colors, true);
-        break;
-      case 'pie':
-        plot = renderPieChart(f, spec, colors, false);
-        break;
-      case 'doughnut':
-        plot = renderPieChart(f, spec, colors, true);
-        break;
-      case 'scatter':
-        plot = renderScatterChart(f, spec, colors);
-        break;
-      case 'radar':
-        plot = renderRadarChart(f, spec, colors);
-        break;
-      case 'bubble':
-        plot = renderBubbleChart(f, spec, colors);
-        break;
-      default:
-        // stock / surface were mapped to a drawable kind above, and 3-D
-        // variants read as their flat kind; truly unmodeled kinds (resolved
-        // to `null` spec) are handled earlier. Anything left falls back.
-        return null;
-    }
+  } else if (spec.kind === 'pie' || spec.kind === 'doughnut') {
+    plot = renderPieChart(f, spec, colors, font);
+  } else if (spec.kind === 'radar') {
+    plot = renderRadarChart(f, spec, colors, font);
+  } else {
+    // stock / surface were mapped to a drawable kind above, and 3-D
+    // variants read as their flat kind; truly unmodeled kinds (resolved
+    // to `null` spec) are handled earlier. Anything left falls back.
+    return null;
   }
 
-  const emptyHint =
-    finiteCount === 0
-      ? chartText(
-          f,
-          f.plotX + f.plotW / 2,
-          f.plotY + f.plotH / 2,
-          `text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="#9CA3AF"`,
-          `${escapeXml(`chart (${spec.kind}) — no data`)}`,
-        )
-      : '';
+  // When no series has a value, draw a hint label so an empty chart isn't
+  // indistinguishable from a working one whose data we failed to read.
+  const empty = !spec.series.some((s) => s.values.some((v) => v !== null && Number.isFinite(v)));
+  const emptyHint = empty
+    ? chartLabel(f, {
+        x: f.plotX + f.plotW / 2,
+        centerY: f.plotY + f.plotH / 2,
+        anchor: 'middle',
+        lines: [`chart (${spec.kind}) — no data`],
+        style: { color: '#9CA3AF' },
+      })
+    : '';
 
   // Axis titles — the title of the vertical axis is rotated -90° to read along
   // its tick stack; the horizontal axis's title sits below its labels. Authored
-  // <a:rPr sz/b/i> + solidFill override the 11pt semibold default.
-  const axisTitleAttrs = (style: ChartTextStyle | undefined): string => {
-    const sz = style?.sizePt ?? DEFAULT_AXIS_TITLE_PT;
-    const fill = style?.color ?? '#374151';
-    const weight = style?.bold === false ? '400' : '600';
-    const italicAttr = style?.italic ? ' font-style="italic"' : '';
-    return `font-family="sans-serif" font-size="${chartFontPx(sz)}" fill="${fill}" font-weight="${weight}"${italicAttr}`;
-  };
-  // Authored <c:title><c:tx><c:rich><a:bodyPr rot> overrides the renderer's
-  // defaults (-90 beside the plot, 0 below it). Pivot stays at the label
-  // anchor so the title hugs its axis.
-  // The tick-label row's baseline sits at plotY + plotH + 12 (renderCategoryAxis);
-  // its own ascent/descent plus the title's ascent need clearance below that so
-  // the two text rows don't collide, hence +28 here rather than the tick row's
-  // near-identical +16.
-  const bottomTitle = { x: f.plotX + f.plotW / 2, y: f.plotY + f.plotH + 28 };
-  // A bar chart's labels fill the gutter its layout reserved; the title takes
-  // the strip left of them.
-  const sideTitleX = barLabels
-    ? f.plotX - CATEGORY_LABEL_GAP - barLabels.widthPx - barCategoryTitleRow / 2
-    : f.plotX - 26;
-  const sideTitle = { x: sideTitleX, y: f.plotY + f.plotH / 2 };
-  // A bar chart's value axis runs along the bottom and its category axis up
-  // the side, so the two titles trade places.
-  const isBar = spec.kind === 'bar';
-  const axisTitleSvg = (
+  // <c:title><c:tx><c:rich><a:bodyPr rot> overrides both. A bar chart's value
+  // axis runs along the bottom, so its two titles trade places.
+  const axisTitle = (
     title: string | undefined,
     style: ChartTextStyle | undefined,
     rotationDeg: number | undefined,
     side: boolean,
-  ): string => {
-    if (!title) return '';
-    const at = side ? sideTitle : bottomTitle;
-    const rot = rotationDeg ?? (side ? -90 : 0);
-    const transform = rot !== 0 ? ` transform="rotate(${rot} ${px(at.x)} ${px(at.y)})"` : '';
-    return chartText(
-      f,
-      at.x,
-      at.y,
-      `text-anchor="middle" ${axisTitleAttrs(style)}${transform}`,
-      escapeXml(title),
-    );
-  };
-  const valueAxisTitleSvg = axisTitleSvg(
-    spec.valueAxisTitle,
-    spec.valueAxisTitleStyle,
-    spec.valueAxisTitleRotationDeg,
-    !isBar,
-  );
-  const categoryAxisTitleSvg = axisTitleSvg(
-    spec.categoryAxisTitle,
-    spec.categoryAxisTitleStyle,
-    spec.categoryAxisTitleRotationDeg,
-    isBar,
-  );
+  ): string =>
+    title && valueAxis !== undefined
+      ? chartLabel(f, {
+          x: side ? layout.sideTitleX : f.plotX + f.plotW / 2,
+          centerY: side ? f.plotY + f.plotH / 2 : layout.bottomTitleY,
+          anchor: 'middle',
+          lines: [title],
+          style: chartTitleStyle(style),
+          rotationDeg: rotationDeg ?? (side ? -90 : 0),
+        })
+      : '';
+  const isBar = spec.kind === 'bar';
+  // Lines and markers cover the axes; bars and areas leave them on top.
+  const axesOnTop = spec.kind === 'column' || spec.kind === 'bar' || spec.kind === 'area';
   return [
-    `<g${transform}>`,
+    `<g${transform} font-family="${font.family}">`,
     // Chart-area backdrop honors <c:chartSpace><c:spPr><a:solidFill> /
     // <a:ln>. plot-area gets its own tinted rect + border when
     // <c:plotArea><c:spPr> authors them. The reference desktop app draws no chart-area
@@ -5870,24 +5457,33 @@ const renderChart = (
     spec.plotAreaFill || spec.plotAreaStrokeColor
       ? `<rect x="${px(f.plotX)}" y="${px(f.plotY)}" width="${px(f.plotW)}" height="${px(f.plotH)}" fill="${spec.plotAreaFill ?? 'none'}" stroke="${spec.plotAreaStrokeColor ?? 'none'}" stroke-width="0.6"/>`
       : '',
-    renderChartTitle(f, spec.title ?? '', spec.titleStyle),
-    axes,
-    valueAxisTitleSvg,
-    categoryAxisTitleSvg,
-    plot,
-    emptyHint,
-    hasLegend
-      ? renderChartLegend(
-          f,
-          seriesNamesForLegend,
-          seriesColorsForLegend,
-          spec.legend?.position ?? 'b',
-          spec.legend?.textStyle,
-          // Marker glyphs only carry visual meaning for line / area
-          // charts; bar / column / pie use the swatch rect.
-          markersForLegend,
-        )
+    spec.title
+      ? chartLabel(f, {
+          x: f.x + f.w / 2,
+          centerY: layout.titleY,
+          anchor: 'middle',
+          lines: [spec.title],
+          style: chartTitleStyle(spec.titleStyle),
+        })
       : '',
+    gridlines,
+    axesOnTop ? '' : axes,
+    axisTitle(
+      spec.valueAxisTitle,
+      spec.valueAxisTitleStyle,
+      spec.valueAxisTitleRotationDeg,
+      !isBar,
+    ),
+    axisTitle(
+      spec.categoryAxisTitle,
+      spec.categoryAxisTitleStyle,
+      spec.categoryAxisTitleRotationDeg,
+      isBar,
+    ),
+    plot,
+    axesOnTop ? axes : '',
+    emptyHint,
+    layout.legend ? renderChartLegend(f, layout.legend, spec.legend?.textStyle) : '',
     '</g>',
   ].join('');
 };
@@ -6848,8 +6444,8 @@ const renderShapeContent = (
         h,
         transform,
         theme,
-        ctx.groupReflected,
-        ctx.measure,
+        getPresentationFonts(pres)?.minorLatin ?? null,
+        ctx,
       );
       if (chartSvg) return chartSvg;
     }
