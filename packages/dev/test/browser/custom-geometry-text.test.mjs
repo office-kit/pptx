@@ -155,7 +155,9 @@ for (const grouped of [false, true]) {
             style = getComputedStyle(node);
           const scaleX = box.width / parseFloat(style.width),
             scaleY = box.height / parseFloat(style.height);
-          const rendered = document.querySelector('.paint foreignObject').getBoundingClientRect();
+          const rendered = document
+            .querySelector('.paint foreignObject > div')
+            .getBoundingClientRect();
           return {
             actual: [
               box.x + parseFloat(style.paddingLeft) * scaleX,
