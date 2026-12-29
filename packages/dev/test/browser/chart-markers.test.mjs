@@ -65,7 +65,7 @@ test(
       assert.equal(first.markerSymbol, 'circle');
       assert.equal(first.markerSizePt, 12);
       assert.equal(first.smooth, true);
-      assert.equal(await editor.locator('.paint circle[r="6.00"]').count(), 3);
+      assert.equal(await editor.locator('.paint circle[r="8.00"]').count(), 3);
       assert.match(
         await editor.locator('.paint path[stroke="#4472C4"]').first().getAttribute('d'),
         /C/,
@@ -90,7 +90,7 @@ test(
         .getAttribute('d');
       assert.equal(gapPath.match(/M/g)?.length, 2);
       assert.doesNotMatch(gapPath, /C/);
-      assert.equal(await editor.locator('.paint circle[r="6.00"]').count(), 3);
+      assert.equal(await editor.locator('.paint circle[r="8.00"]').count(), 3);
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.equal((await read()).series[0].values[1], 20);

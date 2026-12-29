@@ -3883,7 +3883,13 @@ const renderGridlines = (f: ChartFrame, axis: AxisSpec): string => {
   }
   if (axis.majorGridlines) {
     const width = strokePx(axis.majorGridlineWidthEmu, DEFAULT_CHART_STROKE_PX);
-    for (const tick of ticks) line(tick, axis.majorGridlineColor ?? DEFAULT_CHART_COLOR, width);
+    for (const tick of ticks)
+      line(
+        tick,
+        axis.majorGridlineColor ?? DEFAULT_CHART_COLOR,
+        width,
+        'data-chart-gridline="major" ',
+      );
   }
   return out.join('');
 };

@@ -488,7 +488,8 @@ test(
             zoom: Number(css.getPropertyValue('--text-zoom')),
           };
         });
-      assert.ok(Math.abs(spacing.line - 1.5) < 0.01, JSON.stringify(spacing));
+      // One line is 1.2 em, so 1.5 lines are 1.8 em.
+      assert.ok(Math.abs(spacing.line - 1.8) < 0.01, JSON.stringify(spacing));
       assert.ok(Math.abs(spacing.before - 8 * spacing.zoom) < 0.01);
       assert.ok(Math.abs(spacing.after - 16 * spacing.zoom) < 0.01);
       assert.notDeepEqual(props[0].lineSpacing, props[1].lineSpacing);

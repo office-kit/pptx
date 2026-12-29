@@ -145,11 +145,11 @@ test(
       await saved();
       assert.equal(getShapeStroke(await picture()).widthEmu, 76200);
       assert.equal(getShapeStrokeDash(await picture()), 'dash');
-      const outline = editor.locator('.paint g[fill="none"][stroke="#7C3AED"]');
+      const outline = editor.locator('.paint path[fill="none"][stroke="#7C3AED"]');
       await outline.waitFor({ state: 'attached' });
       assert.equal(await outline.getAttribute('stroke-width'), '8.00');
       assert.equal(await outline.getAttribute('clip-path'), null);
-      assert.equal(await outline.locator('path').count(), 1);
+      assert.equal(await outline.count(), 1);
       assert.ok(await outline.getAttribute('stroke-dasharray'));
       await page.screenshot({ path: '/tmp/pptx-pr287-image-border-ja.png', fullPage: true });
       await editor.getByTitle('元に戻す (Ctrl+Z)', { exact: true }).click();

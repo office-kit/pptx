@@ -111,7 +111,8 @@ for (const grouped of [false, true]) {
           const scaleX = box.width / parseFloat(style.width),
             scaleY = box.height / parseFloat(style.height);
           const region = document.querySelector('.paint foreignObject');
-          const rendered = region.getBoundingClientRect();
+          // The text container carries the shift of a centered text block.
+          const rendered = region.firstElementChild.getBoundingClientRect();
           const shapeBox = document.querySelector('.paint path').getBoundingClientRect();
           return {
             actual: [

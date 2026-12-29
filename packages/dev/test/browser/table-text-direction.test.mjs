@@ -90,7 +90,9 @@ for (const anchor of ['top', 'center', 'bottom'])
               .filter({ hasText: '日本語 Text' });
             // vert270 is vertical-rl turned half way, so its columns run left to
             // right like the SVG renderer's 270° layout.
-            const writingMode = direction === 'mongolianVert' ? 'vertical-lr' : 'vertical-rl';
+            const writingMode = ['mongolianVert', 'wordArtVert'].includes(direction)
+              ? 'vertical-lr'
+              : 'vertical-rl';
             assert.equal(
               await painted.evaluate((node) => getComputedStyle(node).writingMode),
               writingMode,

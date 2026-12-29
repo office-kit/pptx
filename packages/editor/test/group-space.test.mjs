@@ -40,11 +40,19 @@ test('nested, anisotropically scaled and reflected groups project points and poi
   const loaded = getSlides(await loadPresentation(await savePresentation(pres)))[0];
   const scope = shapeScope(loaded, getShapeId(a));
   assert.equal(getShapeId(scope.parent), getShapeId(inner));
-  assert.deepEqual(scope.textScale, { x: 4, y: 1.5 });
   assert.deepEqual(scope.shapes.map(getShapeId), [getShapeId(a), getShapeId(b)]);
   // Child point (10,20): inner scale+flip+90° → (210,310).
   // Outer scale → (720,655), rotated 90° around (720,630) → (695,630).
   near(project(scope.matrix, { x: 10, y: 20 }), { x: 695, y: 630 });
+  // The turned inner group is drawn 50 × 240, so its children scale by 1 and 6.
+  const drawn = scope.place({ x: 10, y: 20, w: 20, h: 10 }, 0);
+  assert.deepEqual(drawn, { x: 575, y: 510, w: 20, h: 60 });
+  near(project(scope.frame, drawn), { x: 695, y: 630 });
+  assert.deepEqual(scope.unplace(drawn, 0), { x: 10, y: 20, w: 20, h: 10 });
+  // A child on its side keeps its centre and swaps the two scales.
+  const side = scope.place({ x: 10, y: 20, w: 20, h: 10 }, 90);
+  assert.deepEqual(side, { x: 525, y: 535, w: 120, h: 10 });
+  assert.deepEqual(scope.unplace(side, 90), { x: 10, y: 20, w: 20, h: 10 });
   const inverse = invert(scope.matrix);
   assert.ok(inverse);
   const start = { x: 23, y: 37 };

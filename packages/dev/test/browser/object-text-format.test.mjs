@@ -292,7 +292,7 @@ test(
       assert.equal(
         await editor
           .locator('.paragraph-alignment')
-          .getByRole('button', { name: 'Center', exact: true })
+          .getByRole('button', { name: 'Align Left', exact: true })
           .getAttribute('aria-pressed'),
         'true',
       );

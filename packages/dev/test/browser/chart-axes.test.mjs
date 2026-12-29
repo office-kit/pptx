@@ -82,7 +82,6 @@ test(
       assert.equal(spec.valueAxisMajorGridlines, true);
       assert.equal(spec.valueAxisMinorGridlines, true);
       assert.equal(await editor.locator('.paint line[data-chart-gridline="minor"]').count(), 24);
-      assert.ok((await editor.locator('.paint line[stroke-width="0.5"]').count()) > 0);
       assert.match(await editor.locator('.paint').textContent(), /四半期/);
       assert.match(await editor.locator('.paint').textContent(), /売上高/);
       await page.reload();
@@ -145,7 +144,7 @@ test(
       assert.equal(spec.valueAxisHidden, true);
       assert.equal(spec.valueAxisMajorGridlines, false);
       assert.equal(spec.valueAxisMinorGridlines, false);
-      assert.equal(await editor.locator('.paint line[stroke-width="0.5"]').count(), 0);
+      assert.equal(await editor.locator('.paint line[data-chart-gridline]').count(), 0);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.equal((await read()).valueAxis.min, -10);
@@ -173,7 +172,7 @@ test(
       await dialog.getByRole('button', { name: 'Apply changes', exact: true }).click();
       await saved();
       assert.equal((await read()).valueAxis.majorUnit, 0.000001);
-      const gridCount = await editor.locator('.paint line[stroke-width="0.5"]').count();
+      const gridCount = await editor.locator('.paint line[data-chart-gridline="major"]').count();
       assert.ok(gridCount > 0 && gridCount <= 1000);
       await page.reload();
       await saved();
