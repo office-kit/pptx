@@ -17,6 +17,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'image masks render, undo and persist without altering source bytes or crop',
@@ -113,7 +114,7 @@ test(
         assert.deepEqual(getShapeBounds(await picture()), originalBounds);
         assert.deepEqual(getShapeImageCrop(await picture()), crop);
       }
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByLabel('画像の形状', { exact: true }).selectOption('ellipse');
       await saved();

@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const DECK = `import { Presentation, Slide, Table } from '@office-kit/pptx-dsl';
 export default (
@@ -158,7 +159,7 @@ test(
       assert.equal(getTableCellFill(getTableCells(cleared)[1][1]), null);
 
       // Japanese names follow the reference desktop app's.
-      await page.locator('.lang select').selectOption('ja');
+      await setLanguage(page, 'ja');
       await page.locator('.hit').nth(0).click();
       await page.getByRole('tab', { name: 'テーブル デザイン', exact: true }).click();
       await panel.getByRole('button', { name: '次の表のスタイル ギャラリー', exact: true }).click();

@@ -36,7 +36,7 @@ export interface ParamSpec {
   readonly item?: ParamSpec;
 }
 
-/** Coarse grouping used to organise the ribbon and command palette. */
+/** Coarse grouping of what a capability acts on. */
 export type CategoryId =
   | 'slide'
   | 'shape'
@@ -71,8 +71,8 @@ export interface Capability {
   /** Source file the function is declared in (for docs / traceability). */
   readonly file: string;
   readonly returns: string;
-  /** True for operations the on-canvas ribbon surfaces; false for
-   *  package-level plumbing that only appears in the command palette. */
+  /** True for operations on what a slide shows; false for package-level
+   *  plumbing. */
   readonly canvas: boolean;
   readonly params: readonly ParamSpec[];
 }
@@ -84,16 +84,11 @@ export interface CapabilityOverride {
   readonly labelEn?: string;
   readonly labelJa?: string;
   readonly category?: CategoryId;
-  readonly ribbonGroup?: string;
   readonly params?: readonly ParamSpec[];
-  /** Marks the primary/most-common ops for prominent ribbon placement. */
-  readonly primary?: boolean;
 }
 
 /** A capability enriched with its human-authored metadata. */
 export interface ResolvedCapability extends Capability {
   readonly labelEn: string;
   readonly labelJa: string;
-  readonly ribbonGroup?: string;
-  readonly primary: boolean;
 }

@@ -13,6 +13,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja'])
   test(
@@ -46,11 +47,7 @@ for (const locale of ['en', 'ja'])
         const editor = page.frameLocator('#editor-frame');
         const view = locale === 'en' ? 'View' : '表示';
         const outlineName = locale === 'en' ? 'Outline View' : 'アウトライン表示';
-        await editor.getByRole('tab', { name: view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: view, exact: true })
-          .getByRole('button', { name: outlineName, exact: true })
-          .click();
+        await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: outlineName, exact: true });
         const title = outline.getByRole('textbox').nth(0);
         const body = outline.getByRole('textbox').nth(1);
@@ -198,11 +195,7 @@ for (const locale of ['en', 'ja'])
         await page.reload();
         await editor.locator('.slide-workspace').waitFor();
         assert.equal(getShapeText(await shape(1)), '赤い文字');
-        await editor.getByRole('tab', { name: view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: view, exact: true })
-          .getByRole('button', { name: outlineName, exact: true })
-          .click();
+        await openOutline(editor);
         await select(body, 0, 4);
         await change(async () => {
           await paste(body, { 'text/plain': '<plain>\n\n日本語\n' });

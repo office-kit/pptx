@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const outDir = process.argv[2] ?? join(tmpdir(), 'office-kit-demo');
 
@@ -79,7 +80,6 @@ const run = async () => {
 
     // 2. Character effects from the ribbon's Font group.
     await editor.locator('.hit').first().click();
-    await editor.getByRole('tab', { name: 'Home', exact: true }).click();
     await pause(page, 400);
     const font = editor.locator('.ribbon .font-ribbon');
     await font.getByRole('button', { name: 'Italic', exact: true }).click();
@@ -121,7 +121,7 @@ const run = async () => {
     await pause(page, 1200);
 
     // 6. Japanese, live.
-    await editor.locator('.lang select').selectOption('ja');
+    await setLanguage(editor, 'ja');
     await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
     await pause(page, 1500);
 

@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'formatted clipboard copies pending text, cuts, pastes into cells and supports undo',
@@ -130,7 +131,7 @@ test(
       assert.ok((await snapshot()).cell.every((r) => r.format?.bold !== true));
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor
         .locator('.hit')
         .nth(1)

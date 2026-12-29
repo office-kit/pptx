@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'embedded editor keeps its compact command chrome usable at desktop widths',
@@ -68,7 +69,7 @@ test(
           await editor.getByRole('button', { name: 'Expand ribbon', exact: true }).press('Enter');
           await editor.locator('#ribbon-panel').waitFor({ state: 'visible' });
 
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           const [jaHeader, jaStatus] = await Promise.all([
             header.boundingBox(),

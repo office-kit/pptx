@@ -23,6 +23,7 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: (key) => key,
@@ -77,7 +78,7 @@ for (const language of ['en', 'ja']) {
       const editor = page.frameLocator('#editor-frame');
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       if (language === 'ja') {
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         await editor.getByText(word('Saved to this project'), { exact: true }).waitFor();
       }
 
@@ -140,7 +141,7 @@ test('the ribbon turns a selected box into a date field', { timeout: 60000 }, as
       .getByRole('button', { name: 'Date & Time', exact: true })
       .click();
     const dialog = editor.getByRole('dialog');
-    await dialog.locator('select').selectOption('datetime1');
+    await setLanguage(dialog, 'datetime1');
     await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
     await editor.getByText('Saved to this project', { exact: true }).waitFor();
 

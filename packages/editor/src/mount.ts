@@ -1,9 +1,5 @@
 import { mount, unmount, type Component } from 'svelte';
-import contextualTabs from './ribbon/contextual.css?inline';
 import tokens from './ui/tokens.css?inline';
-
-// The editor's global stylesheets; component styles are injected by Svelte.
-const STYLES = tokens + contextualTabs;
 
 // The host element is a (never registered) custom element so that page rules for
 // `div` and the like do not match it, and inline `all: initial` stops the page's
@@ -25,7 +21,7 @@ export function mountInShadowRoot<Props extends Record<string, unknown>>(
   host.style.cssText = HOST_STYLE;
   const shadow = host.attachShadow({ mode: 'open' });
   const style = target.ownerDocument.createElement('style');
-  style.textContent = STYLES;
+  style.textContent = tokens;
   shadow.append(style);
   target.append(host);
   const app = mount(component, { target: shadow, props });
@@ -45,7 +41,7 @@ export function mountInPage<Props extends Record<string, unknown>>(
   props: Props,
 ): () => void {
   const style = target.ownerDocument.createElement('style');
-  style.textContent = STYLES;
+  style.textContent = tokens;
   target.ownerDocument.head.append(style);
   const app = mount(component, { target, props });
   return () => {

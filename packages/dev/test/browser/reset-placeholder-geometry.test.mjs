@@ -27,6 +27,7 @@ import {
   getShapeXmlString,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'reset placeholder positions applies to selected slides with bilingual history and persistence',
@@ -98,10 +99,9 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual((await state()).bounds, [expected[0], expected[1], moved[2]]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await thumbs.nth(2).click();
-      await editor.getByRole('tab', { name: 'ホーム', exact: true }).click();
       await editor
         .getByRole('region', { name: 'スライドの設定', exact: true })
         .getByRole('button', { name: 'プレースホルダーの配置を戻す', exact: true })
@@ -187,10 +187,9 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(await state(), [['Keep 0', ''], ['Keep 1', ''], ['Keep 2']]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await thumbs.nth(2).click();
-      await editor.getByRole('tab', { name: 'ホーム', exact: true }).click();
       const restore = editor
         .getByRole('region', { name: 'スライドの設定', exact: true })
         .getByRole('button', { name: '削除したプレースホルダーを復元', exact: true });
@@ -287,10 +286,9 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual((await state()).formatted, [false, false, true]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await thumbs.nth(2).click();
-      await editor.getByRole('tab', { name: 'ホーム', exact: true }).click();
       await editor
         .getByRole('region', { name: 'スライドの設定', exact: true })
         .getByRole('button', { name: 'プレースホルダーの文字書式を戻す', exact: true })
@@ -402,10 +400,9 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual((await state()).bounds, [expected[0], expected[1], moved[2]]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await thumbs.nth(2).click();
-      await editor.getByRole('tab', { name: 'ホーム', exact: true }).click();
       // Home ▸ Reset is the reference desktop app's one-click layout reset.
       await editor.getByRole('button', { name: 'リセット', exact: true }).click();
       await saved();

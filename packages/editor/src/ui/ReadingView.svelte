@@ -65,7 +65,7 @@
 
 <style>
   .reading-view { position: fixed; inset: 0; z-index: 900; display: grid; grid-template-rows: 32px minmax(0, 1fr); background: #000; outline: none; }
-  .title-bar { position: relative; display: flex; align-items: center; justify-content: center; background: var(--ok-ribbon); color: var(--ok-text-2); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--ok-border); }
+  .title-bar { position: relative; display: flex; align-items: center; justify-content: center; background: var(--ok-bar); color: var(--ok-text-2); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--ok-border); }
   .title { position: absolute; left: 82px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 100px); }
   /* The window's close button: a 12 pt circle 8 pt from the corner. */
   .close { position: absolute; left: 10px; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: #ff5f57; cursor: pointer; }

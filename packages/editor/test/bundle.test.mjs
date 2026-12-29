@@ -40,7 +40,6 @@ const LATER = {
   'the Japanese texts': '文字種の変換',
   'the right pane': 'Compound type',
   'the dialogs': 'The presentation changed. Reopen Set Up Show.',
-  'the ribbon tabs behind Home': 'Transition to This Slide',
   'the agent tools': 'that picks a layout automatically',
 };
 

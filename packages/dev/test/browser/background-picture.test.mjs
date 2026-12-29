@@ -19,6 +19,7 @@ import {
   savePresentation,
 } from '../../../../dist/index.js';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat } from '../helpers/editor.mjs';
 
 test(
   'background picture layout edits inherited fills, remembers modes, undoes and persists',
@@ -63,9 +64,7 @@ test(
         }));
       };
       const open = async () => {
-        await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-        await editor.getByRole('button', { name: 'Background Styles', exact: true }).click();
-        await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+        await openSlideFormat(editor);
       };
       await saved();
       await open();

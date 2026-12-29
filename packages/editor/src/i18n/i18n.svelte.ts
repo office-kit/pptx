@@ -85,8 +85,3 @@ export function t(key: string): string {
 export function capLabel(cap: { labelEn: string; labelJa: string }): string {
   return locale === 'ja' ? cap.labelJa : cap.labelEn;
 }
-
-/** A category label (from `CATEGORY_LABELS`) in the active locale. */
-export function catLabel(label: { en: string; ja: string }): string {
-  return locale === 'ja' ? label.ja : label.en;
-}

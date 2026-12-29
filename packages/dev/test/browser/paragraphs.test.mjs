@@ -17,6 +17,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'paragraph controls preserve individual paragraphs and rich text across bilingual save, undo and reload',
@@ -89,7 +90,7 @@ test(
       await panel.getByLabel('Apply to paragraphs', { exact: true }).selectOption('-1');
       assert.equal(await panel.getByLabel('List style', { exact: true }).inputValue(), '');
       assert.equal(await panel.getByLabel('List level', { exact: true }).inputValue(), '');
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       panel = editor.getByRole('region', { name: '段落の書式', exact: true });
       await panel.getByLabel('リストの種類', { exact: true }).selectOption('none');

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Renders one editable control for a capability parameter, chosen by its
   // `kind`. This single component powers both the auto-generated command
-  // dialog and any ribbon control that wants a quick inline editor — so every
+  // dialog and any control that wants a quick inline editor — so every
   // one of the 147 capabilities has a usable input even before a bespoke UI is
   // written for it. `object` params fall back to a structured JSON editor,
   // which keeps the long tail reachable without hand-authoring every schema.

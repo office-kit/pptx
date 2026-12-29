@@ -23,6 +23,7 @@ import {
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
+import { chooseSlideMenu, setLanguage } from '../helpers/editor.mjs';
 
 async function open(build) {
   const dir = await mkdtemp(join(tmpdir(), 'office-ruler-transformed-'));
@@ -74,11 +75,7 @@ async function open(build) {
     revision,
     preview,
     async edit(start, end) {
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('checkbox', { name: 'Ruler', exact: true })
-        .check();
+      await chooseSlideMenu(editor, 'Ruler');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.evaluate(
@@ -346,12 +343,8 @@ test(
     });
     try {
       const { editor, read, revision, saved } = context;
-      await editor.locator('.lang select').selectOption('ja');
-      await editor.getByRole('tab', { name: '表示', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: '表示', exact: true })
-        .getByRole('checkbox', { name: 'ルーラー', exact: true })
-        .check();
+      await setLanguage(editor, 'ja');
+      await chooseSlideMenu(editor, 'ルーラー');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       const select = (start, end) =>

@@ -1,7 +1,6 @@
 import type {
   AnimationDirection,
   AnimationEffect,
-  AnimationOptions,
   AnimationPatch,
   AnimationTextBuild,
   SlideAnimationStep,
@@ -129,38 +128,6 @@ export const EXIT_TILES: readonly EffectTile[] = tiles('exit', [
   ['3_9', 'Basic Swivel', 'ベーシック ターン', 'basicSwivelOut'],
   ['3_10', 'Whip', 'ホイップ', 'whipOut'],
 ]);
-
-/**
- * The headings a gallery popover lists its tiles under — the `<group>` of each
- * tile's key, in the reference desktop app's wording (its Japanese AX labels: 基本, 弱, 中,
- * はなやか).
- */
-export const GALLERY_GROUPS: ReadonlyArray<{
-  readonly group: string;
-  readonly en: string;
-  readonly ja: string;
-}> = [
-  { group: '0', en: 'Basic', ja: '基本' },
-  { group: '1', en: 'Subtle', ja: '弱' },
-  { group: '2', en: 'Moderate', ja: '中' },
-  { group: '3', en: 'Exciting', ja: 'はなやか' },
-];
-
-/** The tiles of one gallery under their headings, in gallery order. */
-export const groupedTiles = (
-  tiles: readonly EffectTile[],
-): Array<{ readonly heading: (typeof GALLERY_GROUPS)[number]; readonly tiles: EffectTile[] }> =>
-  GALLERY_GROUPS.map((heading) => ({
-    heading,
-    tiles: tiles.filter((tile) => tile.key.split('_')[0] === heading.group),
-  })).filter((section) => section.tiles.length > 0);
-
-/** Every gallery's tiles, for lists that offer them all (the animation pane). */
-export const ALL_TILES: readonly EffectTile[] = [
-  ...ENTRANCE_TILES,
-  ...EMPHASIS_TILES,
-  ...EXIT_TILES,
-];
 
 /** One item of an Effect Options section. */
 export interface EffectOption {
@@ -345,41 +312,11 @@ export const optionChecked = (step: SlideAnimationStep, option: EffectOption): b
     ([name, value]) => step[name as keyof SlideAnimationStep] === value,
   );
 
-/** The label an option shows for an exit: "To Bottom" for "From Bottom". */
-export const optionLabel = (
-  option: EffectOption,
-  exit: boolean,
-): { readonly en: string; readonly ja: string } =>
-  exit && option.en.startsWith('From ')
-    ? { en: `To ${option.en.slice('From '.length)}`, ja: option.ja.replace(/から$/, 'へ') }
-    : option;
-
 /** The directions an effect takes, for the animation pane's direction list. */
 export const effectDirections = (effect: AnimationEffect): AnimationDirection[] =>
   effectOptionSections(effect)
     .flatMap((s) => s.items)
     .flatMap((item) => (item.patch.direction === undefined ? [] : [item.patch.direction]));
-
-/** The options the step carries, as `setShapeAnimation` takes them — for Animation Painter. */
-export const stepOptions = (step: SlideAnimationStep): Partial<AnimationOptions> => {
-  const out: Record<string, unknown> = {};
-  for (const name of [
-    'direction',
-    'orientation',
-    'inOut',
-    'shape',
-    'spokes',
-    'spinDirection',
-    'spinDegrees',
-    'scaleDirection',
-    'scalePercent',
-    'transparencyPercent',
-    'color',
-  ] as const) {
-    if (step[name] !== null) out[name] = step[name];
-  }
-  return out as Partial<AnimationOptions>;
-};
 
 /** Effect Options ▸ Sequence, in the reference desktop app's order. */
 export const SEQUENCE: ReadonlyArray<{ readonly build: AnimationTextBuild; readonly en: string }> =

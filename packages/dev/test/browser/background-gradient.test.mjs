@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '../../../../dist/index.js';
 import { startPreview } from '../helpers/server.mjs';
+import { openSlideFormat, setLanguage } from '../helpers/editor.mjs';
 
 test(
   'background gradients edit selected slides, undo and persist after reload',
@@ -45,12 +46,7 @@ test(
       await saved();
       await thumbs.nth(0).click();
       await thumbs.nth(1).click({ modifiers: ['Shift'] });
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
       const pane = editor.getByRole('region', { name: 'Format Background', exact: true });
       const backgroundValues = async () =>
         getSlides(
@@ -71,12 +67,7 @@ test(
       assert.equal(backgrounds[2].kind, 'inherit');
       await page.reload();
       await saved();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
 
       assert.deepEqual(await backgroundValues(), backgrounds);
       await thumbs.nth(0).click();
@@ -161,12 +152,7 @@ test(
       await page.screenshot({ path: '/tmp/pptx-background-gradient-panel.png' });
       await page.reload();
       await saved();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
 
       assert.deepEqual(await gradients(), values);
       await thumbs.nth(0).click();
@@ -178,7 +164,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(await gradients(), values);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       assert.equal(
         await editor
           .getByRole('radio', { name: '塗りつぶし（グラデーション）', exact: true })
@@ -237,12 +223,7 @@ test(
         );
       await saved();
       await editor.locator('.thumb-row').nth(0).click();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
       const pane = editor.getByRole('region', { name: 'Format Background', exact: true });
       assert.equal(
         await pane.getByRole('radio', { name: 'Gradient fill', exact: true }).isChecked(),
@@ -305,12 +286,7 @@ test(
       await saved();
       await page.reload();
       await saved();
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'Design', exact: true })
-        .getByRole('button', { name: 'Background Styles', exact: true })
-        .click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
 
       slides = await read();
       assert.equal(getSlideBackgroundGradientFill(slides[0]).stops[0].brightness, 0.25);

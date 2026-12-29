@@ -18,6 +18,7 @@ import {
   inches,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const table of [false, true])
   for (const anchor of ['top', 'center', 'bottom']) {
@@ -114,7 +115,7 @@ for (const table of [false, true])
           await input.fill('編集済み Edited');
           await page.keyboard.press('ControlOrMeta+Enter');
           await editor.getByText('Saved to this project', { exact: true }).waitFor();
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await page.reload();
           await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
           await editor.locator('.hit').dblclick();

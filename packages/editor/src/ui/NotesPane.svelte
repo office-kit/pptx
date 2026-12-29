@@ -1,11 +1,10 @@
 <script lang="ts">
   import { mergeTextFormat } from '../core/merge-text-format.ts';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { asColor, getSlideNotes, getSlideNotesLineBreaks, getSlideNotesParagraphEndFormat, getSlideNotesTextFormats, getSlides, resolveSlideNotesTextColor, setSlideNotes, setSlideNotesFormat, toWritableTextFormat, transformSlideNotesCase, type TextCase, type TextFormat } from '@office-kit/pptx';
+  import { asColor, getSlideNotes, getSlideNotesLineBreaks, getSlideNotesParagraphEndFormat, getSlideNotesTextFormats, getSlides, resolveSlideNotesTextColor, setSlideNotes, setSlideNotesFormat, toWritableTextFormat, type TextFormat } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import { activeElementOf } from '../core/dom-root.ts';
   import { textEditDiff } from '../core/text-edit-diff.ts';
-  import { stepFontSize } from '../core/font-size.ts';
   import { toggleTextFormat, type TextFormatToggle } from '../core/text-format-toggle.ts';
   import type { TextEdit } from '../core/text-edit-preview.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -359,22 +358,6 @@
   function toggleNoteFormat(property: TextFormatToggle) {
     applyNoteFormat(toggleTextFormat([noteFormat], property));
   }
-  function changeCase(caseValue: TextCase) {
-    commit();
-    if (range.start === range.end) return;
-    doc.transact(t('Change Case'), () => {
-      transformSlideNotesCase(slide, caseValue, { range });
-    });
-    value = getSlideNotes(slide) ?? value;
-    formattedRanges = readFormattedRanges();
-    resolvedFormattedRanges = readResolvedFormattedRanges();
-    formatForRange(range);
-    input.focus();
-    input.setSelectionRange(range.start, range.end);
-  }
-  function fontSize(direction: 1 | -1) {
-    applyNoteFormat({ size: stepFontSize(noteFormat.size ?? 12, direction) });
-  }
   function pasteNotes(event: ClipboardEvent) {
     const data = event.clipboardData;
     if (!data) return;
@@ -405,7 +388,7 @@
     const api = {
       formats: [noteFormat],
       displayFormats: [displayNoteFormat],
-      apply: applyNoteFormat, changeCase, fontSize,
+      apply: applyNoteFormat,
       toggle: toggleNoteFormat,
     };
     if (focused) editor.notesInlineTextFormat = api;

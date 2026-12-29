@@ -39,8 +39,7 @@
     (items[index] ?? (index > 0 ? items.at(-1) : items[0]))?.focus();
   }
 
-  // Fixed, so the ribbon panel's overflow does not clip it; it opens under
-  // the in-ribbon strip like the reference desktop app's.
+  // Fixed, so the panel's overflow does not clip it.
   function place(node: HTMLElement) {
     const bounds = anchor.getBoundingClientRect();
     node.style.left = `${Math.max(8, Math.min(bounds.left, innerWidth - node.offsetWidth - 8))}px`;

@@ -14,7 +14,7 @@ import {
   getShapeRotation,
   getSlideSize,
 } from '@office-kit/pptx';
-import type { PresentationData, SlideData, SlideShapeData } from '@office-kit/pptx';
+import type { PresentationData, SlideShapeData } from '@office-kit/pptx';
 import type { ShapeScope } from './group-space.ts';
 
 export const DEFAULT_SLIDE = { width: 12192000, height: 6858000 };
@@ -45,7 +45,6 @@ export function slideMetrics(pres: PresentationData): SlideMetrics {
 
 export function shapeBoxes(
   pres: PresentationData,
-  slide: SlideData,
   scope: Pick<ShapeScope, 'shapes' | 'place'>,
 ): Box[] {
   const m = slideMetrics(pres);
@@ -74,14 +73,6 @@ function safeRotation(shape: SlideShapeData): number {
   } catch {
     return 0;
   }
-}
-
-/** EMU-per-pixel for a stage rendered at `rectW × rectH` pixels. */
-export function emuPerPx(m: SlideMetrics, rectW: number, rectH: number) {
-  return {
-    x: rectW ? m.widthEmu / rectW : 1,
-    y: rectH ? m.heightEmu / rectH : 1,
-  };
 }
 
 /** Visible cells, expressed as percentages of the table's unrotated box. */

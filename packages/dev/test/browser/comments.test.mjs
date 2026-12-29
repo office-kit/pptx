@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'bilingual comments add, edit, cancel, delete, undo and reload',
@@ -64,7 +65,7 @@ test(
       assert.equal(getCommentText(comments[0][0]), 'First comment');
       assert.equal(comments[1].length, 0);
       const date = getCommentDate(comments[0][0]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       await dialog.getByLabel('コメントの内容', { exact: true }).fill('キャンセル');
@@ -194,7 +195,7 @@ test(
       assert.deepEqual(await read(), [[], []]);
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       await dialog.getByLabel('コメントの内容', { exact: true }).fill('破棄する変更');
@@ -287,7 +288,7 @@ test(
       await saved();
       await page.reload();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       assert.equal(
@@ -340,8 +341,10 @@ test('replies stay with their thread and focus the new input', { timeout: 60000 
     const editor = page.frameLocator('#editor-frame');
     const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
     const open = async () => {
-      await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
-      await editor.locator('button[title$="— addSlideComment"]').click();
+      await editor
+        .locator('.topbar')
+        .getByRole('button', { name: 'Comments', exact: true })
+        .click();
       return editor.getByRole('dialog', { name: 'Comments', exact: true });
     };
     await saved();

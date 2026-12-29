@@ -292,7 +292,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeTextField: {
     labelEn: 'Insert field',
     labelJa: 'フィールドを挿入',
-    ribbonGroup: 'text',
     params: [
       {
         name: 'type',
@@ -670,22 +669,16 @@ const handOverrides: Record<string, CapabilityOverride> = {
   addBlankSlide: {
     labelEn: 'Blank slide',
     labelJa: '白紙のスライド',
-    ribbonGroup: 'slides',
-    primary: true,
     params: [],
   },
   addTitleSlide: {
     labelEn: 'Title slide',
     labelJa: 'タイトルスライド',
-    ribbonGroup: 'slides',
-    primary: true,
     params: [{ name: 'title', type: 'string', kind: 'string', optional: false, label: 'Title' }],
   },
   addContentSlide: {
     labelEn: 'Title + content slide',
     labelJa: 'タイトルとコンテンツ',
-    ribbonGroup: 'slides',
-    primary: true,
     params: [
       { name: 'title', type: 'string', kind: 'string', optional: true, label: 'Title' },
       { name: 'body', type: 'string', kind: 'string', optional: true, label: 'Body' },
@@ -694,22 +687,17 @@ const handOverrides: Record<string, CapabilityOverride> = {
   duplicateSlide: {
     labelEn: 'Duplicate slide',
     labelJa: 'スライドの複製',
-    ribbonGroup: 'slides',
-    primary: true,
     params: [],
   },
   removeSlide: {
     labelEn: 'Delete slide',
     labelJa: 'スライドの削除',
-    ribbonGroup: 'slides',
-    primary: true,
     params: [],
   },
-  moveSlide: { labelEn: 'Move slide', labelJa: 'スライドの移動', ribbonGroup: 'slides' },
+  moveSlide: { labelEn: 'Move slide', labelJa: 'スライドの移動' },
   setSlideOutlineCollapsed: {
     labelEn: 'Collapse outline',
     labelJa: 'アウトラインの折りたたみ',
-    ribbonGroup: 'slides',
     params: [
       { name: 'collapsed', type: 'boolean', kind: 'boolean', optional: false, label: 'Collapsed' },
     ],
@@ -717,18 +705,16 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setSlideHidden: {
     labelEn: 'Hide slide',
     labelJa: 'スライドを非表示',
-    ribbonGroup: 'slides',
     params: [
       { name: 'hidden', type: 'boolean', kind: 'boolean', optional: false, label: 'Hidden' },
     ],
   },
-  setSlideSize: { labelEn: 'Slide size', labelJa: 'スライドのサイズ', ribbonGroup: 'design' },
+  setSlideSize: { labelEn: 'Slide size', labelJa: 'スライドのサイズ' },
 
   // --- Shapes ------------------------------------------------------------
   setShapeStyle: {
     labelEn: 'Shape style',
     labelJa: '図形のスタイル',
-    ribbonGroup: 'shape-styles',
     params: [
       {
         name: 'options',
@@ -748,15 +734,11 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeFill: {
     labelEn: 'Shape fill',
     labelJa: '図形の塗りつぶし',
-    ribbonGroup: 'shape-styles',
-    primary: true,
     params: [{ name: 'color', type: 'string', kind: 'color', optional: false, label: 'Color' }],
   },
   setShapeStroke: {
     labelEn: 'Shape outline',
     labelJa: '図形の枠線',
-    ribbonGroup: 'shape-styles',
-    primary: true,
     // The library takes a single `options` object — flattening it would pass
     // the wrong positional args. Render it as a field group.
     params: [
@@ -775,44 +757,36 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeNoFill: {
     labelEn: 'No fill',
     labelJa: '塗りつぶしなし',
-    ribbonGroup: 'shape-styles',
     params: [],
   },
   setShapeNoStroke: {
     labelEn: 'No outline',
     labelJa: '枠線なし',
-    ribbonGroup: 'shape-styles',
     params: [],
   },
   removeShape: {
     labelEn: 'Delete shape',
     labelJa: '図形の削除',
-    ribbonGroup: 'arrange',
-    primary: true,
     params: [],
   },
   bringShapeToFront: {
     labelEn: 'Bring to front',
     labelJa: '最前面へ',
-    ribbonGroup: 'arrange',
     params: [],
   },
   sendShapeToBack: {
     labelEn: 'Send to back',
     labelJa: '最背面へ',
-    ribbonGroup: 'arrange',
     params: [],
   },
   bringShapeForward: {
     labelEn: 'Bring forward',
     labelJa: '前面へ',
-    ribbonGroup: 'arrange',
     params: [],
   },
   sendShapeBackward: {
     labelEn: 'Send backward',
     labelJa: '背面へ',
-    ribbonGroup: 'arrange',
     params: [],
   },
   setShapePreset: {
@@ -843,7 +817,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeRotation: {
     labelEn: 'Rotation',
     labelJa: '回転',
-    ribbonGroup: 'arrange',
     params: [
       {
         name: 'degrees',
@@ -860,7 +833,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeGradientFill: {
     labelEn: 'Gradient fill',
     labelJa: 'グラデーション',
-    ribbonGroup: 'shape-styles',
     params: [
       {
         name: 'options',
@@ -914,12 +886,10 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeSlideBackgroundFill: {
     labelEn: 'Slide background fill',
     labelJa: '塗りつぶし（スライドの背景）',
-    ribbonGroup: 'shape-styles',
   },
   setShapePatternFill: {
     labelEn: 'Pattern fill',
     labelJa: 'パターン',
-    ribbonGroup: 'shape-styles',
     params: [
       {
         name: 'options',
@@ -955,7 +925,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeShadow: {
     labelEn: 'Shadow',
     labelJa: '影',
-    ribbonGroup: 'effects',
     params: [
       {
         name: 'options',
@@ -988,7 +957,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeGlow: {
     labelEn: 'Glow',
     labelJa: '光彩',
-    ribbonGroup: 'effects',
     params: [
       {
         name: 'options',
@@ -1006,8 +974,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setSlideTransition: {
     labelEn: 'Transition',
     labelJa: '画面切り替え',
-    ribbonGroup: 'transition',
-    primary: true,
     params: [
       {
         name: 'options',
@@ -1072,8 +1038,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeAnimation: {
     labelEn: 'Animation',
     labelJa: 'アニメーション',
-    ribbonGroup: 'animation',
-    primary: true,
     params: [
       {
         name: 'opts',
@@ -1103,7 +1067,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   updateSlideAnimation: {
     labelEn: 'Edit animation',
     labelJa: 'アニメーションの変更',
-    ribbonGroup: 'animation',
     params: [
       { name: 'id', type: 'number', kind: 'number', optional: false, label: 'Animation' },
       {
@@ -1151,13 +1114,11 @@ const handOverrides: Record<string, CapabilityOverride> = {
   removeSlideAnimation: {
     labelEn: 'Delete animation',
     labelJa: 'アニメーションの削除',
-    ribbonGroup: 'animation',
     params: [{ name: 'id', type: 'number', kind: 'number', optional: false, label: 'Animation' }],
   },
   moveSlideAnimation: {
     labelEn: 'Reorder animation',
     labelJa: 'アニメーションの並べ替え',
-    ribbonGroup: 'animation',
     params: [
       { name: 'id', type: 'number', kind: 'number', optional: false, label: 'Animation' },
       { name: 'index', type: 'number', kind: 'number', optional: false, label: 'Position' },
@@ -1166,7 +1127,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapePictureStyle: {
     labelEn: 'Picture style',
     labelJa: '図のスタイル',
-    ribbonGroup: 'picture',
     params: [
       {
         name: 'style',
@@ -1181,7 +1141,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeImageCompressionState: {
     labelEn: 'Picture compression target',
     labelJa: '図の圧縮の対象',
-    ribbonGroup: 'picture',
     params: [
       {
         name: 'state',
@@ -1196,7 +1155,6 @@ const handOverrides: Record<string, CapabilityOverride> = {
   setShapeImageCrop: {
     labelEn: 'Crop image',
     labelJa: '画像のトリミング',
-    ribbonGroup: 'picture',
     params: [
       {
         name: 'crop',
@@ -1383,39 +1341,33 @@ export const overrides: Record<string, CapabilityOverride> = {
     labelEn: 'Copy background',
     labelJa: '背景のコピー',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   applySlideBackgroundToAll: {
     labelEn: 'Apply to All',
     labelJa: 'すべてに適用',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   setSlideBackgroundImageOpacity: {
     labelEn: 'Background picture transparency',
     labelJa: '背景画像の透明度',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   setSlideBackgroundImageFillLayout: {
     labelEn: 'Background picture layout',
     labelJa: '背景画像の配置',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   setSlideBackgroundPatternFill: {
     ...handOverrides.setShapePatternFill,
     labelEn: 'Background pattern',
     labelJa: '背景のパターン',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   setSlideBackgroundGradientFill: {
     ...handOverrides.setShapeGradientFill,
     labelEn: 'Background gradient',
     labelJa: '背景のグラデーション',
     category: 'slide-background',
-    ribbonGroup: 'background',
   },
   setDrawingGuides: {
     labelEn: 'Drawing guides',

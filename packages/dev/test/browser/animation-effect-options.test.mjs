@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getSlideAnimations, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 // The emphasis effects' own Effect Options (Spin's direction and amount,
 // Grow/Shrink's direction and size, Transparency's amount, the colour of the
@@ -255,7 +256,7 @@ test('Japanese: the emphasis options and the gallery headings', { timeout: 30000
   const { page, panel, changed, menuItems, tile } = ui;
   try {
     await changed(async () => (await tile('Emphasis Effects', 'Grow/Shrink')).click());
-    await page.locator('.lang select').selectOption('ja');
+    await setLanguage(page, 'ja');
     await page.getByRole('tab', { name: 'アニメーション', exact: true }).click();
     await panel.getByRole('button', { name: '効果のオプション', exact: true }).click();
     assert.deepEqual(

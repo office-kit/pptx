@@ -12,6 +12,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 test(
   'outline Font dialog formats only the selected title text and survives save and undo',
@@ -35,12 +36,7 @@ test(
       await installRichTextSelection(page);
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('button', { name: 'Outline View', exact: true })
-        .click();
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
+      await openOutline(editor);
       const outline = editor.getByRole('navigation', { name: 'Outline View', exact: true });
       const title = outline.getByRole('textbox').first();
       const saved = editor.getByText('Saved to this project', { exact: true });

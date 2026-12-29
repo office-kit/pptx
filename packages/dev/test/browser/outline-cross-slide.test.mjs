@@ -14,6 +14,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 const LABELS = {
   en: { view: 'View', outline: 'Outline View' },
@@ -51,11 +52,7 @@ async function openDeck(locale, slides) {
   await page.goto(preview.url);
   const editor = page.frameLocator('#editor-frame');
   const labels = LABELS[locale];
-  await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-  await editor
-    .getByRole('tabpanel', { name: labels.view, exact: true })
-    .getByRole('button', { name: labels.outline, exact: true })
-    .click();
+  await openOutline(editor);
   const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
   const frame = await page.locator('#editor-frame').boundingBox();
 

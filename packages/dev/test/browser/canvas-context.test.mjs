@@ -16,6 +16,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'canvas context targets shapes, ranges, cells and empty space without right-button gestures',
@@ -169,7 +170,7 @@ test(
       assert.deepEqual((await shapes()).filter((s) => !isTableShape(s)).map(getShapeText), ['A']);
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       // The cell menu has no Format item, so open the pane on the slide (before
       // measuring the table, as the pane narrows the canvas); it then follows

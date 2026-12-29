@@ -13,6 +13,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 async function writeOutlineDeck(dir, title = 'Heading', extra = false) {
   await copyFile(
@@ -33,11 +34,7 @@ async function openOutline(dir) {
   await installRichTextSelection(page);
   await page.goto(preview.url);
   const editor = page.frameLocator('#editor-frame');
-  await editor.getByRole('tab', { name: 'View', exact: true }).click();
-  await editor
-    .getByRole('tabpanel', { name: 'View', exact: true })
-    .getByRole('button', { name: 'Outline View', exact: true })
-    .click();
+  await openOutline(editor);
   const outline = editor.getByRole('navigation', { name: 'Outline View', exact: true });
   return { preview, browser, page, outline };
 }
@@ -79,11 +76,7 @@ test(
       await installRichTextSelection(page);
       await page.goto(preview.url);
       const editor = page.frameLocator('#editor-frame');
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('button', { name: 'Outline View', exact: true })
-        .click();
+      await openOutline(editor);
       const outline = editor.getByRole('navigation', { name: 'Outline View', exact: true });
       const title = outline.getByRole('textbox').nth(0);
       const body = outline.getByRole('textbox').nth(1);
@@ -207,7 +200,6 @@ test(
       await writeOutlineDeck(dir);
       ({ preview, browser, page, outline } = await openOutline(dir));
       const editor = page.frameLocator('#editor-frame');
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
       await page.evaluate(() => {
         const frame = document.querySelector('#editor-frame');
         if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow)

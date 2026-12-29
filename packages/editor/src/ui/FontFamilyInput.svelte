@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
   import { t } from '../i18n/i18n.svelte.ts';
 
-  let { value, label = t('Font'), disabled = false, ribbon = false, families: extraFamilies = [], choose }: { value?: string; label?: string; disabled?: boolean; ribbon?: boolean; families?: readonly string[]; choose: (font: string) => void } = $props();
+  let { value, label = t('Font'), disabled = false, families: extraFamilies = [], choose }: { value?: string; label?: string; disabled?: boolean; families?: readonly string[]; choose: (font: string) => void } = $props();
   const commonFamilies = [
     'Aptos', 'Aptos Display', 'Arial', 'Calibri', 'Cambria', 'Candara',
     'Consolas', 'Courier New', 'Georgia', 'Helvetica', 'Meiryo', 'MS Gothic',
@@ -48,7 +48,7 @@
 </script>
 
 <svelte:window onpointerdown={event => { if (open && !menu?.contains(eventTarget(event) as Node) && !trigger.contains(eventTarget(event) as Node)) close(false); }} onblur={() => { if (open) close(false); }} onresize={() => { if (open) close(false); }} />
-<div class="font-field" class:ribbon>
+<div class="font-field">
   <input class="ok-input font" bind:this={field} aria-label={label} disabled={disabled} value={value ?? ''} placeholder={t('Mixed or inherited')} onchange={event => { const font = event.currentTarget.value.trim(); if (font) choose(font); }} onkeydown={event => { if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); void show(); } }} />
   <button type="button" class="ok-input" bind:this={trigger} aria-label={t('Font options')} aria-haspopup="menu" aria-expanded={open} {disabled} onclick={show}>▾</button>
 </div>
@@ -65,9 +65,6 @@
 <style>
   .font-field { display: flex; }
   input { width: 110px; border-radius: 3px 0 0 3px; }
-  /* The reference desktop app (Mac): a 174 pt font box (15 pt arrow) and a 56 pt size box. */
-  .font-field.ribbon input { width: 159px; height: 26px; box-sizing: border-box; }
-  .font-field.ribbon button { width: 15px; height: 26px; }
   .font-field button { width: 16px; padding: 0; border-left: 0; border-radius: 0 3px 3px 0; }
   .font-menu { position: fixed; z-index: 400; width: 210px; max-height: min(480px, calc(100vh - 16px)); overflow-y: auto; padding: 3px; background: var(--ok-panel); border: 1px solid var(--ok-border); border-radius: 4px; box-shadow: var(--ok-shadow-lg); }
   .font-menu button { display: block; width: 100%; border: 0; padding: 3px 8px; background: transparent; color: inherit; text-align: left; font: inherit; }

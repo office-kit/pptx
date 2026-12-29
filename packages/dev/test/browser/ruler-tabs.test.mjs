@@ -12,6 +12,7 @@ import {
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
+import { chooseSlideMenu } from '../helpers/editor.mjs';
 
 test(
   'ruler tabs preserve selected paragraphs, save, move, cancel, delete and undo',
@@ -33,11 +34,7 @@ test(
       const editor = page.frameLocator('#editor-frame');
       const saved = () => editor.getByText('Saved to this project', { exact: true }).waitFor();
       await saved();
-      await editor.getByRole('tab', { name: 'View', exact: true }).click();
-      await editor
-        .getByRole('tabpanel', { name: 'View', exact: true })
-        .getByRole('checkbox', { name: 'Ruler', exact: true })
-        .check();
+      await chooseSlideMenu(editor, 'Ruler');
       await editor.locator('.hit').first().dblclick();
       const input = editor.locator('.canvas-shell .inline-edit');
       await input.evaluate((node) => {

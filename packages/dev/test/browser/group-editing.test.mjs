@@ -22,6 +22,7 @@ import {
   inches,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'edit a rotated group child in place, undo, leave the group and reload in both languages',
@@ -160,7 +161,7 @@ test(
       await page.keyboard.press('ControlOrMeta+z');
       await saved();
       assert.deepEqual((await state()).map(getShapeText).filter(Boolean), ['日本語', 'English']);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByText('グループを編集中', { exact: true }).waitFor();
       await editor.getByRole('button', { name: 'グループの編集を終了', exact: true }).click();
@@ -171,7 +172,7 @@ test(
       await editor.getByText('グループを編集中', { exact: true }).waitFor();
       assert.deepEqual((await state()).map(getShapeText).filter(Boolean), ['日本語', 'English']);
       for (const language of ['en', 'ja']) {
-        await editor.locator('.lang select').selectOption(language);
+        await setLanguage(editor, language);
         ja = language === 'ja';
         await editor.locator('.hit.selected').click();
         await editor.locator('.canvas-shell .inline-edit').press('Escape');

@@ -57,15 +57,6 @@
       for (const item of geometry) setShapeBounds(item.shape, { ...item.bounds, [axis]: emu(item.bounds[axis] + delta) });
     });
   }
-  let rotationInput = $state<HTMLInputElement>();
-  $effect(() => {
-    if (editor.rotationFocusRequested && !editor.formatPaneSections.size) { editor.formatPaneSections = { ...editor.formatPaneSections, size: true }; return; }
-    if (editor.rotationFocusRequested && rotationInput) {
-      rotationInput.scrollIntoView({ block: 'nearest' });
-      rotationInput.focus(); rotationInput.select();
-      editor.rotationFocusRequested = false;
-    }
-  });
   const canLockAspectRatio = $derived(geometry.length > 0 && geometry.every(item => item.bounds.w > 0 && item.bounds.h > 0));
   const round = (value: number) => Math.round(value * 100) / 100;
   function common(values: number[]): number | null {
@@ -127,7 +118,7 @@
           {@const axis = field as 'h' | 'w'}
           <label><span>{t(label!)}</span><span class="number"><input class="ok-input" type="number" aria-label={t(label!)} disabled={locked} min="0" max={maxDimension} step="any" value={bounds[axis] ?? ''} placeholder={bounds[axis] === null ? t('Mixed') : undefined} onchange={event => change(axis, event.currentTarget)} /><span>cm</span></span></label>
         {/each}
-        <label><span>{t('Rotation')}</span><span class="number"><input bind:this={rotationInput} class="ok-input" type="number" aria-label={t('Rotation')} disabled={locked} min="-3600" max="3600" step="any" value={rotation ?? ''} placeholder={rotation === null ? t('Mixed') : undefined} onchange={event => rotate(event.currentTarget)} /><span>°</span></span></label>
+        <label><span>{t('Rotation')}</span><span class="number"><input class="ok-input" type="number" aria-label={t('Rotation')} disabled={locked} min="-3600" max="3600" step="any" value={rotation ?? ''} placeholder={rotation === null ? t('Mixed') : undefined} onchange={event => rotate(event.currentTarget)} /><span>°</span></span></label>
         {#each [['h', 'Scale Height'], ['w', 'Scale Width']] as [field, label]}
           {@const axis = field as 'h' | 'w'}
           <label><span>{t(label!)}</span><span class="number"><input class="ok-input" type="number" aria-label={t(label!)} disabled={locked || geometry.some(item => !originals.get(getShapeId(item.shape))?.[axis])} min="1" max={Number.isFinite(scaleLimits[axis]) ? scaleLimits[axis] : undefined} step="any" value={scales[axis] ?? ''} placeholder={scales[axis] === null ? t('Mixed') : undefined} onchange={event => change(axis, event.currentTarget, true)} /><span>%</span></span></label>

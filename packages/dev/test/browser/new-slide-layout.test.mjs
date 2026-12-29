@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'new slides use the chosen layout with editable placeholders, history and bilingual persistence',
@@ -84,7 +85,7 @@ test(
           (shape) => getShapeText(shape) === '新しいスライド / New slide',
         ),
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await newSlideFrom('スライド', '新しいスライドのオプション', 'タイトルスライド');
       await page.screenshot({ path: '/tmp/pptx-new-slide-layout-ja.png', fullPage: true });

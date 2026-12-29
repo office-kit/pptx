@@ -7,10 +7,9 @@
   --ok-accent-2: #d6336c; /* site-kit pptx --accent */
   --ok-bg: #f4f5f7;
   --ok-panel: #ffffff;
-  --ok-panel-2: #f9fafb;
-  --ok-ribbon: #f7f8fa;
-  --ok-ribbon-active: #ffffff;
-  --ok-border: #dfe2e7;
+  --ok-panel-2: #ffffff;
+  --ok-bar: #f7f8fa;
+  --ok-border: #e6e8ec;
   --ok-border-strong: #c9cdd6;
   --ok-text: #15171c;
   --ok-text-2: #545b69;
@@ -18,15 +17,14 @@
   --ok-hover: #eef0f3;
   --ok-selected: #fdebf1;
   --ok-selected-border: #b4235a;
-  --ok-canvas-bg: #d3d6dc;
+  --ok-canvas-bg: #eef0f3;
   --ok-danger: #c92a2a;
-  --ok-radius: 3px;
-  --ok-radius-lg: 6px;
+  --ok-radius: 6px;
+  --ok-radius-lg: 10px;
   --ok-shadow: 0 1px 2px rgba(16, 18, 23, 0.08), 0 0 0 1px rgba(16, 18, 23, 0.04);
   --ok-shadow-lg: 0 12px 32px -8px rgba(16, 18, 23, 0.22), 0 2px 6px rgba(16, 18, 23, 0.08);
   --ok-font: system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --ok-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
-  --ok-ribbon-h: 102px; /* 30 px tab row + the reference desktop app's (Mac) 72 pt command row */
   --ok-nav-w: 249px; /* the reference desktop app's (Mac) thumbnail pane in a 1512 pt window */
   --ok-panel-w: 300px;
 
@@ -34,16 +32,6 @@
   color: var(--ok-text);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Without the ribbon the slide is the only thing with weight: the space around
-   it is light and the chrome is soft. */
-.ok-editor.focused {
-  --ok-canvas-bg: #eef0f3;
-  --ok-panel-2: #ffffff;
-  --ok-border: #e6e8ec;
-  --ok-radius: 6px;
-  --ok-radius-lg: 10px;
 }
 
 /* The reference desktop app (Mac) follows the system appearance; so does the editor. The
@@ -56,8 +44,7 @@
     --ok-bg: #1f1f1f;
     --ok-panel: #2b2b2b;
     --ok-panel-2: #252525;
-    --ok-ribbon: #2a2a2a;
-    --ok-ribbon-active: #333333;
+    --ok-bar: #2a2a2a;
     --ok-border: #3d3d3d;
     --ok-border-strong: #555555;
     --ok-text: #f0f0f0;
@@ -70,11 +57,6 @@
     --ok-danger: #f1707a;
     --ok-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
     --ok-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35);
-  }
-  .ok-editor.focused {
-    --ok-canvas-bg: #1b1b1b;
-    --ok-panel-2: #252525;
-    --ok-border: #3d3d3d;
   }
 }
 

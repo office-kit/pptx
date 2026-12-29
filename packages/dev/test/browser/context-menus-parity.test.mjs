@@ -18,6 +18,7 @@ import {
 } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 // The reference desktop app's (Mac, 16) text, table-cell, picture and slide-background context
 // menus (native AX captures, 2026-10-07): item order, separators, submenus and
@@ -366,7 +367,7 @@ test(
       assert.equal(await editor.locator('.hit.selected').count(), 1);
 
       // Japanese labels (unverified against native Japanese menus).
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.locator('.hit').first().dblclick();
       await input.waitFor();
       await input.click({ button: 'right' });
@@ -471,7 +472,7 @@ test(
       assert.equal((await values()).length, 2);
 
       // While a cell's text is edited, the cell menu acts on the text.
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       const box = await hit.boundingBox();
       await hit.dblclick({ position: { x: box.width / 4, y: box.height / 4 } });
       const input = editor.locator('.canvas-shell .inline-edit');
@@ -576,7 +577,7 @@ test(
       await editor.locator('.stage').click({ button: 'right', position: { x: 600, y: 400 } });
       await menu.getByRole('menuitemcheckbox', { name: 'Ruler', exact: true }).click();
       await editor.locator('.rulers').first().waitFor();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.locator('.stage').click({ button: 'right', position: { x: 600, y: 400 } });
       assert.deepEqual((await entries(menu)).slice(9, 14), [
         '非表示スライドに設定',

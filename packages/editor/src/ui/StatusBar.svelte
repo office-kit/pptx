@@ -8,15 +8,9 @@
   const editor = getEditor();
   const doc = editor.doc;
   const zoomPercent = $derived(Math.round(editor.viewZoom * 100));
-  // The reference desktop app (Mac) names the master being edited instead of a slide position,
-  // and counts notes pages in Notes Page view.
-  const MASTER_STATUS = { slideMaster: 'Slide Master', handoutMaster: 'Handout Master', notesMaster: 'Notes Master' } as const;
   const position = $derived.by(() => {
-    const mode = editor.viewMode;
-    if (mode === 'slideMaster' || mode === 'handoutMaster' || mode === 'notesMaster')
-      return { text: t(MASTER_STATUS[mode]), help: t(`Currently in ${MASTER_STATUS[mode]} View.`) };
-    const template = mode === 'notesPage' ? 'Notes {n} of {count}' : 'Slide {n} of {count}';
-    return { text: t(template).replace('{n}', String(doc.selection.slideIndex + 1)).replace('{count}', String(doc.slides.length)), help: undefined };
+    if (editor.viewMode === 'slideMaster') return { text: t('Slide Master'), help: t('Currently in Slide Master View.') };
+    return { text: t('Slide {n} of {count}').replace('{n}', String(doc.selection.slideIndex + 1)).replace('{count}', String(doc.slides.length)), help: undefined };
   });
   const editing = $derived(isSlideEditingView(editor.viewMode));
   const sliderPosition = $derived(zoomPercent <= 100 ? (zoomPercent - editor.minZoomPercent) / (100 - editor.minZoomPercent) * 1000 : 1000 + (zoomPercent - 100) / (editor.maxZoomPercent - 100) * 1000);
@@ -72,10 +66,9 @@
     {/if}
   </div>
   <span class="spacer"></span>
-  <!-- Notes and Comments only exist where the slide editor does. -->
+  <!-- Notes only exist where the slide editor does. -->
   {#if editing}
     <button class="labelled" aria-label={t('Notes')} aria-pressed={editor.notesVisible} onclick={() => { if (editor.notesVisible) editor.notesVisible = false; else editor.showNotes(); }}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 1.5h11v7l-4 4h-7z M8.5 12.5v-4h4"/></svg>{t('Notes')}</button>
-    <button class="labelled" aria-label={t('Comments')} aria-pressed={editor.activeDialog === 'addSlideComment'} disabled={!doc.currentSlide} onclick={() => { if (editor.activeDialog === 'addSlideComment') editor.activeDialog = null; else editor.runOrPrompt('addSlideComment'); }}><svg width="15" height="14" viewBox="0 0 15 14" aria-hidden="true"><path d="M1.5 1.5h12v8h-7l-3 3v-3h-2z"/></svg>{t('Comments')}</button>
   {/if}
   <!-- The reference desktop app's (Mac) 147 pt segmented switcher has exactly these four
        segments; Outline counts as Normal, and Notes Page and the master views
@@ -105,7 +98,7 @@
     gap: 2px;
     height: 28px;
     padding: 0 13px;
-    background: var(--ok-ribbon);
+    background: var(--ok-bar);
     border-top: 1px solid var(--ok-border);
     color: var(--ok-text-2);
     font-size: 12px;

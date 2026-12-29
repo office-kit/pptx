@@ -16,6 +16,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: (key) => key,
@@ -75,7 +76,7 @@ for (const language of ['en', 'ja']) {
       // The pane is still English until the switch, so wait in English first.
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       if (language === 'ja') {
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         await saved();
       }
 

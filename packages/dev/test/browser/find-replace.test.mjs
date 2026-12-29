@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'bilingual find and replace navigates formatted text and table cells, saves and undoes',
@@ -105,7 +106,7 @@ test(
       assert.equal(await tableText(), '$&置換 Table');
       assert.equal(getShapeText(getSlideShapes((await slides())[0])[0]), 'Hello 日本語 HELLO');
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.locator('.thumb-row').first().click();
       await editor.locator('.thumb-row').first().press('Control+h');

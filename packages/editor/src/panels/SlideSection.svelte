@@ -8,8 +8,6 @@
   const slide = $derived.by(() => { doc.version; return doc.currentSlide; });
   const slides = $derived.by(() => { doc.version; const all = getSlides(doc.pres); return selectedSlideIndices(doc.selection).flatMap(index => all[index] ? [all[index]!] : []); });
   const skipped = $derived(slides.length > 0 && slides.every(isSlideHidden));
-  // Deck-wide, unlike everything else here, so it does not read from `slides`.
-  const slideNumbers = $derived.by(() => { doc.version; return editor.slideNumbersOn(); });
   const mixedSkipped = $derived(!skipped && slides.some(isSlideHidden));
   const layouts = $derived.by(() => { doc.version; return getSlideLayouts(doc.pres); });
   const layout = $derived.by(() => { doc.version; return slide ? getSlideLayout(slide) : null; });
@@ -31,7 +29,7 @@
     <strong>{t('Slide options')}</strong>
     {#if slides.length > 1}<span class="selection">{t('Selected slides')}: {slides.length}</span>{/if}
     <label class="check"><input type="checkbox" checked={skipped} indeterminate={mixedSkipped} onchange={event => { const hidden = event.currentTarget.checked; apply('Skip during presentation', target => setSlideHidden(target, hidden)); }} />{t('Skip during presentation')}</label>
-    <label class="check"><input type="checkbox" checked={slideNumbers} onchange={event => editor.setSlideNumbers(event.currentTarget.checked)} />{t('Slide numbers')}</label>
+    <button class="ok-btn" onclick={() => (editor.activeDialog = 'headerFooter')}>{t('Slide numbers, date and footer')}</button>
     <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideNotes')}>{t(slides.length > 1 ? 'Speaker notes (current slide)' : 'Speaker notes')}</button>
     <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideTransition')}>{t('Slide transition')}</button>
     <button class="ok-btn" onclick={() => editor.runOrPrompt('setSlideSize')}>{t('Page setup')}</button>

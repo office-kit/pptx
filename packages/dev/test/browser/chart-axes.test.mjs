@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { getShapeChartSpec, getSlideShapes, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'chart axes support bilingual titles, bounds, intervals, automatic reset and history',
@@ -41,11 +42,9 @@ test(
             )[0],
           )[0],
         );
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await saved();
-      await editor.getByRole('tab', { name: '挿入', exact: true }).click();
-      await editor.locator('#ribbon-panel [data-menu="chart"]').click();
-      await editor.getByRole('menu').getByRole('menuitem').first().click();
+      await editor.locator('[data-tool="chart"]').click();
       const dialog = editor.getByRole('dialog');
       await dialog.getByText('グラフの軸', { exact: true }).click();
       await dialog.getByLabel('項目軸のタイトル', { exact: true }).fill('四半期');
@@ -87,7 +86,7 @@ test(
       await page.reload();
       await saved();
       await editor.locator('.hit').first().click();
-      await editor.locator('select').first().selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
       await editor.locator('.hit').first().click({ button: 'right' });
       await editor.getByRole('menuitem', { name: 'Format Chart Area...', exact: true }).click();

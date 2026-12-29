@@ -19,6 +19,7 @@ import {
   setShapeAspectRatioLocked,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'resizing keeps aspect ratio with Shift and anchors rotated shapes in both languages',
@@ -102,7 +103,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(getShapeBounds((await shapes())[0]), resized);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.locator('.hit').nth(1).click();
       await editor.locator('.canvas-shell .inline-edit').press('Escape');

@@ -20,6 +20,7 @@ import {
 } from '@office-kit/pptx';
 import { compile, Presentation, Slide, Text } from '@office-kit/pptx-dsl';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'link dialog adds, edits, cancels and removes links with bilingual batch undo and reload',
@@ -85,7 +86,7 @@ test(
         .locator('.hit')
         .nth(1)
         .click({ modifiers: ['Shift'] });
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       await dialog
@@ -274,7 +275,7 @@ test(
         kind: 'url',
         url: 'https://example.com/image',
       });
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open();
       assert.equal(
@@ -376,7 +377,7 @@ test(
         .locator('.hit')
         .nth(0)
         .click({ position: { x: 5, y: 5 } });
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
       dialog = await open();
       assert.equal(
@@ -505,7 +506,7 @@ for (const target of ['shape', 'cell'])
           [null, 'https://example.com/japanese', null],
         );
         checkFormat(shape);
-        await editor.locator('select').first().selectOption('ja');
+        await setLanguage(editor, 'ja');
         ja = true;
         dialog = await open(true);
         assert.equal(
@@ -559,7 +560,7 @@ for (const target of ['shape', 'cell'])
           '1',
         );
         await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
-        await editor.locator('select').first().selectOption('en');
+        await setLanguage(editor, 'en');
         ja = false;
         for (const kind of [
           'nextSlide',
@@ -676,7 +677,7 @@ test(
       );
       await cell(1).click();
       await cell(2).click({ modifiers: ['Shift'] });
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       dialog = await open(true);
       await dialog
@@ -771,7 +772,7 @@ test(
         loadPresentation(
           new Uint8Array(await (await fetch(preview.url + '/deck.pptx')).arrayBuffer()),
         );
-      await editor.locator('select').first().selectOption('ja');
+      await setLanguage(editor, 'ja');
       await saved();
       await editor.locator('.hit').first().click();
       await editor.getByRole('tab', { name: '挿入', exact: true }).click();

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'format tabs isolate controls, retain editing state and support keyboard navigation',
@@ -111,7 +112,7 @@ test(
           .evaluate((el) => el === document.activeElement),
         true,
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       assert.equal(
         await editor.getByRole('tab', { name: 'サイズとプロパティ' }).getAttribute('aria-selected'),
         'true',

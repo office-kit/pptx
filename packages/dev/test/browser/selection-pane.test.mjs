@@ -28,6 +28,7 @@ import {
 } from '@office-kit/pptx';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'selection pane names, visibility, nested selection and undo persist in both languages',
@@ -368,7 +369,7 @@ test(
         isShapeHidden((await state()).find((shape) => getShapeName(shape) === 'Renamed')),
         false,
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       pane = editor.getByRole('region', { name: '選択ウィンドウ', exact: true });
       await page.screenshot({ path: '/tmp/pptx-selection-pane.png', fullPage: true });

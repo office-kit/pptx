@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'cell arrow selection and Delete preserve the table, geometry and undoable ranges',
@@ -212,7 +213,7 @@ test(
       await cell(3, 1).press('ArrowRight');
       await cell(3, 2).press('ArrowUp');
       await focused(1, 1);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       // Leave inline editing, then exercise the global canvas cell shortcuts.
       await cell(1, 1).press('Enter');

@@ -2,11 +2,10 @@
 //
 // It owns the document, runs commands through the registry, and holds the
 // transient UI state that several components share (which command dialog is
-// open, whether the palette is showing, the toast queue). Ribbon buttons,
-// context menus and the palette all funnel through `invoke` / `runOrPrompt`,
+// open, the toast queue). Toolbars, panels,
+// context menus and shortcuts all funnel through `invoke` / `runOrPrompt`,
 // so there is exactly one path from "user intent" to "library call".
 
-import { InkState } from './ink.svelte.ts';
 import type { GalleryShape } from './shape-gallery.ts';
 import { lockedShapeIds, selectionLocked } from './shape-locks.ts';
 import {
@@ -32,10 +31,6 @@ import {
   emu,
   loadPresentation,
   getSlides,
-  getCustomShows,
-  setCustomShows,
-  getSlideShowProperties,
-  setSlideShowProperties,
   getSlideShapes,
   getSlideSize,
   findShapeById,
@@ -48,7 +43,6 @@ import {
   type SlideShapeData,
   type ShapeBounds,
   type TextFormat,
-  type TextCase,
   type ParagraphProperties,
   setParagraphAlignment,
   getSlideLayout,
@@ -56,7 +50,7 @@ import {
   getSlideMasterPartName,
   getSlideMasterPartNames,
 } from '@office-kit/pptx';
-import { isMasterView, isPageView, type ViewMode } from './view-modes.ts';
+import type { ViewMode } from './view-modes.ts';
 import type { TextFormatToggle } from './text-format-toggle.ts';
 import {
   copyTableCellValues,
@@ -71,7 +65,6 @@ import {
   readShapeFormat,
   type CopiedFormat,
 } from './format-clipboard.ts';
-import { hideSlideNumber, showSlideNumber, slideNumberShape } from './slide-numbers.ts';
 import { textFormatsInRange } from './text-format-selection.ts';
 import { newSlideLayout } from './new-slide.ts';
 import { getCommand, type Command, type CommandContext } from './registry.ts';
@@ -103,7 +96,6 @@ import {
 import { parseHtmlTextClipboard } from './html-text-clipboard.ts';
 import { replayTextEdits } from './text-edit-preview.ts';
 import { downloadPptxBytes } from './download.ts';
-import { PRESET } from '../ribbon/config.ts';
 import type { PendingProposal } from './proposal.ts';
 
 export interface Toast {
@@ -174,6 +166,7 @@ const DEFAULT_SLIDE = { width: 12192000, height: 6858000 };
 const CLIPBOARD_ID_BYTES = 16;
 
 const PASTE_OFFSET = inches(0.25);
+const PASTED_TEXT_BOX = { x: inches(2), y: inches(1.5), w: inches(4), h: inches(1), text: 'Text' };
 
 let toastSeq = 0;
 
@@ -235,7 +228,6 @@ export class EditorController {
 
   readonly doc = new EditorDocument();
   readonly view = new ViewPreferences();
-  readonly ink = new InkState();
   inlineTextFormat = $state<{
     formats: TextFormat[];
     displayFormats?: TextFormat[];
@@ -246,11 +238,7 @@ export class EditorController {
     alignment: string;
     align: (alignment: string) => void;
     apply: (format: TextFormat, reset?: boolean) => void;
-    changeCase?: (value: TextCase) => void;
-    fontSize?: (direction: 1 | -1) => void;
     toggle: (property: TextFormatToggle) => void;
-    /** Replaces the text selection (or inserts at the caret), as typing does. */
-    insertText?: (text: string) => void;
     // The menu bar's commands for text being edited on the slide; they act on
     // the selected range and leave the caret in the text.
     hasSelection?: boolean;
@@ -268,17 +256,8 @@ export class EditorController {
     /** Optional theme-resolved view of `formats` for toolbar controls. */
     displayFormats?: TextFormat[];
     apply: (format: TextFormat, reset?: boolean) => void;
-    changeCase?: (value: TextCase) => void;
-    fontSize?: (direction: 1 | -1) => void;
     toggle: (property: TextFormatToggle) => void;
   } | null>(null);
-  /** Master views always show it: their commands exist only there. */
-  get ribbonVisible(): boolean {
-    return this.view.ribbon || (this.masterView && this.viewMode !== 'slideMaster');
-  }
-  set ribbonVisible(ribbon: boolean) {
-    this.view.save({ ribbon });
-  }
   /** Whether the host's Agents pane is open; null in an editor without one. */
   agentsOpen = $state<boolean | null>(null);
   /** Bumped when the host returns focus to the Agents button. */
@@ -288,7 +267,6 @@ export class EditorController {
   propertiesPaneVisible = $state(false);
   propertiesPaneMode = $state<'selection' | 'background'>('selection');
   alignmentReference = $state<'selection' | 'slide'>('selection');
-  rotationFocusRequested = $state(false);
   formatPaneTab = $state<'paint' | 'effects' | 'size' | 'video'>('paint');
   /** The Format Shape pane's Shape Options / Text Options switch. */
   formatPaneOptions = $state<'shape' | 'text'>('shape');
@@ -305,10 +283,6 @@ export class EditorController {
   viewMode = $state<ViewMode>('normal');
   // The reference desktop app (Mac) opens Slide Sorter at 80%.
   sorterZoom = $state(0.8);
-  /** Notes Page and the handout and notes masters show a page fitted to the window until zoomed. */
-  pageZoom = $state(1);
-  pageAutoFitZoom = $state(true);
-  pageFitZoom = $state(1);
   /** View ▸ Reading View in an editor without a host viewer: the full-window reader. */
   readingView = $state(false);
   // Normal view shows the notes pane by default, as the reference desktop app does.
@@ -333,11 +307,10 @@ export class EditorController {
   autoSave = $state(true);
   /** A proposed version that collided with the user's edits, awaiting their choice. */
   proposal = $state.raw<PendingProposal | null>(null);
-  rehearsalTimings = $state<readonly { slide: number; ms: number }[] | null>(null);
   /** The Accessibility issue list (status bar, Review ▸ Check Accessibility). */
   accessibilityOpen = $state(false);
   /** Where Insert ▸ Symbol's picker opens (the button's rectangle), or null when closed. */
-  /** Where the Shapes gallery is open, under its ribbon button. */
+  /** Where the Shapes gallery is open, under its button. */
   shapeGallery = $state<DOMRect | null>(null);
   /** The shape chosen in the gallery, drawn by dragging on the slide. */
   drawShape = $state<GalleryShape | null>(null);
@@ -348,80 +321,6 @@ export class EditorController {
   textArtGallery = $state<HTMLElement | null>(null);
   openTextArtGallery(anchor: HTMLElement): void {
     this.textArtGallery = this.textArtGallery ? null : anchor;
-  }
-  symbolPicker = $state<DOMRect | null>(null);
-  openSymbolPicker(anchor: HTMLElement): void {
-    this.symbolPicker = this.symbolPicker ? null : anchor.getBoundingClientRect();
-  }
-
-  openCustomShows(): void {
-    this.activeDialog = 'customShows';
-  }
-
-  createCustomShow(
-    name: string,
-    slideIndices: readonly number[] = selectedSlideIndices(this.doc.selection),
-  ): void {
-    const slides = slideIndices
-      .map((index) => this.doc.slideAt(index))
-      .filter((slide): slide is NonNullable<typeof slide> => slide !== null);
-    if (!name.trim() || slides.length === 0) return;
-    this.doc.transact(t('Create custom show'), () => {
-      const shows = getCustomShows(this.doc.pres);
-      const id = shows.reduce((max, show) => Math.max(max, show.id), -1) + 1;
-      setCustomShows(this.doc.pres, [...shows, { id, name: name.trim(), slides }]);
-    });
-  }
-
-  updateCustomShow(id: number, name: string, slideIndices: readonly number[]): void {
-    const slides = slideIndices
-      .map((index) => this.doc.slideAt(index))
-      .filter((slide): slide is NonNullable<typeof slide> => slide !== null);
-    if (!name.trim() || slides.length === 0) return;
-    this.doc.transact(t('Edit custom show'), () => {
-      const shows = getCustomShows(this.doc.pres);
-      if (!shows.some((show) => show.id === id)) return;
-      setCustomShows(
-        this.doc.pres,
-        shows.map((show) => (show.id === id ? { id, name: name.trim(), slides } : show)),
-      );
-    });
-  }
-
-  copyCustomShow(id: number): void {
-    this.doc.transact(t('Copy custom show'), () => {
-      const shows = getCustomShows(this.doc.pres);
-      const source = shows.find((show) => show.id === id);
-      if (!source) return;
-      const nextId = shows.reduce((max, show) => Math.max(max, show.id), -1) + 1;
-      setCustomShows(this.doc.pres, [
-        ...shows,
-        { id: nextId, name: `${source.name} Copy`, slides: source.slides },
-      ]);
-    });
-  }
-
-  deleteCustomShow(id: number): void {
-    this.doc.transact(t('Delete custom show'), () => {
-      const settings = getSlideShowProperties(this.doc.pres);
-      if (settings.slides.kind === 'customShow' && settings.slides.id === id)
-        setSlideShowProperties(this.doc.pres, { ...settings, slides: { kind: 'all' } });
-      setCustomShows(
-        this.doc.pres,
-        getCustomShows(this.doc.pres).filter((show) => show.id !== id),
-      );
-    });
-  }
-
-  reorderCustomShow(id: number, direction: -1 | 1): void {
-    this.doc.transact(t('Reorder custom show'), () => {
-      const shows = [...getCustomShows(this.doc.pres)];
-      const index = shows.findIndex((show) => show.id === id);
-      const next = index + direction;
-      if (index < 0 || next < 0 || next >= shows.length) return;
-      [shows[index], shows[next]] = [shows[next]!, shows[index]!];
-      setCustomShows(this.doc.pres, shows);
-    });
   }
 
   showNotes(): void {
@@ -454,11 +353,6 @@ export class EditorController {
     this.showShapeFormat();
     this.formatPaneOptions = 'text';
     this.formatPaneTextTab = tab;
-  }
-
-  showRotationOptions(): void {
-    this.showShapeFormat('size');
-    this.rotationFocusRequested = true;
   }
 
   setViewMode(mode: ViewMode): void {
@@ -494,11 +388,6 @@ export class EditorController {
   /** Slides and comments belong to the deck, so adding one returns from the template to it. */
   #leaveTemplate(): void {
     if (this.doc.layoutTarget) this.setViewMode('normal');
-  }
-
-  /** True in Slide, Handout and Notes Master views. */
-  get masterView(): boolean {
-    return isMasterView(this.viewMode);
   }
 
   /** Reading View: the host's rendered viewer, or the editor's own reader without one. */
@@ -545,21 +434,14 @@ export class EditorController {
 
   /** Command whose argument dialog is currently open (null = none). */
   activeDialog = $state<string | null>(null);
-  /** Initial tab for the shared Font dialog; the reference desktop app opens Character Spacing from its ribbon menu. */
+  /** Initial tab for the shared Font dialog. */
   fontDialogTab = $state<'font' | 'character'>('font');
   /** Where focus goes back when the Font or Paragraph dialog closes. */
   dialogReturnFocus: HTMLElement | null = null;
   linkTableCell = $state<{ row: number; col: number } | null>(null);
   linkTextRange = $state<{ start: number; end: number } | null>(null);
-  paletteOpen = $state<boolean>(false);
   /** The format painter's pickup, shared by the canvas and the panels. */
   formatClipboard = $state<CopiedFormat | null>(null);
-  /**
-   * Shape ids the ribbon Format Painter picked up from. While set, the next
-   * selection of other objects receives the copied formatting once, as
-   * the reference desktop app's single-click Format Painter does.
-   */
-  formatPainterSource = $state<readonly number[] | null>(null);
   toasts = $state<Toast[]>([]);
 
   get ctx(): CommandContext {
@@ -657,15 +539,11 @@ export class EditorController {
   /**
    * Run a command, but if it still needs user-supplied required arguments,
    * open its argument dialog instead. `presetArgs` can pre-fill some params
-   * (e.g. a color chosen in the ribbon).
+   * (a chart kind chosen in a menu).
    */
   runOrPrompt(id: string, presetArgs: Record<string, unknown> = {}): void {
     if (id === 'setSlideShowProperties' && presetArgs.settings === undefined) {
       this.activeDialog = 'showProperties';
-      return;
-    }
-    if (id === 'setCustomShows' && presetArgs.shows === undefined) {
-      this.openCustomShows();
       return;
     }
     if (id === 'setSlideNotes' && presetArgs.value === undefined) {
@@ -754,14 +632,10 @@ export class EditorController {
     this.activeDialog = 'font';
   }
 
-  /** Opens the Paragraph dialog for the paragraphs the Home tab would format. */
+  /** Opens the Paragraph dialog for the paragraphs the selection toolbar would format. */
   openParagraphDialog(returnFocus?: HTMLElement): void {
     this.dialogReturnFocus = returnFocus ?? null;
     this.activeDialog = 'paragraph';
-  }
-
-  togglePalette(open?: boolean): void {
-    this.paletteOpen = open ?? !this.paletteOpen;
   }
 
   toast(kind: Toast['kind'], message: string): void {
@@ -791,21 +665,18 @@ export class EditorController {
   /** The zoom the status bar shows: each kind of view keeps its own. */
   get viewZoom(): number {
     if (this.viewMode === 'sorter') return this.sorterZoom;
-    return isPageView(this.viewMode) ? this.pageZoom : this.zoom;
+    return this.zoom;
   }
   /** Whether Fit applies to the current view (Slide Sorter has no fit). */
   get viewAutoFitZoom(): boolean {
     if (this.viewMode === 'sorter') return false;
-    return isPageView(this.viewMode) ? this.pageAutoFitZoom : this.autoFitZoom;
+    return this.autoFitZoom;
   }
 
   setZoom(z: number): void {
     const clamped = Math.max(this.minZoomPercent / 100, Math.min(z, this.maxZoomPercent / 100));
     if (this.viewMode === 'sorter') this.sorterZoom = clamped;
-    else if (isPageView(this.viewMode)) {
-      this.pageAutoFitZoom = false;
-      this.pageZoom = clamped;
-    } else {
+    else {
       this.autoFitZoom = false;
       this.zoom = clamped;
     }
@@ -820,10 +691,7 @@ export class EditorController {
   }
   zoomFit(): void {
     if (this.viewMode === 'sorter') this.sorterZoom = 0.8;
-    else if (isPageView(this.viewMode)) {
-      this.pageAutoFitZoom = true;
-      this.pageZoom = this.pageFitZoom;
-    } else {
+    else {
       this.autoFitZoom = true;
       this.zoom = this.fitZoom;
     }
@@ -1054,29 +922,8 @@ export class EditorController {
     );
   }
 
-  /** Ribbon Format Painter: pick up the selection's format, or cancel a pending pickup. */
-  toggleFormatPainter(): void {
-    if (this.formatPainterSource) {
-      this.formatPainterSource = null;
-      return;
-    }
-    const ids = selectedShapeIds(this.doc.selection);
-    if (!ids.length) return;
-    this.copyObjectFormat();
-    this.formatPainterSource = [...ids];
-  }
-
-  /** Completes a pending Format Painter once other objects are selected. */
-  completeFormatPainter(): void {
-    const source = this.formatPainterSource;
-    const ids = selectedShapeIds(this.doc.selection);
-    if (!source || !ids.length || ids.every((id) => source.includes(id))) return;
-    this.formatPainterSource = null;
-    this.pasteObjectFormat();
-  }
-
   /**
-   * Home ▸ New Slide: inserts after the current slide using the layout
+   * Inserts after the current slide using the layout
    * the reference desktop app picks for it (see `newSlideLayout`).
    */
   addNewSlide(): void {
@@ -1113,30 +960,6 @@ export class EditorController {
     this.doc.transact(t('Paste formatting'), () => {
       for (const shape of shapes) applyShapeFormat(shape, format);
     });
-  }
-
-  /** True when every slide in the deck shows a live slide number. */
-  slideNumbersOn(): boolean {
-    const slides = getSlides(this.doc.pres);
-    return slides.length > 0 && slides.every((slide) => slideNumberShape(slide) !== null);
-  }
-
-  /**
-   * Turns slide numbers on or off for the whole deck, as one undo step —
-   * Google Slides' Insert ▸ Slide numbers, which is deck-wide rather than a
-   * field the author inserts slide by slide.
-   */
-  setSlideNumbers(on: boolean): void {
-    const slides = getSlides(this.doc.pres);
-    if (!slides.length) return;
-    let missed = 0;
-    this.doc.transact(t(on ? 'Show slide numbers' : 'Hide slide numbers'), () => {
-      for (const slide of slides) {
-        if (!on) hideSlideNumber(slide);
-        else if (showSlideNumber(this.doc.pres, slide) === null) missed += 1;
-      }
-    });
-    if (missed) this.toast('error', t('Slide size is unavailable'));
   }
 
   deleteSelection(): void {
@@ -1233,7 +1056,7 @@ export class EditorController {
     return text;
   }
 
-  /** Paste from a command (menu, ribbon): reads the system clipboard through the async API. */
+  /** Paste from a command (the context menu): reads the system clipboard through the async API. */
   async paste(): Promise<void> {
     const own = this.#clipboard;
     if (this.doc.selection.kind === 'cell') {
@@ -1378,7 +1201,7 @@ export class EditorController {
     if (!slide || !copied.text.trim()) return;
     const slideIndex = this.doc.selection.slideIndex;
     this.doc.transact(t('Paste'), () => {
-      const { x, y, w, h, text } = PRESET.textBox.opts;
+      const { x, y, w, h, text } = PASTED_TEXT_BOX;
       const box = addSlideTextBox(slide, { x: emu(x), y: emu(y), w: emu(w), h: emu(h), text });
       replayTextEdits(box, [
         { start: 0, end: getShapeText(box).length, text: copied.text, formats: copied.formats },

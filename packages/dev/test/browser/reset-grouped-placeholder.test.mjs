@@ -37,6 +37,7 @@ import {
   setShapeTextFormat,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test('the ribbon resets a grouped placeholder without moving it', { timeout: 120000 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), 'office-reset-grouped-'));
@@ -169,7 +170,7 @@ test('the ribbon resets a grouped placeholder without moving it', { timeout: 120
     );
 
     // --- And so does the whole layout reset, in Japanese -------------------
-    await editor.locator('.lang select').selectOption('ja');
+    await setLanguage(editor, 'ja');
     ja = true;
     await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
     await reset('レイアウトをリセット').click();

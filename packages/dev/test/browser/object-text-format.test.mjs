@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'object text formatting applies to the whole selection in English and Japanese',
@@ -131,7 +132,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(await read(), sized);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await bar.getByRole('button', { name: '斜体', exact: true }).click();
       await saved();
@@ -348,7 +349,7 @@ test(
           .inputValue(),
         'center',
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await panel.getByText('テキスト ボックス', { exact: true }).click();
       await panel

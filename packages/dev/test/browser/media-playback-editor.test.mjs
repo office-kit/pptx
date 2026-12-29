@@ -18,6 +18,7 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const [kind, nested] of [
   ['audio', false],
@@ -203,7 +204,7 @@ for (const [kind, nested] of [
         assert.equal(await delay.inputValue(), '1.001');
         assert.equal(await rewind.isChecked(), true);
         assert.equal((await readPlayback()).volume, 0.8);
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         await panel.getByRole('button', { name: '音量', exact: true }).click();
         await panel.getByRole('menuitemradio', { name: '小', exact: true }).click();
         await editor.getByText('このプロジェクトに保存済み', { exact: true }).waitFor();
@@ -446,7 +447,7 @@ test(
       await reloadedAcross.check();
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
 
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       const acrossJapanese = editor.getByLabel('スライド切り替え後も再生', { exact: true });
       await acrossJapanese.waitFor();
       assert.equal(await acrossJapanese.count(), 1);

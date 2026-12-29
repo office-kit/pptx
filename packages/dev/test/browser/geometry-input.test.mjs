@@ -20,6 +20,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 function geometryLabel(name, ja) {
   return (
@@ -140,7 +141,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(await read(), moved);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await change('Y', '-0.125');
       await saved();
@@ -168,7 +169,7 @@ test(
       await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(await read(), wider);
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
       assert.equal(
         await editor.getByRole('checkbox', { name: 'Lock aspect ratio', exact: true }).isChecked(),
@@ -267,7 +268,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(await read(), original);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByRole('checkbox', { name: '縦横比を固定', exact: true }).check();
       await field('W').fill('6');
@@ -381,7 +382,7 @@ test(
       await rotation().fill('');
       await rotation().press('Tab');
       assert.deepEqual(await read(), before);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       assert.equal(await sizeField('H').inputValue(), '');
       await sizeField('H').fill('1');

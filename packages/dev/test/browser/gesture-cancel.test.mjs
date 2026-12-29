@@ -12,6 +12,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'Escape and interrupted gestures restore geometry while preserving redo history',
@@ -110,7 +111,7 @@ test(
       await page.mouse.up();
       assert.equal(await editor.locator('.hit.selected').count(), 1);
       assert.equal(await editor.locator('.marquee').count(), 0);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
       await saved();

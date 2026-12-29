@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getEditor } from '../core/context.ts';
+  import { flipSelection } from '../core/flip.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
   const editor = getEditor();
@@ -29,6 +30,8 @@
       {/each}
       <button disabled={locked || (count === 2 && editor.alignmentReference !== 'slide')} onclick={() => editor.distributeSelection('horizontal')}>{t('Distribute horizontally')}</button>
       <button disabled={locked || (count === 2 && editor.alignmentReference !== 'slide')} onclick={() => editor.distributeSelection('vertical')}>{t('Distribute vertically')}</button>
+      <button disabled={locked} onclick={() => flipSelection(editor, 'horizontal')}>{t('Flip Horizontal')}</button>
+      <button disabled={locked} onclick={() => flipSelection(editor, 'vertical')}>{t('Flip Vertical')}</button>
       <button disabled={!editor.canRun('groupShapes')} onclick={() => editor.invoke('groupShapes')}>{t('Group')}</button>
       <button disabled={!editor.canRun('ungroupShapes')} onclick={() => editor.invoke('ungroupShapes')}>{t('Ungroup')}</button>
     </div>

@@ -14,6 +14,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 for (const kind of ['shape', 'cell'])
   test(
@@ -129,7 +130,7 @@ for (const kind of ['shape', 'cell'])
         assert.equal((await runs()).map((r) => r.text).join(''), 'aaa');
         await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
         await saved();
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         ja = true;
         await editor
           .locator('.hit')

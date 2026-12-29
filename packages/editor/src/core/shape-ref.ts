@@ -80,7 +80,7 @@ export function resolveShape(presentation: PresentationData, ref: ShapeRef): Sli
 /**
  * `selection` without the shapes and slides an edit removed. Selections are
  * kept by index and id, so after an agent's edit they may name things that are
- * gone, while the canvas, panes and ribbon expect them to exist.
+ * gone, while the canvas and panes expect them to exist.
  */
 export function reconcileSelection(
   presentation: PresentationData,

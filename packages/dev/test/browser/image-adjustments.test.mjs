@@ -19,6 +19,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'image adjustments reset together, undo and persist in both languages',
@@ -146,7 +147,7 @@ test(
       await editor.getByTitle('Undo (Ctrl+Z)', { exact: true }).click();
       await saved();
       assert.deepEqual(adjustments(await picture()), [0.4, 0.2, -0.3]);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByRole('region', { name: 'トリミング', exact: true }).waitFor();
       await reset().click();

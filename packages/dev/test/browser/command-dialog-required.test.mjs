@@ -17,6 +17,7 @@ import {
   savePresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const WORDS = {
   en: {
@@ -69,7 +70,7 @@ for (const language of ['en', 'ja']) {
         const editor = page.frameLocator('#editor-frame');
         await editor.getByText(WORDS.en.saved, { exact: true }).waitFor();
         if (language === 'ja') {
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           await editor.getByText(words.saved, { exact: true }).waitFor();
         }
 

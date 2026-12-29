@@ -10,7 +10,7 @@
   import { getSlideSize, isSlideHidden } from '@office-kit/pptx';
   import { tick } from 'svelte';
   import { selectedSlideIndices } from '../core/selection.ts';
-  import { sectionRanges } from '../core/sections.ts';
+  import { renameSection, sectionRanges } from '../core/sections.ts';
   import { t } from '../i18n/i18n.svelte.ts';
 
   let { mode = 'normal' }: { mode?: 'normal' | 'sorter' } = $props();
@@ -111,12 +111,12 @@
 <div class="nav ok-scroll" class:sorter={mode === 'sorter'} style:--sorter-thumb={`${Math.round(SORTER_THUMB_AT_100 * editor.sorterZoom)}px`} bind:this={rail}>
   {#if doc.selection.kind === 'slide' && selected.length > 1}<div class="selection-count" aria-live="polite">{t('Selected slides')}: {selected.length}</div>{/if}
 
-  {#if !editor.ribbonVisible && mode !== 'sorter'}
+  {#if mode !== 'sorter'}
     <button class="new-slide" aria-label={t('New slide')} title={t('New slide')} onclick={() => editor.addNewSlide()}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg><span>{t('New slide')}</span></button>
   {/if}
   {#each doc.slides as _slide, i (i)}
     {@const preview = thumb(i)}
-    {#if sectionStarts.has(i)}<div class="section-header" role="heading" aria-level="2">{sectionStarts.get(i)}</div>{/if}
+    {#if sectionStarts.has(i)}<input class="section-header" aria-label={t('Section name')} value={sectionStarts.get(i)} onkeydown={(event) => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); }} onchange={(event) => { const name = event.currentTarget.value; doc.transact(t('Rename Section'), () => renameSection(doc.pres, i, name)); }} />{/if}
     <div
       class="thumb-row"
       class:active={doc.selection.kind === 'slide' ? selected.includes(i) : doc.selection.slideIndex === i}
@@ -182,7 +182,9 @@
     padding: 8px;
     overflow-y: auto;
   }
-  .section-header { grid-column: 1 / -1; padding: 6px 4px 2px; font-size: 11px; font-weight: 600; color: var(--ok-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .section-header { grid-column: 1 / -1; box-sizing: border-box; width: 100%; padding: 6px 4px 2px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 11px; font-weight: 600; color: var(--ok-text-2); text-overflow: ellipsis; }
+  .section-header:hover { background: var(--ok-hover); }
+  .section-header:focus-visible { outline: 2px solid var(--ok-accent); }
   .render-error { font-size: 11px; color: var(--ok-text-2); }
   .thumb-row:focus-visible { outline: 2px solid var(--ok-selected-border); outline-offset: 1px; }
   .thumb-row {
@@ -228,7 +230,7 @@
     height: 100%;
     display: block;
   }
-  :global(.ok-editor.focused) .thumb { border-radius: 6px; }
-  :global(.ok-editor.focused) .thumb-row:hover .thumb { outline-width: 2px; }
-  :global(.ok-editor.focused) .thumb-row.active .thumb { outline-width: 2px; }
+  .thumb { border-radius: 6px; }
+  .thumb-row:hover .thumb { outline-width: 2px; }
+  .thumb-row.active .thumb { outline-width: 2px; }
 </style>

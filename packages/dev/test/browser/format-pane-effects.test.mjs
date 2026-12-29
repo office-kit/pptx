@@ -14,6 +14,7 @@ import {
 } from '@office-kit/pptx';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 // The reference desktop app's (Mac) Format Shape pane, as captured on 2026-10-07: a Shape
 // Options / Text Options switch, every section collapsed on first open, and
@@ -103,8 +104,8 @@ test(
       await editor
         .locator('details.pane-section:visible > summary')
         .evaluateAll((summaries) => summaries.forEach((summary) => summary.click()));
-      await editor.locator('.lang select').selectOption('ja');
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'ja');
+      await setLanguage(editor, 'en');
       assert.deepEqual(await sectionState(editor), [
         ['Fill', true],
         ['Line', true],
@@ -272,7 +273,7 @@ test(
       assert.deepEqual(await sectionState(editor), [['Text Box', false]]);
 
       // Japanese uses the reference desktop app's wording; the switch keeps its state.
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       assert.equal(
         await editor.getByRole('radio', { name: '文字のオプション' }).getAttribute('aria-checked'),
         'true',
@@ -350,7 +351,7 @@ test(
       await editor.getByRole('tab', { name: 'Size & Properties', exact: true }).click();
       await expandFormatSections(editor, 'Size', 'Position');
       assert.equal(await editor.getByRole('checkbox', { name: /^Flip/ }).count(), 0);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.getByRole('tab', { name: '塗りつぶしと線', exact: true }).click();
       assert.equal(
         await editor.getByRole('button', { name: 'スケッチ スタイル', exact: true }).count(),

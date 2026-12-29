@@ -241,7 +241,7 @@ class ManifestCommand implements Command {
 }
 
 // Slide operations need both the presentation and the active slide. Keep these
-// bindings here so ribbon, palette and navigator expose the same commands.
+// bindings here so the panels, menus and navigator expose the same commands.
 const activeSlideCommands = new Set([
   'applySlideBackgroundToAll',
   'duplicateSlide',
@@ -614,19 +614,6 @@ const registry = new Map<string, Command>(
 
 export function getCommand(id: string): Command | undefined {
   return registry.get(id);
-}
-
-export function allCommands(): readonly Command[] {
-  return [...registry.values()];
-}
-
-/** Commands the current selection can run right now. */
-export function runnableCommands(ctx: CommandContext): readonly Command[] {
-  return allCommands().filter((c) => c.canRun(ctx));
-}
-
-export function hasCommand(id: string): boolean {
-  return registry.has(id);
 }
 
 // Re-export so UI can introspect the manifest via the registry entry point.

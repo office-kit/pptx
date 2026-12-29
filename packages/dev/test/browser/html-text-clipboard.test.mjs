@@ -16,6 +16,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test('HTML clipboard parsing preserves inline formats without executing markup or fetching resources', async () => {
   const browser = await chromium.launch({ headless: true });
@@ -547,7 +548,7 @@ for (const kind of ['shape', 'cell'])
             .waitFor();
         await saved();
         if (kind === 'cell') {
-          await editor.locator('.lang select').selectOption('ja');
+          await setLanguage(editor, 'ja');
           ja = true;
         }
         await editor

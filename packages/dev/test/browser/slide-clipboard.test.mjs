@@ -13,6 +13,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'slide clipboard preserves content, insertion order and history in English and Japanese',
@@ -70,7 +71,7 @@ test(
       assert.deepEqual(await order(), ['Original 日本語', 'Second']);
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await count(3);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.locator('.thumb-row').first().click({ button: 'right' });
       await editor.getByRole('menuitem', { name: /^切り取り/ }).click();

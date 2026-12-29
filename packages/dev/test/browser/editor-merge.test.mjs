@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { strFromU8, unzipSync } from 'fflate';
 import { getShapeText, getSlideShapes, getSlides, loadPresentation } from '@office-kit/pptx';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'source rewrites merge with editor edits and only real collisions ask for a choice',
@@ -91,7 +92,7 @@ test(
       await editor
         .getByText('Slide 1: TextBox 2 was changed both here and in the source.', { exact: true })
         .waitFor();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor
         .getByText('スライド 1: TextBox 2 はこのエディターとソースの両方で変更されました。', {
           exact: true,

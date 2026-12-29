@@ -20,7 +20,6 @@
   import { defaultTextMetrics } from '../core/text-layout-defaults.ts';
   import { toggleTextFormat, type TextFormatToggle } from '../core/text-format-toggle.ts';
   import { richTextValue } from '../core/rich-text-dom.ts';
-  import { textCaseRange, textCaseSelection } from '../core/text-case.ts';
   import { textEditDiff } from '../core/text-edit-diff.ts';
   import { applyTextFormat, readTextFormat } from '../core/format-clipboard.ts';
   import { parseHtmlTextClipboard, textClipboardHtml } from '../core/html-text-clipboard.ts';
@@ -30,11 +29,9 @@
   import { inlineTextHtml } from '../core/inline-text-html.ts';
   import { paragraphsInTextRange } from '../core/paragraph-selection.ts';
   import RichTextInput from '../ui/RichTextInput.svelte';
-  import TextFormatBar from '../ui/TextFormatBar.svelte';
   import { t } from '../i18n/i18n.svelte.ts';
   import { getEditor } from '../core/context.ts';
   import { activeElementOf, eventTarget } from '../core/dom-root.ts';
-  import InkLayer from './InkLayer.svelte';
   import DrawShapeLayer from './DrawShapeLayer.svelte';
   import {
     getShapePlaceholderType,
@@ -69,9 +66,6 @@
     getShapeParagraphCount,
     getShapeParagraphElements,
     setShapeTextFormat,
-    setShapeText,
-    setTableCellText,
-    type TextCase,
     type TextFormat,
     emu,
     setShapeBounds,
@@ -156,7 +150,7 @@
       visible.add(getShapeId(shape));
       pending.push(...getGroupChildren(shape));
     }
-    return scope ? shapeBoxes(doc.pres, slide, { place: scope.place, shapes: scope.shapes.filter(shape => visible.has(getShapeId(shape))) }) : [];
+    return scope ? shapeBoxes(doc.pres, { place: scope.place, shapes: scope.shapes.filter(shape => visible.has(getShapeId(shape))) }) : [];
   });
 
   const lockedIds = $derived.by(() => { doc.version; return doc.currentSlide ? lockedShapeIds(doc.currentSlide) : new Set<number>(); });
@@ -712,7 +706,7 @@
     editing.text = value;
     textRange = { start: caretAfter, end: textInput?.getSelection().end ?? caretAfter };
   }
-  // Focus can leave the text for the ribbon (which keeps editing alive) and
+  // Focus can leave the text for a toolbar (which keeps editing alive) and
   // then go elsewhere without another focusout from the canvas, so a selection
   // that no longer holds the edited box — a thumbnail click, say — ends the
   // edit, as it does in the reference desktop app.
@@ -1168,10 +1162,7 @@
       alignment: inlineParagraph.align,
       align: (value: string) => applyInlineParagraph('align', value),
       apply: applyInlineFormat,
-      fontSize: stepInlineFontSize,
-      changeCase: changeInlineCase,
       toggle: toggleInlineFormat,
-      insertText: (text: string) => { replaceSelectedText(text); void tick().then(() => textInput?.focus()); },
       hasSelection: textRange.start !== textRange.end,
       clipboard: (action: 'copy' | 'cut' | 'paste') => { void menuClipboard(action); },
       pastePlain: () => { void pasteWithoutFormatting(); },
@@ -1317,32 +1308,6 @@
       if (editing === cur) textInput?.setSelectionRange(range.start, range.end);
     });
   }
-  function changeInlineCase(value: TextCase) {
-    if (!editing || restoringEditing) return;
-    const cur = editing;
-    const box = boxes.find(item => item.id === cur.id);
-    if (!box) return;
-    const selection = { ...textRange };
-    const before = cur.text;
-    const range = textCaseRange(before, selection);
-    if (range.start === range.end) return;
-    doc.transact(t('Change Case'), () => {
-      replayEdits(box, cur);
-      if (cur.cell) {
-        const cell = getTableCells(box.shape)[cur.cell.row]![cur.cell.col]!;
-        setTableCellText(cell, { case: value }, { range });
-        cur.text = getTableCellText(cell);
-      } else {
-        setShapeText(box.shape, { case: value }, { range });
-        cur.text = getShapeText(box.shape);
-      }
-    });
-    cur.changes = [];
-    delete cur.typing;
-    editingUndo = []; editingRedo = []; editingHistoryDepth = 0;
-    textRange = textCaseSelection(before, cur.text, selection, range);
-    void tick().then(() => { if (editing === cur) textInput?.setSelectionRange(textRange.start, textRange.end); });
-  }
   function toggleInlineFormat(property: TextFormatToggle) {
     applyInlineFormat(formats => toggleTextFormat(formats, property));
   }
@@ -1413,13 +1378,13 @@
   }
   function onTextFocusOut(event: FocusEvent) {
     const target = event.relatedTarget;
-    if (target instanceof Element && target.closest('.ribbon, .menubar, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) return;
+    if (target instanceof Element && target.closest('.menubar, .font-dialog, .paragraph-dialog, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) return;
     if (target === null) {
       // Some focus transfers briefly report no related target; inspect the settled focus.
       const current = editing;
       const scope = event.currentTarget as Node;
       queueMicrotask(() => {
-        if (editing === current && !activeElementOf(scope)?.closest('.ribbon, .font-dialog, .paragraph-dialog, .canvas-shell .floating-text-format-bar, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) commitEditing();
+        if (editing === current && !activeElementOf(scope)?.closest('.font-dialog, .paragraph-dialog, .canvas-shell .selection-toolbar, .canvas-shell .rulers, .canvas-shell .inline-edit')) commitEditing();
       });
       return;
     }
@@ -1457,7 +1422,7 @@
   let toolbarTarget = $state.raw<{ left: number; top: number; right: number; bottom: number } | null>(null);
   $effect(() => {
     scrolled; canvasScale; viewport.width; viewport.height; scopeStyle;
-    const shown = !editor.ribbonVisible && selectedIds.size > 0 && !drag && !marquee && !editor.ink.tool && !editor.drawShape;
+    const shown = selectedIds.size > 0 && !drag && !marquee && !editor.drawShape;
     if (!shown || !viewportEl || !boxes.length) { toolbarTarget = null; return; }
     const selected = [...viewportEl.querySelectorAll('.hit.selected')].map((node) => node.getBoundingClientRect());
     if (!selected.length) { toolbarTarget = null; return; }
@@ -1506,12 +1471,6 @@
 {/if}
 <div class="canvas-viewport" class:with-rulers={editor.view.ruler} bind:this={viewportEl} bind:clientWidth={viewport.width} bind:clientHeight={viewport.height}>
 {#if toolbarTarget}<SelectionToolbar target={toolbarTarget} container={viewport} />{/if}
-{#if editing && editor.ribbonVisible}
-  <details class="floating-text-format-bar">
-    <summary class="ok-btn">{t('Selected text formatting')}</summary>
-    <TextFormatBar hideFont formats={rangeFormats} typing selected={textRange.start !== textRange.end} onformat={applyInlineFormat} onfontsize={stepInlineFontSize} ontoggle={toggleInlineFormat} paragraph={inlineParagraph} onparagraph={applyInlineParagraph} onlink={editSelectedTextLink} oncopyformat={copyInlineFormat} onpasteformat={pasteInlineFormat} canPasteFormat={!!editor.formatClipboard} ondone={commitEditing} />
-  </details>
-{/if}
 {#if editor.view.ruler && areaEl && stageEl}<SlideRulers area={areaEl} stage={stageEl} zoom={canvasScale} text={rulerText} onindent={applyRulerIndent} ontabs={applyRulerTabs} onpreview={change => rulerPreview = change} />{/if}
 <div class="canvas-area" bind:this={areaEl} role="presentation" onscroll={() => scrolled++}>
   <div
@@ -1534,7 +1493,6 @@
       {#key doc.selection.slideIndex}
         <div class="paint" bind:this={paintEl}>{@html doc.currentSvg}</div>
       {/key}
-      {#if editor.ink.tool}<InkLayer widthEmu={metrics.widthEmu} heightEmu={metrics.heightEmu} />{/if}
       {#if editor.drawShape}<DrawShapeLayer widthEmu={metrics.widthEmu} heightEmu={metrics.heightEmu} />{/if}
 
       <div class="overlay">
@@ -1639,7 +1597,7 @@
                 }
                 // Menu-bar shortcuts (⌘T, ⌘K, ⌘E, the object-style keys …) go on
                 // to the menu bar, which runs them on the selected text.
-                if (!e.isComposing && menuKeyLeavesText(editor, e)) return;
+                if (!e.isComposing && menuKeyLeavesText(e)) return;
                 e.stopPropagation();
                 if (e.isComposing) return;
                 const formatKey = e.key.toLowerCase();
@@ -1674,22 +1632,7 @@
   .group-navigation { display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: var(--ok-panel); }
   .canvas-shell { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .canvas-viewport { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
-  .floating-text-format-bar {
-    position: absolute;
-    z-index: 20;
-    top: 4px;
-    right: 8px;
-    max-width: calc(100% - 16px);
-    pointer-events: auto;
-  }
-  .floating-text-format-bar > summary { width: max-content; margin-left: auto; cursor: pointer; }
-  .floating-text-format-bar :global(.text-format-bar) {
-    max-width: 560px;
-    box-shadow: var(--ok-shadow);
-  }
   .canvas-viewport.with-rulers { padding-top: 22px; padding-left: 22px; }
-  /* Keep the floating bar off the horizontal ruler's tick labels. */
-  .canvas-viewport.with-rulers .floating-text-format-bar { top: 26px; }
   .canvas-area {
     position: relative;
     flex: 1;

@@ -15,6 +15,7 @@ import {
   setSlideTransition,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'presentation playback honors saved click and automatic advance settings',
@@ -319,7 +320,7 @@ test(
       );
       await presenter.getByRole('button', { name: 'Exit presentation', exact: true }).click();
       await page.getByRole('button', { name: 'Normal', exact: true }).click();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       for (let i = 0; i < 5; i++) {
         await editor.locator('.thumb-row').nth(i).click();
         await editor

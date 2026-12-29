@@ -1,33 +1,28 @@
 <script lang="ts">
   import { eventTarget } from '../core/dom-root.ts';
-  // The reference desktop app's (Mac) menu bar, in the title bar because a web page cannot own
-  // the macOS one: File … Help with the reference desktop app's order, separators, submenus,
-  // shortcut glyphs and per-selection enabled and checked states (native
-  // captures, 2026-10-07; see core/menubar-native.ts). The application menu
-  // is left out: its items (Settings, Hide, Quit …) belong to the browser.
+  // One button for what belongs to the whole deck: the file, the view, the show
+  // and the language. Its items come from the native table (core/menubar-native.ts),
+  // whose shortcuts also run commands that live elsewhere in the editor.
   import { tick } from 'svelte';
   import { getEditor } from '../core/context.ts';
   import type { NativeMenuEntry, NativeMenuItem } from '../core/menubar-native.ts';
   import { menuItemForKey } from '../core/menubar-shortcuts.ts';
   import { getLocale, LOCALES, setLocale, t } from '../i18n/i18n.svelte.ts';
   import { menuCommand, type MenuCommand, nativeMenus, runMenuKey, visibleMenus, type MenuHost } from './menubar-commands.ts';
-  import TextColumnsDialog from './TextColumnsDialog.svelte';
 
-  let { file, collapsed = false }: { file: Pick<MenuHost, 'save' | 'download' | 'open' | 'newPresentation'>; /** One button whose menu holds every menu as a submenu. */ collapsed?: boolean } = $props();
+  let { file }: { file: Pick<MenuHost, 'save' | 'download' | 'open' | 'newPresentation'> } = $props();
   const APP_MENU = 'app';
   const editor = getEditor();
   const barMenus = $derived(visibleMenus(editor));
-  const menus = $derived(collapsed ? [{ id: APP_MENU, label: t('Menu'), items: [
+  const menus = $derived([{ id: APP_MENU, label: t('Menu'), items: [
     ...barMenus.map((menu) => ({ id: menu.id, label: menu.label, children: menu.items })),
     '-' as const,
     { id: 'language', label: t('Language'), children: LOCALES.map(({ id, label }) => ({ id: `language/${id}`, label })) },
-  ] }] : barMenus);
+  ] }]);
   let openMenu = $state<string | null>(null);
   /** Open submenus by depth, outermost first. */
   let path = $state<string[]>([]);
-  $effect.pre(() => { collapsed; openMenu = null; path = []; });
   let fullScreen = $state(false);
-  let columnsOpen = $state(false);
   let root: HTMLElement;
 
   const host: MenuHost = {
@@ -35,9 +30,6 @@
     download: () => file.download(),
     open: () => file.open(),
     newPresentation: () => file.newPresentation(),
-    columns: () => (columnsOpen = true),
-    // Text Art and Symbol, the Insert items that open a gallery, hang it under Insert.
-    anchor: () => root.querySelector<HTMLElement>(collapsed ? `[data-menu="${APP_MENU}"]` : '[data-menu="insert"]'),
     get fullScreen() { return fullScreen; },
     toggleFullScreen: () => void toggleFullScreen(),
   };
@@ -234,9 +226,8 @@
     <div class="top">
       <button
         class="title"
-        class:burger={collapsed}
-        aria-label={collapsed ? menu.label : undefined}
-        title={collapsed ? menu.label : undefined}
+        aria-label={menu.label}
+        title={menu.label}
         role="menuitem"
         data-menu={menu.id}
         aria-haspopup="menu"
@@ -245,22 +236,20 @@
         onpointerenter={() => { if (openMenu && openMenu !== menu.id) void show(menu.id, null); }}
         onclick={() => (openMenu === menu.id ? close(false) : void show(menu.id))}
         onkeydown={(event) => onTitleKeydown(event, menu.id)}
-      >{#if collapsed}<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" /></svg>{:else}{menu.label}{/if}</button>
+      ><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" /></svg></button>
       {#if openMenu === menu.id}
         {@render list(menu.items, 0, menu.label)}
       {/if}
     </div>
   {/each}
 </div>
-{#if columnsOpen}<TextColumnsDialog onclose={() => (columnsOpen = false)} />{/if}
 
 <style>
   .menubar { display: flex; align-items: center; gap: 0; flex: none; }
   .top { position: relative; }
-  .title { padding: 3px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--ok-text); font: inherit; font-size: 13px; white-space: nowrap; cursor: default; }
+  .title { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ok-text); cursor: pointer; }
   .title:hover, .title[aria-expanded='true'] { background: var(--ok-hover); }
-  .burger { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer; }
-  .burger svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .title svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
   .title:focus-visible { outline: 2px solid var(--ok-accent); outline-offset: -2px; }
   /* Mac menus: 24 pt items and 11 pt separators, 5 pt inset. */
   .menu { position: fixed; z-index: 450; min-width: 220px; max-height: calc(100dvh - 16px); box-sizing: border-box; overflow-y: auto; padding: 5px; border: 1px solid var(--ok-border); border-radius: 6px; background: var(--ok-panel); color: var(--ok-text); box-shadow: var(--ok-shadow-lg); }

@@ -15,6 +15,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openNormal, openOutline } from '../helpers/editor.mjs';
 
 for (const locale of ['en', 'ja'])
   test(
@@ -54,11 +55,7 @@ for (const locale of ['en', 'ja'])
                 title: 'アウトラインのタイトル',
                 normal: '標準',
               };
-        await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        await editor
-          .getByRole('tabpanel', { name: labels.view, exact: true })
-          .getByRole('button', { name: labels.outline, exact: true })
-          .click();
+        await openOutline(editor);
         const outline = editor.getByRole('navigation', { name: labels.outline, exact: true });
         const title = outline.getByRole('textbox', { name: `${labels.title} 1`, exact: true });
         assert.equal(await title.textContent(), 'Outline title');
@@ -464,10 +461,7 @@ for (const locale of ['en', 'ja'])
         assert.equal(getSlides(await read()).length, 1);
         await change(async () => {
           await title.fill('Saved when leaving outline');
-          await editor
-            .getByRole('tabpanel', { name: labels.view, exact: true })
-            .getByRole('button', { name: labels.normal, exact: true })
-            .click();
+          await openNormal(editor);
         });
         assert.equal(await editor.locator('.slide-workspace').count(), 1);
         await page.reload();
@@ -477,11 +471,7 @@ for (const locale of ['en', 'ja'])
           'Saved when leaving outline',
         );
         await editor.getByRole('tab', { name: labels.view, exact: true }).click();
-        const openOutline = () =>
-          editor
-            .getByRole('tabpanel', { name: labels.view, exact: true })
-            .getByRole('button', { name: labels.outline, exact: true })
-            .click();
+        const openOutline = () => openOutline(editor);
         await openOutline();
         await change(() => slideIcon.dblclick());
         await page.reload();

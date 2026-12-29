@@ -2,7 +2,7 @@
   // The commands people reach for with something selected, right above it. It
   // shows only what applies: characters for text, paint for shapes, replace and
   // crop for pictures, data for charts. Everything else stays one step away in
-  // the format panel, the context menu and the command search.
+  // the format panel and the context menu.
   import { getShapeChartSpec, getShapeFillEffective, getShapeKind, getShapeStrokeEffective, isShapeTextBox, isTableShape, setParagraphBullet, type Color } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import { alignParagraphs, canAlignParagraphs, paragraphAlignment } from '../core/paragraph-alignment.ts';
@@ -115,7 +115,7 @@
     <span class="sep"></span>
   {/if}
   {#if hasText}
-    <div class="font"><FontFamilyInput ribbon label={t('Font')} families={text.themeFonts} value={font} choose={(value) => text.apply({ font: value, fontEastAsian: value, fontComplexScript: value })} /></div>
+    <div class="font"><FontFamilyInput label={t('Font')} families={text.themeFonts} value={font} choose={(value) => text.apply({ font: value, fontEastAsian: value, fontComplexScript: value })} /></div>
     <FontSizeInput value={size} choose={(value) => text.apply({ size: value })} />
     <span class="sep"></span>
     {#each [['bold', 'Bold', 'B'], ['italic', 'Italic', 'I'], ['underline', 'Underline', 'U']] as const as [property, label, letter] (property)}
@@ -158,7 +158,7 @@
   .paint { display: grid; place-items: center; min-width: 32px; height: 30px; border-radius: 8px; }
   .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--ok-border); }
   .selection-toolbar :global(.font-field input), .selection-toolbar :global(.size-field input) { height: 28px; border-color: transparent; border-radius: 8px 0 0 8px; background: transparent; }
-  .selection-toolbar :global(.font-field.ribbon input) { width: 116px; text-overflow: ellipsis; }
+  .selection-toolbar :global(.font-field input) { width: 116px; text-overflow: ellipsis; }
   .selection-toolbar :global(.font-field button), .selection-toolbar :global(.size-field button) { height: 28px; border-color: transparent; border-radius: 0 8px 8px 0; background: transparent; color: var(--ok-text-3); }
   .selection-toolbar :global(.font-field:hover), .selection-toolbar :global(.size-field:hover) { border-radius: 8px; background: var(--ok-hover); }
 </style>

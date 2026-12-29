@@ -21,6 +21,7 @@ import {
   setShapeAnimation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'animations are added, changed, reordered, removed and played from the panel',
@@ -179,7 +180,7 @@ test(
       assert.ok(after.every((step) => step.target[0] !== alpha));
 
       // --- Japanese --------------------------------------------------------
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await assert.doesNotReject(pane().waitFor());
       await assert.doesNotReject(
@@ -578,7 +579,7 @@ test(
       await settles([{ effect: 'flyOut', direction: 'bottom' }]);
 
       // --- Japanese --------------------------------------------------------
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await assert.doesNotReject(pane().waitFor());
       assert.deepEqual(

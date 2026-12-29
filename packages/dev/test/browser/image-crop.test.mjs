@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'visual image crop supports handles, movement, keyboard, cancel and bilingual saved history',
@@ -152,7 +153,7 @@ test(
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
       assert.deepEqual(getShapeImageCrop(await picture()), expected);
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       ja = true;
       await editor.getByRole('button', { name: '画像をトリミング', exact: true }).click();
       dialog = editor.getByRole('dialog', { name: '画像をトリミング', exact: true });
@@ -243,9 +244,8 @@ test(
       assert.deepEqual(getShapeBounds(await picture()), squareBounds);
       assert.deepEqual(getShapeImageCrop(await picture()), squareCrop);
       assert.deepEqual(Buffer.from(getShapeImageBytes(await picture())), png);
-      await editor.locator('.lang select').selectOption('en');
+      await setLanguage(editor, 'en');
       ja = false;
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
       await openArrange(editor);
       await editor
         .getByRole('menuitemcheckbox', { name: 'Selection Pane...', exact: true })

@@ -15,6 +15,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 const WIDTH = 1200;
 const HEIGHT = 600;
@@ -184,7 +185,7 @@ export default <Presentation><Slide><Image data={png} x={1} y={1} width={2} heig
       await page.keyboard.press('Escape');
 
       // Japanese.
-      await page.locator('.lang select').selectOption('ja');
+      await setLanguage(page, 'ja');
       await page.locator('.hit').first().click();
       await page.getByRole('tab', { name: '図の形式', exact: true }).click();
       await panel.getByRole('button', { name: 'アート効果', exact: true }).click();

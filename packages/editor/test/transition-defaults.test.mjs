@@ -8,11 +8,7 @@ import {
   getSlideXmlString,
   setSlideTransition,
 } from '@office-kit/pptx';
-import {
-  shownDurationMs,
-  TRANSITION_TILES,
-  transitionSpeed,
-} from '../src/ribbon/transition-gallery.ts';
+import { shownDurationMs, TRANSITION_TILES, transitionSpeed } from './transition-tiles.ts';
 
 // The reference desktop app's (Mac, 16.113.3) own save of each gallery tile, in gallery order,
 // headed by the Duration its ribbon showed after applying it.
@@ -61,7 +57,7 @@ test('every gallery tile writes what the reference desktop app (Mac) writes for 
     const capture = native[index];
     assert.equal(tile.en, capture.name, `tile ${index}`);
     const slide = addBlankSlide(pres);
-    // What choosing the tile writes (TransitionsRibbon's chooseTile); None on
+    // What choosing the tile writes; None on
     // a slide without a transition leaves it without one.
     if (tile.choice.effect !== 'none')
       setSlideTransition(slide, { ...tile.choice, durationMs: tile.durationMs });

@@ -16,6 +16,7 @@ import {
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
 import { slideBackgroundImageBytes, textureIdOf } from '../helpers/textures.mjs';
+import { openSlideFormat } from '../helpers/editor.mjs';
 
 const NAMES = [
   'Papyrus',
@@ -246,7 +247,6 @@ test(
       await commit(() => editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click());
 
       // Shape Fill ▾ ▸ Texture ▸ Oak on the ribbon.
-      await editor.getByRole('tab', { name: 'Home', exact: true }).click();
       await editor.getByRole('button', { name: 'Shape Fill', exact: true }).click();
       await editor.getByRole('menuitem', { name: 'Texture', exact: true }).click();
       assert.deepEqual(await swatchNames(gallery), NAMES);
@@ -268,9 +268,7 @@ test(
           layout: getSlideBackgroundImageFillLayout(slide),
         }));
       };
-      await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-      await editor.getByRole('button', { name: 'Background Styles', exact: true }).click();
-      await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+      await openSlideFormat(editor);
       const plain = await backgrounds();
       assert.deepEqual(
         plain.map((background) => background.texture),
@@ -356,9 +354,7 @@ test(
         };
         const formatBackground = async (slide) => {
           await editor.locator('.thumb-row').nth(slide).click();
-          await editor.getByRole('tab', { name: 'Design', exact: true }).click();
-          await editor.getByRole('button', { name: 'Background Styles', exact: true }).click();
-          await editor.getByRole('menuitem', { name: 'Format Background...', exact: true }).click();
+          await openSlideFormat(editor);
         };
         await saved();
 

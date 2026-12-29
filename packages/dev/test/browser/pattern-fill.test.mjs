@@ -13,6 +13,7 @@ import {
 } from '../../../../dist/index.js';
 import { expandFormatSections } from '../helpers/format-pane.mjs';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 test(
   'native pattern gallery preserves colors, multiple selections, undo and saved reloads',
@@ -201,7 +202,7 @@ test(
         (await read()).map((fill) => fill.preset),
         ['wave', 'pct5'],
       );
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       assert.equal(
         await editor
           .getByRole('radio', { name: '塗りつぶし（パターン）', exact: true })

@@ -4,8 +4,6 @@
   import { getShapeImageBrightness, getShapeImageContrast, getShapeMedia, resetShapeImageColorEffects, setShapeImageBrightness, setShapeImageContrast, type SlideShapeData } from '@office-kit/pptx';
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import VideoCorrectionsMenu from '../ribbon/VideoCorrectionsMenu.svelte';
-  import VideoRecolorMenu from '../ribbon/VideoRecolorMenu.svelte';
 
   const editor = getEditor();
   const doc = editor.doc;
@@ -67,8 +65,6 @@
     <details open>
       <summary>{t('Video')}</summary>
       <div class="video-body">
-        <div class="subheading"><span class="subheading-label">{t('Recolor')}</span> <VideoRecolorMenu variant="pane" /></div>
-        <div class="subheading"><span class="subheading-label">{t('Brightness')} / {t('Contrast')}</span> <VideoCorrectionsMenu variant="pane" /></div>
         <div class="control">
           <div class="control-row">
             <label for="video-brightness-range">{t('Brightness')}</label>
@@ -98,9 +94,6 @@
   summary { cursor: pointer; }
   details { display: grid; gap: 10px; }
   .video-body { min-width: 0; display: grid; gap: 10px; }
-  .subheading { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ok-text-2); }
-  .subheading-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :global(.subheading .trigger) { flex: 0 1 auto; }
   .control { min-width: 0; display: grid; gap: 5px; }
   label { width: 66px; flex: 0 0 66px; font-size: 11px; color: var(--ok-text-2); }
   .control-row { display: flex; align-items: center; gap: 7px; }

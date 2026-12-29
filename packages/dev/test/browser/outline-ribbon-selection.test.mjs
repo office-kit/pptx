@@ -13,6 +13,7 @@ import {
 } from '@office-kit/pptx';
 import { installRichTextSelection } from '../helpers/rich-text.mjs';
 import { startPreview, waitForState } from '../helpers/server.mjs';
+import { openOutline } from '../helpers/editor.mjs';
 
 async function openOutline(dir) {
   await copyFile(
@@ -30,12 +31,7 @@ async function openOutline(dir) {
   await installRichTextSelection(page);
   await page.goto(preview.url);
   const editor = page.frameLocator('#editor-frame');
-  await editor.getByRole('tab', { name: 'View', exact: true }).click();
-  await editor
-    .getByRole('tabpanel', { name: 'View', exact: true })
-    .getByRole('button', { name: 'Outline View', exact: true })
-    .click();
-  await editor.getByRole('tab', { name: 'Home', exact: true }).click();
+  await openOutline(editor);
   return {
     preview,
     browser,

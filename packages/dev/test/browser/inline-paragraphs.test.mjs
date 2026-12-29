@@ -19,6 +19,7 @@ import {
   loadPresentation,
 } from '@office-kit/pptx';
 import { startPreview } from '../helpers/server.mjs';
+import { setLanguage } from '../helpers/editor.mjs';
 
 // Exercise an incremental edit, not textarea.fill's select-all replacement.
 async function fillPreservingText(input, value) {
@@ -157,7 +158,7 @@ test(
       assert.equal(getShapeText(await shape()), 'English\n日本語\nThird paragraph');
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.locator('.hit').first().dblclick();
       await editor.locator('details.floating-text-format-bar > summary').click();
@@ -511,7 +512,7 @@ test(
       assert.deepEqual((await properties())[0].lineSpacing, { kind: 'pts', value: 18 });
       await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
       await saved();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       locale = 'ja';
       await editor.locator('.hit').first().dblclick();
       await editor.locator('details.floating-text-format-bar > summary').click();
@@ -596,7 +597,6 @@ for (const control of ['keyboard', 'toolbar'])
           await editor.getByRole('tab', { name: 'View', exact: true }).click();
           assert.equal(await input.isVisible(), true);
           assert.equal(await editor.locator('.ribbon .font-ribbon').count(), 0);
-          await editor.getByRole('tab', { name: 'Home', exact: true }).click();
           await editor.locator('.ribbon .font-ribbon').waitFor();
           await page.screenshot({ path: '/tmp/pptx-home-font-ribbon.png' });
         }
@@ -668,7 +668,7 @@ for (const control of ['keyboard', 'toolbar'])
         assert.notEqual(getShapeParagraphElements(await shape(), 1)[0].format.underline, true);
         await editor.getByTitle('Redo (Ctrl+Y)', { exact: true }).click();
         await saved();
-        await editor.locator('.lang select').selectOption('ja');
+        await setLanguage(editor, 'ja');
         locale = 'ja';
         await editor.locator('.hit').first().dblclick();
         await editor.locator('details.floating-text-format-bar > summary').click();
@@ -721,7 +721,7 @@ for (const control of ['keyboard', 'toolbar'])
         assert.equal(getShapeParagraphElements(await shape(), 1)[0].format.underline, false);
         await editor.getByTitle('やり直し (Ctrl+Y)', { exact: true }).click();
         await saved();
-        await editor.locator('.lang select').selectOption('en');
+        await setLanguage(editor, 'en');
         locale = 'en';
         await editor.locator('.hit').first().dblclick();
         await input.focus();
@@ -863,7 +863,7 @@ test(
       assert.equal(await input.textContent(), 'English\n日本語\nNested\nThird');
       await commitInlineEditing(input);
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
-      await editor.locator('.lang select').selectOption('ja');
+      await setLanguage(editor, 'ja');
       await editor.locator('.hit').first().dblclick();
       await editor.locator('details.floating-text-format-bar > summary').click();
       await expectLabels(['1.', '1.', '2.', '2.']);

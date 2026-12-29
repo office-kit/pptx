@@ -3,6 +3,7 @@
   import { neighboringTableCell, tableSelectionBlock, tableCellsInRange } from '../core/table-selection.ts';
   import { canMergeTableBlock } from '../core/table-commands.ts';
   import TextFormatBar from '../ui/TextFormatBar.svelte';
+  import TableStyleSection from './TableStyleSection.svelte';
   import { getEditor } from '../core/context.ts';
   import { selectedShapeId } from '../core/selection.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -161,6 +162,7 @@
 {#if tableState}
   <section class="table-controls" aria-label={t('Table options')}>
     <strong>{t('Table options')}</strong>
+    <TableStyleSection table={tableState.table} />
     <div class="cell-grid ok-scroll">
       <table aria-label={t('Table cells')}><tbody>
         {#each tableState.cells as row, r}<tr>

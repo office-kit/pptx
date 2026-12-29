@@ -1,5 +1,4 @@
-// CSS for a Text Art preset's "A" swatch, previewed from the deck theme. Used
-// by the Text Art gallery and the Shape Format tab's in-ribbon Text Art strip.
+// CSS for a Text Art preset's "A" swatch, previewed from the deck theme.
 import {
   asColor,
   type Color,

@@ -318,27 +318,3 @@ export const THEMES: readonly ThemePreset[] = [
     fonts: pick(FONT_PAIRS, 'Times New Roman-Arial'),
   },
 ];
-
-// Decks made by the reference desktop app name its three built-in color sets
-// with its own brand (the keys below; the neutral-wording guard allowlists
-// them for this map only). The editor lists those sets under neutral names,
-// so a deck's color-scheme name is mapped before it is shown and reads as the
-// gallery entry. Which entry is ticked compares the colors, not the names.
-const REFERENCE_APP_NAMES: ReadonlyMap<string, string> = new Map([
-  ['Office', 'Standard'],
-  ['Office 2013 - 2022', 'Classic'],
-  ['Office 2007 - 2010', 'Legacy'],
-]);
-
-export const presetName = (name: string): string => REFERENCE_APP_NAMES.get(name) ?? name;
-
-export const accentsOf = (
-  colors: Pick<ColorSet, 'accent1' | 'accent2' | 'accent3' | 'accent4' | 'accent5' | 'accent6'>,
-): string[] => [
-  colors.accent1,
-  colors.accent2,
-  colors.accent3,
-  colors.accent4,
-  colors.accent5,
-  colors.accent6,
-];
