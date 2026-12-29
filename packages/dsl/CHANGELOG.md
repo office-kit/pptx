@@ -1,5 +1,14 @@
 # @office-kit/pptx-dsl
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [b2c1edc]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [33c3d2a]
+  - @office-kit/pptx@0.31.0
+
 ## 0.17.0
 
 ### Patch Changes

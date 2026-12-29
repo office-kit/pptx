@@ -1,5 +1,35 @@
 # @office-kit/pptx-editor
 
+## 0.4.0
+
+### Minor Changes
+
+- 575ee1e: Empty placeholders say what goes in them, and one click starts typing. Changing a slide's layout adds the placeholders of the new layout and drops the empty ones of the old. Ctrl/Cmd+B, I and U also work in speaker notes, in the outline and on selected objects.
+- f4ebf8e: The editor has one compact layout instead of the menu bar and ribbon. The top bar inserts text, shapes, images, charts and tables, a toolbar beside the selection formats it, the format panel holds the rest, and what concerns the whole deck is under one menu button.
+
+  Removed from the editor: drawing with ink, rehearse timings, custom shows, notes page view, handout and notes masters, media bookmarks and fades, video corrections and recoloring, picture and shape style galleries, the symbol picker and the command palette. Files that hold these keep them, and `tools()` and `run()` still reach every library function.
+
+- 84b3f61: A new slide shows the date, slide number and footer the deck already shows. A replaced image keeps its proportions inside the old frame, so a new logo is not stretched. The selection toolbar keeps clear of the slide's title and other objects where it can. The Undo and Redo tooltips name the edit, such as an agent's.
+- 8a7f3f2: feat: edit the template on the canvas. "Edit template" opens the master and its layouts, where logos, text and slide numbers are selected and changed like objects on a slide. The panel sets the brand colors, fonts, footers and layout names, and adds placeholders to a layout. Masters and layouts are added and deleted from the list on the left.
+
+### Patch Changes
+
+- 33c3d2a: Text no longer shifts when you start editing it: line spacing, bullets, paragraph spacing, unwrapped lines and upright text use the same layout as the slide.
+- 575ee1e: ⌘T opens the Font dialog for the speaker notes, so notes can take a font, size, color, superscript or subscript. Stepping the font size of a selected text box (⇧⌘> and ⇧⌘<) now also changes its last empty paragraph.
+- 33c3d2a: Selecting, resizing, rotating and typing in a shape inside a resized group now follows the shape as it is drawn. Its outline and text used to look skewed while it was edited.
+- 33c3d2a: Show Calibri and Cambria text at its real width on systems without those fonts: `@office-kit/pptx-preview/fonts.css` maps them to the bundled metric-compatible Carlito and Caladea, used only when no installed copy exists. The local preview loads it by itself; the editor redraws charts when a font arrives.
+- 33c3d2a: Text in the browser preview wraps and aligns on tabs the same way at every zoom. Some browsers rounded letter widths to whole screen pixels, which moved custom tab stops by a pixel or two.
+- Updated dependencies [33c3d2a]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [b2c1edc]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [33c3d2a]
+  - @office-kit/pptx-preview@0.24.0
+  - @office-kit/pptx@0.31.0
+
 ## 0.3.4
 
 ### Patch Changes

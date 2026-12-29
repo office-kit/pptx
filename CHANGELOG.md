@@ -1,5 +1,16 @@
 # @office-kit/pptx
 
+## 0.31.0
+
+### Minor Changes
+
+- 8a7f3f2: feat: `getTemplateSlide` opens a slide master or layout for editing. The shape helpers work on it as on a slide, so you can replace a logo, add a text box or restyle the slide number in the template. Text formatting on a template placeholder is written to the style its slides inherit.
+- 33c3d2a: Read more of a text body: `getShapeTextWarp` returns the text warp and its adjustments, `getShapeBodyPrEffective` reports `upright`, and `getParagraphPropertiesEffective` reports percentage paragraph spacing as `spcBefPct` / `spcAftPct`. The `inv` and `gray` color transforms now resolve to the colors the reference desktop app paints.
+
+### Patch Changes
+
+- b2c1edc: The README is short and shows the results with screenshots. The API examples, the PptxGenJS comparison and the support table are now under `docs/` in the repository.
+
 ## 0.30.1
 
 ### Patch Changes

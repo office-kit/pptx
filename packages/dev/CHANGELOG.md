@@ -1,5 +1,37 @@
 # @office-kit/pptx-dev
 
+## 0.15.0
+
+### Minor Changes
+
+- f4ebf8e: The editor has one compact layout instead of the menu bar and ribbon. The top bar inserts text, shapes, images, charts and tables, a toolbar beside the selection formats it, the format panel holds the rest, and what concerns the whole deck is under one menu button.
+
+  Removed from the editor: drawing with ink, rehearse timings, custom shows, notes page view, handout and notes masters, media bookmarks and fades, video corrections and recoloring, picture and shape style galleries, the symbol picker and the command palette. Files that hold these keep them, and `tools()` and `run()` still reach every library function.
+
+### Patch Changes
+
+- 575ee1e: The preview's save status stays on one line in Japanese. It used to wrap after the first edit, which made the top bar taller and moved the slide under the pointer.
+- 33c3d2a: Show Calibri and Cambria text at its real width on systems without those fonts: `@office-kit/pptx-preview/fonts.css` maps them to the bundled metric-compatible Carlito and Caladea, used only when no installed copy exists. The local preview loads it by itself; the editor redraws charts when a font arrives.
+- Updated dependencies [33c3d2a]
+- Updated dependencies [575ee1e]
+- Updated dependencies [f4ebf8e]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [575ee1e]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [84b3f61]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [33c3d2a]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [b2c1edc]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [33c3d2a]
+  - @office-kit/pptx-preview@0.24.0
+  - @office-kit/pptx-editor@0.4.0
+  - @office-kit/pptx@0.31.0
+  - @office-kit/pptx-dsl@0.18.0
+
 ## 0.14.8
 
 ### Patch Changes

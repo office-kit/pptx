@@ -1,5 +1,22 @@
 # pptx-kit-preview
 
+## 0.24.0
+
+### Minor Changes
+
+- 33c3d2a: Show Calibri and Cambria text at its real width on systems without those fonts: `@office-kit/pptx-preview/fonts.css` maps them to the bundled metric-compatible Carlito and Caladea, used only when no installed copy exists. The local preview loads it by itself; the editor redraws charts when a font arrives.
+- 33c3d2a: Match the reference desktop app much more closely, checked against its own export of about a thousand randomized cases. Text uses its line pitch, bullets, indents, paragraph spacing, columns, small caps and default alignment; text warps are drawn; line ends, dashes and compound lines have its sizes; pattern fills use its 8 × 8 tiles; and children of a resized group keep their strokes, corners and text undistorted. `paragraphSpacingPts` and `SINGLE_LINE_HEIGHT` are exported for editing surfaces.
+- 8a7f3f2: feat: `renderSlideToSvg` draws a slide master or layout from `getTemplateSlide`, with its placeholders and inherited text styles.
+
+### Patch Changes
+
+- 33c3d2a: fix: charts in the preview now match the layout, scale and default styling of the exported file. Titles and top legends no longer overlap the plot, side legends get their own room, axis labels show full numbers ("3000" instead of "3.0K") at the right intervals, long category labels wrap instead of ending in "…", and category labels stay next to the zero line when a chart has negative values. Default text size, font, line widths, markers, gridlines, data label positions, area stacking order, radar axes and pie sizes were also corrected, and scatter and radar charts now show data labels.
+- 33c3d2a: Text in the browser preview wraps and aligns on tabs the same way at every zoom. Some browsers rounded letter widths to whole screen pixels, which moved custom tab stops by a pixel or two.
+- Updated dependencies [b2c1edc]
+- Updated dependencies [8a7f3f2]
+- Updated dependencies [33c3d2a]
+  - @office-kit/pptx@0.31.0
+
 ## 0.23.0
 
 ### Patch Changes
