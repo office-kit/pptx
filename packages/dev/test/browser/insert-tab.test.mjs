@@ -55,6 +55,7 @@ test(
       const button = (name) => panel.getByRole('button', { name, exact: true });
       await editor.getByText('Saved to this project', { exact: true }).waitFor();
       await editor.getByRole('tab', { name: 'Insert', exact: true }).click();
+      await panel.locator('.insert').waitFor();
 
       // Native order, with commands the library cannot write shown disabled.
       const labels = await panel

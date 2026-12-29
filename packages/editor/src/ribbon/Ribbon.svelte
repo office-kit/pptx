@@ -5,34 +5,22 @@
   // active, mirroring the reference desktop app. Buttons dispatch through runOrPrompt, so a
   // command needing arguments opens its (auto-generated or bespoke) dialog.
   import { getShapeChartSpec, getShapeKind, getShapeMedia, getShapeMediaPlayback, isTableShape } from '@office-kit/pptx';
-  import MediaPlaybackRibbon from './MediaPlaybackRibbon.svelte';
   import { getEditor } from '../core/context.ts';
+  import { lazyModule, whenIdle } from '../core/lazy.svelte.ts';
   import { RIBBON, type RibbonTab } from './config.ts';
   import { capabilityById } from '../manifest/index.ts';
   import Icon from '../ui/Icon.svelte';
   import AgentsButton from '../ui/AgentsButton.svelte';
-  import ViewRibbon from './ViewRibbon.svelte';
-  import SlideMasterRibbon from './SlideMasterRibbon.svelte';
-  import PageMasterRibbon from './PageMasterRibbon.svelte';
-  import SlideShowRibbon from './SlideShowRibbon.svelte';
-  import TransitionsRibbon from './TransitionsRibbon.svelte';
-  import DrawRibbon from './DrawRibbon.svelte';
-  import RecordRibbon from './RecordRibbon.svelte';
-  import ReviewRibbon from './ReviewRibbon.svelte';
-  import AnimationsRibbon from './AnimationsRibbon.svelte';
-  import ShapeFormatRibbon from './ShapeFormatRibbon.svelte';
   import HomeRibbon from './HomeRibbon.svelte';
-  import DesignRibbon from './DesignRibbon.svelte';
-  import InsertRibbon from './InsertRibbon.svelte';
-  import VideoFormatRibbon from './VideoFormatRibbon.svelte';
-  import PictureFormatRibbon from './PictureFormatRibbon.svelte';
-  import TableDesignRibbon from './TableDesignRibbon.svelte';
-  import TableLayoutRibbon from './TableLayoutRibbon.svelte';
   import { t, capLabel } from '../i18n/i18n.svelte.ts';
   import { downloadPptx } from '../core/download.ts';
 
   const editor = getEditor();
   const doc = editor.doc;
+  const tabs = lazyModule(() => import('./tabs.ts'), (error) => {
+    editor.toast('error', `${t('Part of the editor could not be loaded')}: ${error instanceof Error ? error.message : String(error)}`);
+  });
+  $effect(() => whenIdle(tabs.preload));
 
   let activeTab = $state('home');
   let collapsed = $state(false);
@@ -154,26 +142,30 @@
   </div>
 
   <div class="groups ok-scroll" hidden={collapsed} id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{current?.id}">
-    {#if current?.title === 'Video Format'}
-      <VideoFormatRibbon />
+    {#if current?.id === 'home'}
+      <HomeRibbon />
     {:else}
-    {#if current?.id === 'playback'}<MediaPlaybackRibbon />{/if}
-    {#if current?.id === 'view'}<ViewRibbon />{/if}
-    {#if current?.id === 'slideMaster'}<SlideMasterRibbon />{/if}
-    {#if current?.id === 'handoutMaster' || current?.id === 'notesMaster'}<PageMasterRibbon kind={current.id} />{/if}
-    {#if current?.id === 'slideShow'}<SlideShowRibbon />{/if}
-    {#if current?.id === 'draw'}<DrawRibbon />{/if}
-    {#if current?.id === 'record'}<RecordRibbon />{/if}
-    {#if current?.id === 'review'}<ReviewRibbon />{/if}
-    {#if current?.id === 'transitions'}<TransitionsRibbon />{/if}
-    {#if current?.id === 'animations'}<AnimationsRibbon />{/if}
-    {#if current?.id === 'home'}<HomeRibbon />{/if}
-    {#if current?.id === 'insert'}<InsertRibbon />{/if}
-    {#if current?.id === 'design'}<DesignRibbon />{/if}
-    {#if current?.id === 'shape'}<ShapeFormatRibbon />{/if}
-    {#if current?.id === 'picture'}<PictureFormatRibbon />{/if}
-    {#if current?.id === 'tableDesign'}<TableDesignRibbon />{/if}
-    {#if current?.id === 'table'}<TableLayoutRibbon />{/if}
+    {@const r = tabs.current}
+    {#if !r}<!-- Loading. -->
+    {:else if current?.title === 'Video Format'}
+      <r.VideoFormatRibbon />
+    {:else}
+    {#if current?.id === 'playback'}<r.MediaPlaybackRibbon />{/if}
+    {#if current?.id === 'view'}<r.ViewRibbon />{/if}
+    {#if current?.id === 'slideMaster'}<r.SlideMasterRibbon />{/if}
+    {#if current?.id === 'handoutMaster' || current?.id === 'notesMaster'}<r.PageMasterRibbon kind={current.id} />{/if}
+    {#if current?.id === 'slideShow'}<r.SlideShowRibbon />{/if}
+    {#if current?.id === 'draw'}<r.DrawRibbon />{/if}
+    {#if current?.id === 'record'}<r.RecordRibbon />{/if}
+    {#if current?.id === 'review'}<r.ReviewRibbon />{/if}
+    {#if current?.id === 'transitions'}<r.TransitionsRibbon />{/if}
+    {#if current?.id === 'animations'}<r.AnimationsRibbon />{/if}
+    {#if current?.id === 'insert'}<r.InsertRibbon />{/if}
+    {#if current?.id === 'design'}<r.DesignRibbon />{/if}
+    {#if current?.id === 'shape'}<r.ShapeFormatRibbon />{/if}
+    {#if current?.id === 'picture'}<r.PictureFormatRibbon />{/if}
+    {#if current?.id === 'tableDesign'}<r.TableDesignRibbon />{/if}
+    {#if current?.id === 'table'}<r.TableLayoutRibbon />{/if}
     {#each current?.groups ?? [] as group (group.title)}
       <div class="group" role="group" aria-label={t(group.title)}>
         <div class="group-items">
@@ -193,6 +185,7 @@
         </div>
       </div>
     {/each}
+    {/if}
     {/if}
   </div>
 </div>

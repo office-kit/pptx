@@ -44,7 +44,7 @@
   function command(id: string): MenuCommand {
     if (id === 'language' || barMenus.some((menu) => menu.id === id)) return {};
     const locale = LOCALES.find((locale) => id === `language/${locale.id}`);
-    if (locale) return { checked: getLocale() === locale.id, run: () => setLocale(locale.id) };
+    if (locale) return { checked: getLocale() === locale.id, run: () => void setLocale(locale.id) };
     return menuCommand(editor, host, id);
   }
   // While text is being edited the menus leave focus (caret and selection) in

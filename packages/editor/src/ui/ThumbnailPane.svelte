@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { getEditor } from '../core/context.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import SlideNavigator from './SlideNavigator.svelte';
-  import OutlinePane from './OutlinePane.svelte';
-  let { outline = false }: { outline?: boolean } = $props();
+  let { outline = false, Outline }: {
+    outline?: boolean;
+    /** The outline, once it has loaded. */
+    Outline?: Component | undefined;
+  } = $props();
   const editor = getEditor();
   function storeWidth(value: number) { if (outline) editor.outlineWidth = value; else editor.thumbnailWidth = value; }
   const MIN_WIDTH = 90;
@@ -40,7 +43,7 @@
 </script>
 
 <div class="thumbnail-pane" bind:this={pane}>
-  {#if outline}<OutlinePane />{:else}<SlideNavigator />{/if}
+  {#if outline}{#if Outline}<Outline />{/if}{:else}<SlideNavigator />{/if}
   <!-- A focusable separator implements the ARIA window-splitter pattern. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="resize" role="separator" tabindex="0" aria-label={t(outline ? 'Outline pane width' : 'Thumbnail pane width')} aria-orientation="vertical" aria-valuemin={MIN_WIDTH} aria-valuemax={MAX_WIDTH} aria-valuenow={width} onpointerdown={start} onpointermove={move} onpointerup={() => drag = null} onlostpointercapture={() => drag = null} onpointercancel={() => { if (drag) storeWidth(drag.width); drag = null; }} onkeydown={keys}></div>

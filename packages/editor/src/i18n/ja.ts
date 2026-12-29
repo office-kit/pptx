@@ -2,6 +2,7 @@
 // Anything not listed falls back to its English key.
 
 export const ja: Record<string, string> = {
+  'Part of the editor could not be loaded': 'エディターの一部を読み込めませんでした',
   'Change Case': '文字種の変換',
   'Sentence case.': '文の先頭文字を大文字にする',
   lowercase: 'すべて小文字にする',

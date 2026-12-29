@@ -77,6 +77,12 @@
       editor.toast('error', `${t('Save failed')}: ${(err as Error).message}`);
     }
   }
+
+  async function pickLocale(select: HTMLSelectElement) {
+    await setLocale(select.value as Locale);
+    // Texts that failed to load leave the language as it was.
+    select.value = getLocale();
+  }
 </script>
 
 <svelte:window onpointerdown={(event) => { if (moreOpen && !(eventTarget(event) as Element).closest?.('.more-anchor')) moreOpen = false; }} onkeydown={(event) => { if (moreOpen && event.key === 'Escape') moreOpen = false; }} />
@@ -135,7 +141,7 @@
 
   <div class="right">
     <label class="lang" title={t('Language')}>
-      <select value={getLocale()} onchange={(e) => setLocale((e.currentTarget as HTMLSelectElement).value as Locale)}>
+      <select value={getLocale()} onchange={(e) => void pickLocale(e.currentTarget)}>
         {#each LOCALES as l (l.id)}
           <option value={l.id}>{l.label}</option>
         {/each}

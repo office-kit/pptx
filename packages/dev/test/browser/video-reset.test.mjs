@@ -299,6 +299,7 @@ test(
       await editor.getByRole('tab', { name: 'Video Format', exact: true }).click();
       const panel = editor.locator('#ribbon-panel');
       const reset = panel.getByRole('button', { name: 'Reset', exact: true });
+      await reset.waitFor();
       assert.equal(await reset.count(), 1);
 
       const before = await readVideo();
