@@ -12,17 +12,13 @@
   import Ribbon from './ribbon/Ribbon.svelte';
   import ThumbnailPane from './ui/ThumbnailPane.svelte';
   import SlideCanvas from './canvas/SlideCanvas.svelte';
-  import PropertiesPanel from './panels/PropertiesPanel.svelte';
-  import SelectionPane from './panels/SelectionPane.svelte';
   import StatusBar from './ui/StatusBar.svelte';
-  import CommentsDialog from './ui/CommentsDialog.svelte';
   import NotesPane from './ui/NotesPane.svelte';
   import SymbolPicker from './ui/SymbolPicker.svelte';
   import ShapeGallery from './ui/ShapeGallery.svelte';
   import { insertTextArt } from './core/insert-objects.ts';
   import { isSlideEditingView } from './core/view-modes.ts';
   import { editTargetParagraphs, targetParagraphProperties } from './core/paragraph-targets.ts';
-  import ContextMenu from './ui/ContextMenu.svelte';
   import ToastStack from './ui/ToastStack.svelte';
 
   let { editor: initialEditor = new EditorController(), onsave, status, compactHost = false, autoSave = false, embedded = false }: {
@@ -50,6 +46,8 @@
     loadFailed(error);
   });
   const views = lazyModule(() => import('./ui/views.ts'), loadFailed);
+  // Part of the first screen, but the slide does not wait for them.
+  const panes = lazyModule(() => import('./ui/panes.ts'), loadFailed);
   $effect(() => whenIdle(() => { dialogs.preload(); views.preload(); }));
   // Long enough that a burst of quick edits saves once.
   const AUTO_SAVE_DELAY = 700;
@@ -243,8 +241,9 @@
       {:else if editor.viewMode === 'handoutMaster' || editor.viewMode === 'notesMaster'}{#key editor.viewMode}<v.PageMasterView kind={editor.viewMode} />{/key}
       {/if}
     {:else}
-      {#if editor.thumbnailsVisible}<ThumbnailPane outline={editor.viewMode === 'outline'} />{/if}
-      <div class="slide-workspace"><SlideCanvas />{#if editor.notesVisible && doc.currentSlide}{#key doc.currentSlide}<NotesPane />{/key}{/if}</div>{#if commentsOpen}<CommentsDialog />{:else if editor.selectionPaneVisible}{#key doc.currentSlide}<SelectionPane />{/key}{:else}<PropertiesPanel />{/if}
+      {@const p = panes.current}
+      {#if editor.thumbnailsVisible}<ThumbnailPane Outline={editor.viewMode === 'outline' ? p?.OutlinePane : undefined} outline={editor.viewMode === 'outline'} />{/if}
+      <div class="slide-workspace"><SlideCanvas />{#if editor.notesVisible && doc.currentSlide}{#key doc.currentSlide}<NotesPane />{/key}{/if}</div>{#if p}{#if commentsOpen}<p.CommentsDialog />{:else if editor.selectionPaneVisible}{#key doc.currentSlide}<p.SelectionPane />{/key}{:else}<p.PropertiesPanel />{/if}{/if}
     {/if}
   </div>
   <StatusBar />
@@ -255,7 +254,7 @@
   {/if}
   {#if commentsOpen}
     <!-- Docked in the right pane; views without one float it instead. -->
-    {#if !slideEditing}<CommentsDialog floating />{/if}
+    {#if !slideEditing}{@const p = panes.current}{#if p}<p.CommentsDialog floating />{/if}{/if}
   {:else if editor.activeDialog}
     {@const d = dialogs.current}
     {#if !d}<!-- Loading. -->
@@ -302,7 +301,8 @@
     {/if}
   {/if}
   {#if editor.contextMenu}
-    <ContextMenu />
+    {@const p = panes.current}
+    {#if p}<p.ContextMenu />{/if}
   {/if}
   <SymbolPicker />
   <ShapeGallery />
